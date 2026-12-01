@@ -29,7 +29,7 @@ export function applyThemeMode(mode: ThemeMode) {
   const dark = document.documentElement.dataset.forceLight !== "1" && (mode === "dark" || (mode === "auto" && systemDark()));
   document.documentElement.dataset.theme = dark ? "dark_night" : "modern_light";
   // ⚫ the browser bar follows: black in Dark
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#0B1A33");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#18191B" : "#0B1A33");
 }
 
 export function setThemeMode(mode: ThemeMode) {
