@@ -101,35 +101,29 @@ function StatCell6D({
   highlight?: boolean;
   onClick?: (e: React.MouseEvent) => void;
 }) {
+  // 🏷 2026-12-01 (miglife picked B, same as the app): one slim chip — the number and the
+  // name side by side ("0 Email"), a thin border in the cell's colour, so the room list
+  // sits higher. Something new → a stronger border and the NEW tag on top.
+  void bottom;
   return (
     <Link
       href={href}
       onClick={onClick}
       aria-label={`${label}: ${value}`}
       data-cell6d=""
-      className="relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-[18px] bg-white px-1 py-2.5 transition-transform active:translate-y-[3px] active:scale-[0.97]"
-      style={{ boxShadow: `inset 0 2px 0 #fff, 0 4px 0 ${lip}, 0 8px 12px -6px ${bottom}88` }}
+      className="relative flex h-[34px] min-w-0 flex-1 items-center justify-center rounded-[20px] bg-white px-1 transition-transform active:scale-[0.97]"
+      style={{ border: highlight ? `1.5px solid ${top}` : `1px solid ${lip}59` }}
     >
-      {/* ✨ design B (miglife 2026-11): something new → the cell glows in its own
-          colour and slowly breathes (2 s), a NEW chip on top, the bell swings.
-          Same as the app (HomeStatCell6D). */}
       {highlight && (
-        <>
-          <span
-            aria-hidden
-            className="stat-glow pointer-events-none absolute inset-x-[3px] -inset-y-[5px] rounded-[14px]"
-            style={{ background: `linear-gradient(${top}33,${top}66)`, border: `1.5px solid ${top}`, boxShadow: `0 0 14px ${bottom}88` }}
-          />
-          <span className="pointer-events-none absolute -top-[13px] left-1/2 z-10 -translate-x-1/2 rounded-md bg-gradient-to-r from-[#EF4444] to-[#F97316] px-[5px] py-px text-[7.5px] font-black leading-[9px] tracking-wide text-white">
-            NEW
-          </span>
-        </>
+        <span className="pointer-events-none absolute -top-[8px] left-1/2 z-10 -translate-x-1/2 rounded-md bg-gradient-to-r from-[#EF4444] to-[#F97316] px-[5px] py-px text-[7.5px] font-black leading-[9px] tracking-wide text-white">
+          NEW
+        </span>
       )}
-      <span className="relative min-w-0 text-center leading-none">
-        <span className="block text-[17px] font-black leading-[18px]" style={{ color: lip }}>
+      <span className="relative flex min-w-0 items-center gap-1 whitespace-nowrap leading-none">
+        <span className="text-[14px] font-black" style={{ color: lip }}>
           {value > 999 ? "999+" : value}
         </span>
-        <span className="block truncate text-[10px] font-bold leading-[12px] text-[#5B6B86]">{label}</span>
+        <span className="truncate text-[11.5px] font-bold text-[#5B6B86]">{label}</span>
       </span>
     </Link>
   );
@@ -334,6 +328,29 @@ export function ModernHomeTop({
           </>
         )}
       </div>
+
+      {/* 💬 2026-12-01 (miglife picked A, same as the app): who sent me new private
+          messages, right under the chips — photo · ID · how many; tap = that chat. */}
+      {unreadList.length > 0 && (
+        <div className="mx-2.5 mb-2 flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-0.5 [scrollbar-width:none]" data-notranslate>
+          <span className="shrink-0 text-[12px] font-extrabold text-[#0B6E5C]">💬 New:</span>
+          {unreadList.map((u) => {
+            const f = friends.find((x) => x.name.toLowerCase() === u.from.toLowerCase());
+            return (
+              <Link
+                key={u.from}
+                href={chatHref(u.from)}
+                data-cell6d=""
+                className="flex shrink-0 items-center gap-1.5 rounded-[20px] border border-[#0B6E5C59] bg-white py-[3px] pl-[3px] pr-2.5 active:scale-[0.97]"
+              >
+                <Avatar name={u.from} photo={f?.photo || ""} size={24} />
+                <span className="text-[12.5px] font-extrabold text-[#0B1F3A]">{u.from}</span>
+                <span className="rounded-full bg-[#EF4444] px-1.5 py-px text-[10px] font-extrabold text-white">{u.count > 99 ? "99+" : u.count}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
 
       {/* (Email / Alerts now sit in their own stats card above; the Rooms / Games
           buttons were removed — the tabs above already open them.) */}

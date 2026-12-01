@@ -155,18 +155,22 @@ function Tile({ value, label, tint, icon, onClick }: { value: string; label: str
     const deep = `color-mix(in srgb, ${tint} 85%, black)`;
     const body = (
       <>
-        <span className="block pt-[7px] text-[16px] leading-[19px]">{icon}</span>
-        <span className="block text-[19px] font-black leading-[22px]" style={{ color: deep }}>
-          {value}
+        {/* 📏 2026-12-01 (miglife picked A, same as the app): about half as tall — the icon
+            and the number side by side, the name under them */}
+        <span className="flex items-center justify-center gap-[3px] pt-1">
+          <span className="text-[12px] leading-[15px]">{icon}</span>
+          <span className="text-[14px] font-black leading-[17px]" style={{ color: deep }}>
+            {value}
+          </span>
         </span>
-        <span className="block truncate px-0.5 pb-[6px] text-[11.5px] font-bold leading-[15px] text-[#5B6B8C]">{label}</span>
+        <span className="block truncate px-0.5 pb-1 text-[10px] font-bold leading-[13px] text-[#5B6B8C]">{label}</span>
       </>
     );
     const style6d = {
       background: `linear-gradient(180deg, #fff, color-mix(in srgb, ${tint} 8%, white))`,
-      boxShadow: `inset 0 2px 0 #fff, 0 3px 0 color-mix(in srgb, ${tint} 55%, transparent), 0 6px 0 color-mix(in srgb, ${tint} 30%, transparent), 0 10px 12px -8px color-mix(in srgb, ${tint} 60%, transparent)`,
+      boxShadow: `inset 0 2px 0 #fff, 0 2px 0 color-mix(in srgb, ${tint} 55%, transparent), 0 4px 0 color-mix(in srgb, ${tint} 25%, transparent)`,
     } as CSSProperties;
-    const cls7 = "pf-tile7 pf6d-tile relative mb-1.5 block min-w-0 overflow-hidden rounded-[18px] text-center";
+    const cls7 = "pf-tile7 pf6d-tile relative mb-1 block min-w-0 overflow-hidden rounded-[14px] text-center";
     return onClick ? (
       <button type="button" onClick={onClick} style={style6d} className={`${cls7} transition active:translate-y-0.5`}>
         {body}
@@ -643,8 +647,7 @@ export default function ProfilePage() {
           }`}
         >
           <BackButton variant="dark" onClick={goBack} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon-192.png" alt="miGlife" className="h-[38px] w-[38px] rounded-lg" />
+          {/* (2026-12-01, miglife: the miGlife logo here was removed — back · ID only, like the app) */}
           <h1 data-notranslate className={`min-w-0 flex-1 truncate pl-1 text-[21px] font-medium ${classic ? "text-[#16315F]" : "text-white"}`}>
             {username}
           </h1>
