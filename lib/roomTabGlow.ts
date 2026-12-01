@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "./firebase";
+import { listenRoomNewest, type LiveDoc } from "./livePresence";
 
 // TAB HEADLIGHT (the app's glowingRoomTabs): an open room tab glows red ⇄ green
 // when ANYTHING happens there (a message, someone entering / leaving, bot or
@@ -41,23 +42,27 @@ export function useGlowingRoomTabs(uid: string | undefined, rooms: string[], cur
 
   useEffect(() => {
     if (!uid) return;
-    const offs = rooms.map((room) =>
-      onSnapshot(
-        query(collection(db, "room_messages", room, "messages"), orderBy("createdAt", "desc"), limit(1)),
-        (snap) => {
-          const d = snap.docs[0];
-          if (!d || d.metadata.hasPendingWrites) return;
-          if (String(d.get("senderUid") || "") === uid) return; // my own line
-          const at = d.get("createdAt")?.toMillis?.() || 0;
-          setLatest((m) => (m[room] === at ? m : { ...m, [room]: at }));
-        },
-        (err) => {
-          if ((err as { code?: string })?.code === "permission-denied" && retry < 20) {
-            window.setTimeout(() => setRetry((n) => n + 1), 3000);
-          }
+    const offs = rooms.map((room) => {
+      const onNewest = (d: LiveDoc | null | undefined) => {
+        if (!d || d.metadata.hasPendingWrites) return;
+        if (String(d.get("senderUid") || "") === uid) return; // my own line
+        const at = (d.get("createdAt") as { toMillis?: () => number } | null)?.toMillis?.() || 0;
+        setLatest((m) => (m[room] === at ? m : { ...m, [room]: at }));
+      };
+      const onErr = (err: unknown) => {
+        if ((err as { code?: string })?.code === "permission-denied" && retry < 20) {
+          window.setTimeout(() => setRetry((n) => n + 1), 3000);
         }
-      )
-    );
+      };
+      // 💬 2026-12-01 (step 2b): rides the room's live chat feed when it's on (lib/livePresence.ts)
+      return listenRoomNewest(room, onNewest, onErr, () =>
+        onSnapshot(
+          query(collection(db, "room_messages", room, "messages"), orderBy("createdAt", "desc"), limit(1)),
+          (snap) => onNewest(snap.docs[0]),
+          onErr
+        )
+      );
+    });
     return () => offs.forEach((off) => off());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, key, retry]);

@@ -160,7 +160,7 @@ import { RoomInfoCards } from "../../_components/RoomInfoCards";
 import { brandMiglife, MIGLIFE_DISPLAY_NAME } from "../../../lib/brand";
 import { migIdFromAliasEmail } from "../../../lib/migAlias";
 import { noteServerTime, serverNow } from "../../../lib/serverTime";
-import { listenPresence, type PresenceDoc } from "../../../lib/livePresence";
+import { listenPresence, listenRoomChat, type PresenceDoc } from "../../../lib/livePresence";
 import { hideRoomTranslation, languageName, requestRoomTranslation, useRoomTranslation } from "../../../lib/roomTranslate";
 import {
   NO_NEW_BELOW,
@@ -833,20 +833,17 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const [chatRetry, setChatRetry] = useState(0);
   useEffect(() => {
     if (!user) return;
-    const q = query(
-      collection(db, "room_messages", roomName, "messages"),
-      orderBy("createdAt", "asc"),
-      limitToLast(150)
-    );
-    return onSnapshot(
-      q,
-      (snap) => {
+    // 💬 2026-12-01 (step 2b): the server's live feed when it's on (lib/livePresence.ts), else Firestore
+    return listenRoomChat(
+      roomName,
+      150,
+      (docs) => {
         // 🔊 SoundMig: a fresh sound line plays once (unless sounds are off)
-        snap.docs.forEach((d) => {
+        docs.forEach((d) => {
           if (d.get("type") === "sound") onRoomSoundLine(d.id, String(d.get("soundUrl") || ""), toMillis(d.get("createdAt", { serverTimestamps: "estimate" })));
         });
         setMessages(
-          snap.docs.map((d) => ({
+          docs.map((d) => ({
             id: d.id,
             text: String(d.get("text") || ""),
             type: String(d.get("type") || "chat"),

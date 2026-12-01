@@ -1,8 +1,13 @@
 "use client";
 
-import { collection, onSnapshot, Timestamp } from "firebase/firestore";
+import { collection, limitToLast, onSnapshot, orderBy, query, Timestamp, where } from "firebase/firestore";
 import { API_VPS_URL, apiFlags, auth, db } from "./firebase";
 
+// =============================================================================
+// 💬 + LIVE CHAT (step 2b): a room's chat (newest 200 lines) comes the same way
+// from api.miglife.app/live/chat when app_settings/api.liveChat is on. Sending a
+// line still writes to Firestore; my OWN lines are also watched in Firestore (a
+// tiny listener), so a line I send shows at once, before the server has it.
 // =============================================================================
 // 📡 LIVE PRESENCE (2026-12-01, leaving Firebase billing — step 2a)
 // "Who is in this room" used to be a Firestore listener in every browser: each
@@ -34,7 +39,7 @@ function decode(v: unknown): unknown {
   return v;
 }
 
-function liveDoc(id: string, d: Record<string, unknown>): PresenceDoc {
+function liveDoc(id: string, d: Record<string, unknown>): LiveDoc {
   return { id, get: (field: string) => d[field], metadata: { hasPendingWrites: false } };
 }
 
@@ -42,6 +47,96 @@ function liveDoc(id: string, d: Record<string, unknown>): PresenceDoc {
 export function listenPresence(room: string, cb: (docs: PresenceDoc[]) => void): () => void {
   const firestore = () => onSnapshot(collection(db, "room_presence", room, "users"), (s) => cb(s.docs), (e) => console.error("presence listener failed", e));
   if (!apiFlags.livePresence || liveBroken) return firestore();
+  return listenLive("presence", room, cb, firestore);
+}
+
+export type LiveDoc = PresenceDoc;
+const CHAT_LIMIT = 200;
+
+function createdMs(d: LiveDoc): number {
+  const v = d.get("createdAt", { serverTimestamps: "estimate" }) as { toMillis?: () => number } | null;
+  return v && typeof v.toMillis === "function" ? v.toMillis() : 0;
+}
+
+/**
+ * A room's chat, oldest first (live server when on, else Firestore's newest [max]).
+ * [onError] gets Firestore errors (e.g. permission-denied a moment before my spot is written).
+ */
+export function listenRoomChat(room: string, max: number, cb: (docs: LiveDoc[]) => void, onError: (e: unknown) => void): () => void {
+  const msgs = collection(db, "room_messages", room, "messages");
+  const firestore = () => onSnapshot(query(msgs, orderBy("createdAt", "asc"), limitToLast(max)), (s) => cb(s.docs), onError);
+  const uid = auth.currentUser?.uid;
+  if (!apiFlags.liveChat || liveBroken || !uid) return firestore();
+
+  let live: LiveDoc[] | null = null;
+  let own: LiveDoc[] = [];
+  let stopped = false;
+  const emit = () => {
+    if (stopped) return;
+    if (!live) {
+      const pending = own.filter((d) => d.metadata.hasPendingWrites);
+      if (pending.length) cb(pending);
+      return;
+    }
+    const byId = new Map<string, LiveDoc>();
+    live.forEach((d) => byId.set(d.id, d));
+    const full = live.length >= CHAT_LIMIT;
+    const oldest = live.reduce((m, d) => Math.min(m, createdMs(d) || Infinity), Infinity);
+    for (const d of own) {
+      const inWindow = !full || byId.has(d.id) || d.metadata.hasPendingWrites || createdMs(d) >= oldest;
+      // my copy wins while it is still being sent (so it shows at once)
+      if (inWindow && (d.metadata.hasPendingWrites || !byId.has(d.id))) byId.set(d.id, d);
+    }
+    // pending lines have no server time yet: they go last, like Firestore's estimate
+    const all = [...byId.values()].sort((a, b) => (createdMs(a) || Date.now()) - (createdMs(b) || Date.now()));
+    cb(all.slice(-max));
+  };
+  // my own lines, straight from Firestore (a few reads: only lines I sent)
+  let offOwn: (() => void) | null = onSnapshot(
+    query(msgs, where("senderUid", "==", uid)),
+    (s) => {
+      own = s.docs;
+      emit();
+    },
+    onError
+  );
+  const offLive = listenLive(
+    "chat",
+    room,
+    (docs) => {
+      live = docs;
+      emit();
+    },
+    () => {
+      // the server failed for this room → plain Firestore from now on
+      stopped = true;
+      offOwn?.();
+      offOwn = null;
+      return firestore();
+    }
+  );
+  return () => {
+    stopped = true;
+    offOwn?.();
+    offOwn = null;
+    offLive();
+  };
+}
+
+/** The newest line of a room (for the tab light): rides the chat feed when it's live. */
+export function listenRoomNewest(room: string, cb: (newest: LiveDoc | null) => void, onError: (e: unknown) => void, firestore: () => () => void): () => void {
+  if (!apiFlags.liveChat || liveBroken) return firestore();
+  return listenLive(
+    "chat",
+    room,
+    (docs) => cb(docs.reduce<LiveDoc | null>((best, d) => (!best || createdMs(d) > createdMs(best) ? d : best), null)),
+    firestore
+  );
+}
+
+/** One live feed (one SSE stream) for one room; [fallback] starts the Firestore listener instead. */
+function listenLive(kind: "presence" | "chat", room: string, cb: (docs: LiveDoc[]) => void, fallback: () => () => void): () => void {
+  const firestore = fallback;
 
   let stopped = false;
   let fs: (() => void) | null = null;
@@ -78,7 +173,7 @@ export function listenPresence(room: string, cb: (docs: PresenceDoc[]) => void):
         const token = await auth.currentUser?.getIdToken();
         if (!token) throw new Error("not logged in");
         ctrl = new AbortController();
-        const r = await fetch(`${API_VPS_URL}/live/presence?rooms=${encodeURIComponent(JSON.stringify([room]))}`, {
+        const r = await fetch(`${API_VPS_URL}/live/${kind}?rooms=${encodeURIComponent(JSON.stringify([room]))}`, {
           headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
           signal: ctrl.signal,
           cache: "no-store",
