@@ -27,7 +27,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  type QueryDocumentSnapshot,
   type Timestamp,
 } from "firebase/firestore";
 import { db, functions, storage } from "../../../lib/firebase";
@@ -161,6 +160,7 @@ import { RoomInfoCards } from "../../_components/RoomInfoCards";
 import { brandMiglife, MIGLIFE_DISPLAY_NAME } from "../../../lib/brand";
 import { migIdFromAliasEmail } from "../../../lib/migAlias";
 import { noteServerTime, serverNow } from "../../../lib/serverTime";
+import { listenPresence, type PresenceDoc } from "../../../lib/livePresence";
 import { hideRoomTranslation, languageName, requestRoomTranslation, useRoomTranslation } from "../../../lib/roomTranslate";
 import {
   NO_NEW_BELOW,
@@ -881,21 +881,18 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   // Who is in the room.
   useEffect(() => {
     if (!user) return;
-    return onSnapshot(
-      collection(db, "room_presence", roomName, "users"),
-      (snap) => {
+    // 📡 2026-12-01: from the server's live feed when it's on (lib/livePresence.ts), else Firestore
+    return listenPresence(roomName, (docs) => {
         // BUG FIX (false "has left" while the person was still chatting), like
         // the app: watchers used to DELETE a spot they thought was 3 h old and
         // post "has left". The server's detectStaleRoomPresence already does
         // that every minute with the real server time, so a stale spot is only
         // hidden from the list here and never deleted.
         // My own heartbeat's server stamp still teaches the server clock.
-        const mine = snap.docs.find((d) => d.id === user.uid);
+        const mine = docs.find((d) => d.id === user.uid);
         if (mine && !mine.metadata.hasPendingWrites) noteServerTime(toMillis(mine.get("lastSeen")));
-        setPresence(presenceList(snap.docs));
-      },
-      (err) => console.error("presence listener failed", err)
-    );
+        setPresence(presenceList(docs));
+    });
   }, [user, roomName]);
 
   // Mute / ban / kick / silence (room_moderation), as in the app.
@@ -4700,7 +4697,7 @@ function LuckyCard({ text, time }: { text: string; time: string }) {
 }
 
 /** People shown in the room (presence docs that are not INVISIBLE). */
-function presenceList(docs: QueryDocumentSnapshot[]) {
+function presenceList(docs: PresenceDoc[]) {
   return docs
     .filter((d) => d.get("presenceStatus") !== "INVISIBLE")
     .map((d) => ({

@@ -45,11 +45,16 @@ export const functions = getFunctions(app, "asia-south1");
 // Firebase copies stay as the backup (the server turns useVps off if the VPS stops).
 // The Firebase SDK reads `customDomain` on every call, so switching needs no reload.
 export const API_VPS_URL = "https://api.miglife.app";
+/** Live switches from app_settings/api (read once for the whole site). */
+export const apiFlags = { useVps: false, livePresence: false };
 if (typeof window !== "undefined") {
   onSnapshot(
     doc(db, "app_settings", "api"),
     (s) => {
-      (functions as unknown as { customDomain: string | null }).customDomain = s.get("useVps") === true ? API_VPS_URL : null;
+      apiFlags.useVps = s.get("useVps") === true;
+      // 📡 step 2a: room presence from the server's live feed (lib/livePresence.ts)
+      apiFlags.livePresence = apiFlags.useVps && s.get("livePresence") === true;
+      (functions as unknown as { customDomain: string | null }).customDomain = apiFlags.useVps ? API_VPS_URL : null;
     },
     () => {}
   );
