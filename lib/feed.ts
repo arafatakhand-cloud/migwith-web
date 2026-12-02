@@ -69,6 +69,9 @@ export type BlogPost = {
   giftLast: string;
   /** 📌 the main comment the writer pinned ('' = none) */
   pinnedComment: string;
+  /** 🌐 the cover is a 360° photo (2026-12) and the direction it starts at (0–359°) */
+  pano?: boolean;
+  panoYaw?: number;
 };
 
 export type BlogComment = {
@@ -142,6 +145,8 @@ export function toBlogPost(id: string, d: Record<string, unknown>): BlogPost {
     body: String(d.body || ""),
     excerpt: String(d.excerpt || ""),
     cover: String(d.cover || ""),
+    pano: d.pano === true,
+    panoYaw: Number(d.panoYaw) || 0,
     firstImage: String(d.firstImage || ""),
     category: String(d.category || "other"),
     likes: Number(d.likes || 0),

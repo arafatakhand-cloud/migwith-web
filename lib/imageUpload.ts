@@ -19,16 +19,16 @@ export function storageSafeSegment(value: string): string {
   return cleaned ? cleaned.slice(0, 64) : "room";
 }
 
-async function compress(file: File): Promise<Blob | null> {
+async function compress(file: File, maxSide = MAX_SIDE, quality = 0.82): Promise<Blob | null> {
   try {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
-    return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/jpeg", 0.82));
+    return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/jpeg", quality));
   } catch {
     return null; // e.g. a format the browser can't decode — send the original
   }
@@ -39,10 +39,11 @@ function sizeLabel(bytes: number): string {
 }
 
 /** Uploads a photo to `${folder}/<random>.jpg` and returns its download URL. */
-export async function uploadChatImage(folder: string, file: File): Promise<string> {
+// 🌐 a 360° photo keeps much more of its size (4096 px wide), or turning it looks blurry
+export async function uploadChatImage(folder: string, file: File, opts?: { maxSide?: number; quality?: number }): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Please choose a photo.");
   // GIFs and WebP stickers keep their animation; everything else is re-encoded as JPEG.
-  const small = file.type === "image/gif" || file.type === "image/webp" ? null : await compress(file);
+  const small = file.type === "image/gif" || file.type === "image/webp" ? null : await compress(file, opts?.maxSide ?? MAX_SIDE, opts?.quality ?? 0.82);
   const body: Blob = small && small.size < file.size ? small : file;
   if (body.size > MAX_IMAGE_UPLOAD_BYTES) {
     throw new Error(`That photo is ${sizeLabel(body.size)}. The limit is 10 MB — please send a smaller one.`);
