@@ -1959,3 +1959,17 @@ html[data-theme="dark_night"] :is(main[data-shell], [data-shell-copy]):has([data
   user-select: none;
   -webkit-user-drag: none;
 }
+
+/* ↩ 2026-12-03 smooth reply (same as the app):
+   • reply-flash: tap a quote → the original line glows yellow with a gold edge
+   • reply-nudge: double-tap a line → it nudges right (↩) and springs back
+   • reply-card: the reply bar slides up when it opens */
+@keyframes reply-flash-kf { 0%, 70% { background: rgba(255, 213, 79, .42); box-shadow: inset 3px 0 0 #F6C343; } 100% { background: transparent; box-shadow: none; } }
+.reply-flash { animation: reply-flash-kf 1.8s ease-out; border-radius: 8px; }
+@keyframes reply-nudge-kf { 0% { transform: translateX(0); } 30% { transform: translateX(34px); } 65% { transform: translateX(-4px); } 100% { transform: translateX(0); } }
+.reply-nudge { animation: reply-nudge-kf .42s ease-out; position: relative; }
+.reply-nudge::before { content: "↩"; position: absolute; left: -28px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; background: #2563eb; color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; animation: reply-nudge-icon .42s ease-out forwards; }
+@keyframes reply-nudge-icon { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes reply-card-in { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 1; } }
+.reply-card { animation: reply-card-in .22s ease-out; }
+html[data-theme="dark_night"] .reply-card { background: #242528 !important; }

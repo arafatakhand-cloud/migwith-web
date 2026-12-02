@@ -174,22 +174,7 @@ export function ChatBar({
         </span>
       </div>
     )}
-    {reply && (
-      <div className="flex items-center gap-2 border-l-[3px] border-[#2F80ED] bg-[#F3F5F9] px-3 py-2">
-        <span className="text-base text-[#2F80ED]">↩</span>
-        <div className="min-w-0 flex-1">
-          <p data-notranslate className="truncate text-[13px] font-bold" style={{ color: reply.color || "#2F80ED" }}>
-            {reply.sender}
-          </p>
-          <p data-notranslate className="truncate text-xs text-[#6B7A99]">
-            {withEmotes(reply.snippet, 12)}
-          </p>
-        </div>
-        <button type="button" onClick={reply.onCancel} aria-label="Cancel reply" className="px-1 text-sm text-[#6B7A99]">
-          ✕
-        </button>
-      </div>
-    )}
+    {reply && <ReplyCard reply={reply} />}
     {/* The app's bar: a dark navy pill (round at all four corners) a little
         in from the sides, 32 px round buttons 5 px apart, and a 39 px white
         message pill. The phone's safe area goes under it, not inside it. */}
@@ -314,6 +299,63 @@ export function ChatBar({
         between the bar and the keyboard / Android buttons */}
     <div style={{ height: "env(safe-area-inset-bottom)" }} />
     <div ref={setEmoteSlot} />
+    </div>
+  );
+}
+
+
+/** 💬 2026-12-03 (miglife picked C, like the app): a floating reply card — the person's
+ *  letter and name in their own colour, the line with emote pictures, ✕; it slides up when
+ *  it opens and pulling it DOWN cancels the reply (the typed words stay). */
+function ReplyCard({ reply }: { reply: { sender: string; snippet: string; color?: string; onCancel: () => void } }) {
+  const [dy, setDy] = useState(0);
+  const start = useRef<number | null>(null);
+  const color = reply.color || "#2F80ED";
+  const end = () => {
+    if (dy > 56) reply.onCancel();
+    setDy(0);
+    start.current = null;
+  };
+  return (
+    <div
+      key={reply.sender + "|" + reply.snippet}
+      className="reply-card mx-2.5 mb-1.5 mt-0.5 flex touch-none items-center gap-2 rounded-[14px] bg-white py-[7px] pl-2 pr-1.5 shadow-[0_3px_12px_rgba(15,23,42,.18)]"
+      style={{ transform: dy ? `translateY(${dy}px)` : undefined, opacity: dy ? Math.max(0, 1 - dy / 90) : undefined }}
+      onPointerDown={(e) => {
+        start.current = e.clientY;
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (start.current == null) return;
+        setDy(Math.max(0, e.clientY - start.current));
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <span className="h-[34px] w-1 shrink-0 rounded" style={{ background: color }} />
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] font-black text-white"
+        style={{ background: `linear-gradient(135deg, ${color}BF, ${color})` }}
+      >
+        {reply.sender.trim().slice(0, 1).toUpperCase()}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p data-notranslate className="truncate text-[13px] font-bold" style={{ color }}>
+          ↩ {reply.sender}
+        </p>
+        <p data-notranslate className="truncate text-[13px] text-[#6B7A99]">
+          {withEmotes(reply.snippet, 13)}
+        </p>
+      </div>
+      <button
+        type="button"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={reply.onCancel}
+        aria-label="Cancel reply"
+        className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-[15px] text-[#6B7A99]"
+      >
+        ✕
+      </button>
     </div>
   );
 }

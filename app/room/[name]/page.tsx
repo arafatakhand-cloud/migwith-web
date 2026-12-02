@@ -2710,6 +2710,30 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                     setReplyTo({ sender, snippet });
                     inputRef.current?.focus();
                   }}
+                  onQuoteJump={(author, snippet) => {
+                    // the newest EARLIER line from that person whose words start the same
+                    const want = snippet.replace(/…$/, "").trim();
+                    const media = want === "📷 Photo" || want === "🎤 Voice message";
+                    for (let k = idx - 1; k >= 0; k--) {
+                      const o = visible[k];
+                      const c = o.text.indexOf(":");
+                      const who = c > 0 && c <= 40 ? o.text.slice(0, c).trim() : o.sender;
+                      if (!who || who.toLowerCase() !== author.toLowerCase()) continue;
+                      let body = c > 0 ? o.text.slice(c + 1).trim() : o.text.trim();
+                      if (body.startsWith("↩ ") && body.includes("\n")) body = body.slice(body.indexOf("\n") + 1).trim();
+                      if (media || body.startsWith(want) || want.startsWith(body.slice(0, 40))) {
+                        const el = document.querySelector(`[data-msgid="${CSS.escape(o.id)}"]`) as HTMLElement | null;
+                        if (el) {
+                          el.scrollIntoView({ behavior: "smooth", block: "center" });
+                          el.classList.remove("reply-flash");
+                          void el.offsetWidth;
+                          el.classList.add("reply-flash");
+                          window.setTimeout(() => el.classList.remove("reply-flash"), 1900);
+                        }
+                        return;
+                      }
+                    }
+                  }}
                 />
                 );
                 // 🎁 gift / Gift Shower lines shrink a little to fit on one line (when a
@@ -3770,7 +3794,10 @@ function MessageRow({
   onReact,
   onShowReactors,
   mentionsMe = false,
+  onQuoteJump,
 }: {
+  /** ↩ 2026-12-03: tap a reply's quote → the chat scrolls to the original line, which glows */
+  onQuoteJump?: (author: string, snippet: string) => void;
   m: ChatMessage;
   mine: boolean;
   /** 🟠 someone wrote "@me" in this line: the whole line gets an orange highlight. */
@@ -4160,7 +4187,16 @@ function MessageRow({
               const qColor = author ? nameColorWithoutLucky(author) : "#2F80ED";
               return (
                 <span
-                  className={`mb-[-1px] flex w-fit max-w-[88%] items-center gap-1.5 truncate rounded-t-[12px] border border-b-0 px-2.5 py-1 text-left text-xs text-[#1b2430] ${rightSide ? "ml-auto mr-2.5" : "ml-2.5"}`}
+                  role={onQuoteJump ? "button" : undefined}
+                  onClick={
+                    onQuoteJump
+                      ? (e) => {
+                          e.stopPropagation();
+                          onQuoteJump(author, (qName ? quote.slice(qc + 1) : quote).trim());
+                        }
+                      : undefined
+                  }
+                  className={`mb-[-1px] flex w-fit max-w-[88%] items-center gap-1.5 truncate rounded-t-[12px] border border-b-0 px-2.5 py-1 text-left text-xs text-[#1b2430] ${onQuoteJump ? "cursor-pointer" : ""} ${rightSide ? "ml-auto mr-2.5" : "ml-2.5"}`}
                   style={{
                     borderColor: `${qColor}33`,
                     // the same background as the message bubble it is attached to (mint for mine, grey-blue for others)
@@ -4177,7 +4213,7 @@ function MessageRow({
     : null;
   return (
     <SwipeToReply enabled={canReply} fullWidth={fullWidthLines && !rightSide} onReply={() => onReply(senderName, snippet)}>
-      <div className={`flex flex-col px-1 ${rightSide ? "items-end" : "items-start"}`}>
+      <div data-msgid={m.id} className={`flex flex-col px-1 ${rightSide ? "items-end" : "items-start"}`}>
         {quoteNode}
         {/* Reaction emotes sit OUTSIDE the bubble, right above it (this used to be inside the bubble's box). */}
         {reactionRow(rightSide)}
@@ -4201,7 +4237,21 @@ function MessageRow({
           }}
           {...holdHandlers}
           // ↩ 2026-12-01 (miglife picked A+B, like the app): double-tap a line = reply
-          onDoubleClick={canReply ? () => { window.getSelection()?.removeAllRanges(); onReply(senderName, snippet); navigator.vibrate?.(15); } : undefined}
+          onDoubleClick={
+            canReply
+              ? (e) => {
+                  window.getSelection()?.removeAllRanges();
+                  // 🎬 2026-12-03 (miglife picked B): the line nudges right showing ↩, then springs back
+                  const el = e.currentTarget as HTMLElement;
+                  el.classList.remove("reply-nudge");
+                  void el.offsetWidth;
+                  el.classList.add("reply-nudge");
+                  window.setTimeout(() => el.classList.remove("reply-nudge"), 450);
+                  onReply(senderName, snippet);
+                  navigator.vibrate?.(15);
+                }
+              : undefined
+          }
         >
           {picker && (
             <ReactionPicker
