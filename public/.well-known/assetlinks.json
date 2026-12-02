@@ -8,12 +8,18 @@
       "namespace": "android_app",
       "package_name": "app.miglife",
       "sha256_cert_fingerprints": [
-        "03:44:5E:C4:6C:28:D3:A2:EC:B6:D9:0A:56:48:87:EB:B6:6E:E2:32:FD:BA:B9:39:C1:DC:07:DD:C7:A0:AA:0D"
+        "03:44:5E:C4:6C:28:D3:A2:EC:B6:D9:0A:56:48:87:EB:B6:6E:E2:32:FD:BA:B9:39:C1:DC:07:DD:C7:A0:AA:0D",
+        "A4:14:03:24:33:73:36:3E:37:CA:89:39:82:02:F7:1A:CB:82:C0:B0:FD:98:E2:37:D1:F3:58:04:68:A9:A0:7A"
       ]
     }
   },
   {
-    "relation": ["delegate_permission/common.get_login_creds"],
-    "target": { "namespace": "web", "site": "https://web.miglife.app" }
+    "relation": [
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "web",
+      "site": "https://web.miglife.app"
+    }
   }
 ]
