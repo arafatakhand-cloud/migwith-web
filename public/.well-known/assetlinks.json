@@ -1,0 +1,19 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.miglife",
+      "sha256_cert_fingerprints": [
+        "03:44:5E:C4:6C:28:D3:A2:EC:B6:D9:0A:56:48:87:EB:B6:6E:E2:32:FD:BA:B9:39:C1:DC:07:DD:C7:A0:AA:0D"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": { "namespace": "web", "site": "https://web.miglife.app" }
+  }
+]
