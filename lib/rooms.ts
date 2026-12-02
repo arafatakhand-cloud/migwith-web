@@ -13,9 +13,11 @@ export const OFFICIAL_COUNTRY_ROOMS = [
   "Siliguri", "South Africa", "South Korea", "Sri Lanka", "Support", "Sweden",
   "Switzerland", "Turkey", "Ukraine", "United Arab Emirates", "United Kingdom", "United States",
   "Vietnam", "vip",
+  // 🏠 2026-12-02 (miglife): miGlife's own public room
+  "miGlife",
 ];
 /** Official rooms that are not a country / city: their welcome text doesn't say "members from …". */
-export const OFFICIAL_NON_COUNTRY_ROOMS = ["Gift", "Support", "vip"];
+export const OFFICIAL_NON_COUNTRY_ROOMS = ["Gift", "Support", "vip", "miGlife"];
 
 // The old Luxury Bot room — removed from the app (no list, no tab, no bot).
 export const LUXURY_BOT_REMOVED_ROOM = "👻 Luxury Bot Official";
