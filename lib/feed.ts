@@ -76,6 +76,8 @@ export type BlogComment = {
   /** 🎙 a voice comment (2026-11) */
   audio?: string;
   audioSec?: number;
+  /** 🖼 a photo in the comment (2026-12-01) */
+  image?: string;
   authorUid: string;
   author: string;
   text: string;
@@ -202,6 +204,7 @@ export function toBlogComment(id: string, d: Record<string, unknown>): BlogComme
     likes: Number(d.likes || 0),
     audio: String(d.audio || ""),
     audioSec: Number(d.audioSec || 0),
+    image: String(d.image || ""),
   };
 }
 

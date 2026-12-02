@@ -12,6 +12,9 @@ import { useCurrentUser } from "../../lib/useCurrentUser";
 import { useSenderColors } from "../../lib/senderColors";
 import { useFriends } from "../../lib/privateChat";
 import { PageShell } from "./PageShell";
+import { EmotePanel, withEmotes } from "./Emote";
+import { uploadChatImage } from "../../lib/imageUpload";
+import { removeLastEmoteOrChar } from "../../lib/emotes";
 import { openReport } from "./ReportDialog";
 import { ReactorsSheet } from "./ReactorsSheet";
 import { ViewersSheet } from "./ViewersSheet";
@@ -70,6 +73,13 @@ export function MigView({
   // 💬 @mention in a comment: people in this Mig first, then my friends
   const myFriends = useFriends(username || "");
   const [sending, setSending] = useState(false);
+  // 🙂🖼 (2026-12-01) the app's emotes and a photo in a comment
+  const [cEmotes, setCEmotes] = useState(false);
+  const [cPhoto, setCPhoto] = useState("");
+  const [cPhotoPreview, setCPhotoPreview] = useState("");
+  const [cPhotoBusy, setCPhotoBusy] = useState(false);
+  const [cPhotoView, setCPhotoView] = useState<string | null>(null);
+  const cPhotoInput = useRef<HTMLInputElement>(null);
   // ↩ the top comment I am replying to (null = a new top comment)
   const [replyTo, setReplyTo] = useState<BlogComment | null>(null);
   // 🧵 2026-11: replies stay folded under their comment ("▸ View 3 replies") until opened
@@ -280,14 +290,17 @@ export function MigView({
   const send = async () => {
     if (!user) return router.push("/login");
     const t = text.trim();
-    if (!t || !post || sending) return;
+    if ((!t && !cPhoto) || !post || sending || cPhotoBusy) return;
     setSending(true);
     try {
-      await blogCall("comment", { postId: post.id, text: t, parentId: replyTo?.id || "" });
+      await blogCall("comment", { postId: post.id, text: t, image: cPhoto, parentId: replyTo?.id || "" });
       // my reply shows right away: open its thread
       if (replyTo) setOpenThreads((o) => new Set(o).add(replyTo.replyTo || replyTo.id));
       setReplyTo(null);
       setText("");
+      setCPhoto("");
+      setCPhotoPreview("");
+      setCEmotes(false);
       if (isPrivate) setPrivTick((n) => n + 1);
       setTimeout(() => commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 300);
     } catch (e) {
@@ -748,7 +761,14 @@ export function MigView({
                         <VoicePlayer src={c.audio} seconds={c.audioSec || 0} compact />
                       </span>
                     )}
-                    {(!c.audio || c.text !== "🎙 Voice") && <span className="break-words">{commentWithMentions(c.text)}</span>}
+                    {!((c.audio && c.text === "🎙 Voice") || (c.image && c.text === "🖼 Photo")) && (
+                      <span className="break-words">{withEmotes(c.text, 15, (s2, k) => <Fragment key={k}>{commentWithMentions(s2)}</Fragment>)}</span>
+                    )}
+                    {/* 🖼 a photo in the comment: tap = full size */}
+                    {c.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.image} alt="" loading="lazy" onClick={() => setCPhotoView(c.image || null)} className="mt-1.5 block max-h-[220px] w-full max-w-[220px] cursor-zoom-in rounded-xl object-cover" />
+                    )}
                   </div>
                     {/* the six reactions, after a long press on Like */}
                     {cPick === c.id && (
@@ -884,12 +904,31 @@ export function MigView({
             </div>
           );
         })()}
+        {/* 🖼 the photo waiting to be sent */}
+        {cPhotoPreview && (
+          <div className="mx-auto mb-2 flex max-w-2xl items-center gap-2.5">
+            <span className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cPhotoPreview} alt="" className="h-[52px] w-[52px] rounded-[10px] object-cover" />
+              <button type="button" aria-label="Remove photo" onClick={() => { setCPhoto(""); setCPhotoPreview(""); }} className="absolute -right-1.5 -top-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#111]/80 text-[11px] font-bold text-white">✕</button>
+            </span>
+            <span className="text-[13px] text-[#5B6B8C]">{cPhotoBusy ? "Uploading photo…" : "1 photo · add a few words (optional)"}</span>
+          </div>
+        )}
+        {/* 🙂 the app's own emotes (same as the room chat); stays open for several */}
+        {cEmotes && (
+          <div className="mx-auto mb-2 max-w-2xl">
+            <EmotePanel
+              docked
+              onPick={(code) => setText((t) => { const piece = (t && !/\s$/.test(t) ? " " : "") + code + " "; return t.length + piece.length <= 500 ? t + piece : t; })}
+              onBackspace={() => setText((t) => removeLastEmoteOrChar(t))}
+            />
+          </div>
+        )}
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           {user ? (
             <>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-black text-white" style={{ background: colorOf(username || "") || "#2563EB" }}>
-                {(username || "?").slice(0, 1).toUpperCase()}
-              </span>
+              {/* (2026-12-01, miglife: my own photo next to the box was removed) */}
               <div className="flex min-w-0 flex-1 items-center rounded-full bg-[#F1F4FA] pl-4 pr-1">
                 <input
                   id="blog-comment"
@@ -900,13 +939,37 @@ export function MigView({
                   placeholder={replyTo ? `Reply to ${replyTo.author}…` : "Write a comment…"}
                   className="h-11 min-w-0 flex-1 bg-transparent text-[14.5px] text-[#0B1B3F] outline-none placeholder:text-[#8C98B3]"
                 />
+                {/* 🙂 the app's emotes · 🖼 a photo */}
+                <button type="button" aria-label="Emotes" onClick={() => setCEmotes((v) => !v)} className="shrink-0 rounded-full p-1.5 text-[19px] leading-none">🙂</button>
+                <button type="button" aria-label="Photo" disabled={cPhotoBusy} onClick={() => cPhotoInput.current?.click()} className="shrink-0 rounded-full p-1.5 text-[18px] leading-none disabled:opacity-50">🖼</button>
+                <input
+                  ref={cPhotoInput}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!f || !user) return;
+                    setCPhotoPreview(URL.createObjectURL(f));
+                    setCPhotoBusy(true);
+                    try {
+                      setCPhoto(await uploadChatImage(`room_images/blog_${user.uid}`, f));
+                    } catch (err) {
+                      setCPhotoPreview("");
+                      setToast(err instanceof Error ? err.message : "Photo upload failed.");
+                    } finally {
+                      setCPhotoBusy(false);
+                    }
+                  }}
+                />
                 {/* 🎙 a voice comment: tap to record, tap again to send it */}
                 <MicButton disabled={sending} onClip={(blob, sec) => void sendVoice(blob, sec)} />
               </div>
               <button
                 type="button"
                 onClick={send}
-                disabled={sending || !text.trim()}
+                disabled={sending || cPhotoBusy || (!text.trim() && !cPhoto)}
                 aria-label="Send"
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1D4ED8] text-[16px] font-bold text-white transition active:scale-95 disabled:bg-[#B9C6E4]"
               >
@@ -921,6 +984,12 @@ export function MigView({
         </div>
       </div>
 
+      {cPhotoView && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black" onClick={() => setCPhotoView(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={cPhotoView} alt="" className="max-h-full max-w-full object-contain" />
+        </div>
+      )}
       {toast && (
         <div className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full bg-[#0F1D3A]/90 px-4 py-2 text-[13px] font-semibold text-white">{toast}</div>
       )}
