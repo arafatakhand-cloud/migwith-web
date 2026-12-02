@@ -4098,7 +4098,12 @@ function MessageRow({
   // Own messages sit on the right in EVERY room, game rooms included (like the
   // app) — except in the Classic style, where every line is on the left.
   const rightSide = mine && (!classic || mineRight);
-  const isRoomLine = senderName.toLowerCase() === roomName.toLowerCase();
+  // 🇧🇩 2026-12-02 BUG FIX: a PERSON whose ID is the room's name (the "bangladesh" ID in
+  // Bangladesh) was taken for the room's own line ("has entered", vouchers) — orange, no
+  // green ↔ red name. Only lines not written by a person count as the room's own now.
+  const isRoomLine =
+    senderName.toLowerCase() === roomName.toLowerCase() &&
+    !((m.type === "chat" || m.type === "image" || m.type === "voice" || m.type === "video" || m.type === "sticker") && !!m.senderUid && m.senderUid !== "system");
   // my own line shows my name too (miglife / VIP / 🎂 birthday colour)
   const ownNameShown = rightSide && !isRoomLine && !!senderName && special.has(senderName);
   // Swipe right on someone else's message (not bots, not in game rooms) to reply to it.
