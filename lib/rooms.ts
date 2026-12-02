@@ -6,7 +6,16 @@ export const OFFICIAL_COUNTRY_ROOMS = [
   "Qatar", "Kuwait", "Oman", "Malaysia", "Singapore", "Indonesia",
   "Thailand", "Canada", "Australia", "Germany", "France", "Italy",
   "Spain", "Russia", "Brazil", "Sudan",
+  // 🌍 2026-12-02 (miglife): the rooms miGlife made are official rooms too (same as the app)
+  "Philippines", "Argentina", "Bahrain", "Belgium", "China", "Denmark",
+  "Finland", "Gift", "Ireland", "Japan", "Kolkata", "Mexico",
+  "Myanmar", "Netherlands", "New Zealand", "Norway", "Portugal", "Saudi Arabia",
+  "Siliguri", "South Africa", "South Korea", "Sri Lanka", "Support", "Sweden",
+  "Switzerland", "Turkey", "Ukraine", "United Arab Emirates", "United Kingdom", "United States",
+  "Vietnam", "vip",
 ];
+/** Official rooms that are not a country / city: their welcome text doesn't say "members from …". */
+export const OFFICIAL_NON_COUNTRY_ROOMS = ["Gift", "Support", "vip"];
 
 // The old Luxury Bot room — removed from the app (no list, no tab, no bot).
 export const LUXURY_BOT_REMOVED_ROOM = "👻 Luxury Bot Official";
@@ -222,6 +231,9 @@ export function officialRoomDefaultDescription(roomName: string): string {
       return "🎲 Welcome to the official Ludo room! 🎉\n\nOn behalf of the miGlife team — type !start to open a table, !j to sit down, then roll and race all 4 tokens home. First one home wins. Play responsibly! ✨";
     case "🎁 Gift Official":
       return "🎁 Welcome to the official Gift room! 🎉\n\nOn behalf of the miGlife team — join the official gift contests and enjoy! ✨";
+  }
+  if (OFFICIAL_NON_COUNTRY_ROOMS.includes(roomName)) {
+    return `🏷️ Welcome to the official ${roomName} room! 🎉\n\nOn behalf of the miGlife team — chat, connect and enjoy your time here. Please be respectful and have fun! ✨`;
   }
   if (OFFICIAL_COUNTRY_ROOMS.includes(roomName)) {
     return `🏷️ Welcome to the official ${roomName} room! 🎉\n\nOn behalf of the miGlife team — chat, connect and enjoy your time with fellow members from ${roomName}. Please be respectful and have fun! ✨`;
