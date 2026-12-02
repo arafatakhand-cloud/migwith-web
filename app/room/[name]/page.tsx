@@ -4195,6 +4195,8 @@ function MessageRow({
                 : undefined,
           }}
           {...holdHandlers}
+          // ↩ 2026-12-01 (miglife picked A+B, like the app): double-tap a line = reply
+          onDoubleClick={canReply ? () => { window.getSelection()?.removeAllRanges(); onReply(senderName, snippet); navigator.vibrate?.(15); } : undefined}
         >
           {picker && (
             <ReactionPicker
@@ -4221,6 +4223,14 @@ function MessageRow({
                         messageId: m.id,
                         preview: m.type === "image" ? "📷 Photo" : m.type === "voice" ? "🎤 Voice" : m.type === "video" ? "🎬 Video" : plainBody.slice(0, 200),
                       });
+                    }
+                  : undefined
+              }
+              onReply={
+                canReply
+                  ? () => {
+                      setPicker(false);
+                      onReply(senderName, snippet);
                     }
                   : undefined
               }
@@ -4389,9 +4399,12 @@ function ReactionPicker({
   copyText,
   onTranslate,
   onReport,
+  onReply,
   onPick,
   onClose,
 }: {
+  /** "↩ Reply" (2026-12-01, first in the menu) */
+  onReply?: () => void;
   mineSide: boolean;
   reactions: Record<string, string[]>;
   myUid: string;
@@ -4458,6 +4471,7 @@ function ReactionPicker({
       }
     : undefined;
   const actions: [string, string, string, (() => void) | undefined][] = [
+    ["↩", "Reply", "#2D6BE4", onReply],
     ["📋", "Copy text", "#5AA2FF", copy],
     ["🌐", "Translate", "#4CD38A", onTranslate],
     ["🚩", "Report", "#FF7A7A", onReport],
