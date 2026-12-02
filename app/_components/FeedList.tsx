@@ -68,15 +68,23 @@ const CAT_TINT: Record<string, string> = {
 
 // #hashtag (purple) and @mention (a profile link) inside a post's text
 const TOKEN_SPLIT = /(#[^\s#@.,!?;:()"'“”।]+|@[^\s#@.,!?;:()"'“”।]+)/;
-function RichText({ text, className }: { text: string; className?: string }) {
+// 🎨 onArt = the post's text colour when the words sit on a colour: an @name / #tag then takes
+// that colour (white on dark colours, dark on light ones), underlined on a soft pill, so it can
+// always be read (miglife 2026-12-02: the blue @name vanished on a blue post)
+function artTokenStyle(ink: string): React.CSSProperties {
+  const white = /^#?f{3}(f{3})?$/i.test(ink.replace("#", "")) || ink.toLowerCase() === "#ffffff";
+  return { color: ink, textDecoration: "underline", textDecorationThickness: "2px", textUnderlineOffset: "3px", background: white ? "rgba(255,255,255,.22)" : "rgba(0,0,0,.10)", borderRadius: 7, padding: "0 4px" };
+}
+function RichText({ text, className, onArt }: { text: string; className?: string; onArt?: string }) {
+  const art = onArt ? artTokenStyle(onArt) : undefined;
   return (
     <span className={className}>
       {styledNodes(text, (run, rk) => run.split(TOKEN_SPLIT).map((part, j) => {
         const i = `${rk}-${j}`;
-        if (part.length > 1 && part[0] === "#") return <span key={i} className="font-extrabold text-[#8B5CFF]">{part}</span>;
+        if (part.length > 1 && part[0] === "#") return <span key={i} className={art ? "font-extrabold" : "font-extrabold text-[#8B5CFF]"} style={art}>{part}</span>;
         if (part.length > 1 && part[0] === "@")
           return (
-            <Link key={i} href={`/profile/${encodeURIComponent(part.slice(1))}`} onClick={(e) => e.stopPropagation()} className="font-extrabold text-[#2563EB] hover:underline">
+            <Link key={i} href={`/profile/${encodeURIComponent(part.slice(1))}`} onClick={(e) => e.stopPropagation()} className={art ? "font-extrabold" : "font-extrabold text-[#2563EB] hover:underline"} style={art}>
               {part}
             </Link>
           );
@@ -3087,7 +3095,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
         ) : (
           <div className="flex min-h-[220px] flex-col items-center justify-center px-6 py-8 text-center" style={{ background: sysKind ? SYS_GRADIENT[sysKind] : artBg }}>
             <p className={`whitespace-pre-line break-words font-extrabold leading-snug ${artSize} ${text.length > 140 ? "line-clamp-[9]" : ""}`} style={{ color: sysKind ? "#FFFFFF" : artInk, textShadow: sysKind || artInk === "#FFFFFF" ? "0 2px 12px rgba(0,0,0,.25)" : "none" }}>
-              <RichText text={text || "📷"} />
+              <RichText text={text || "📷"} onArt={sysKind ? "#FFFFFF" : artInk} />
             </p>
             {p.sharedId && (
               <button type="button" onClick={(e) => (e.stopPropagation(), router.push(`/feed/${p.sharedId}`))} className="mt-3 block w-[88%] rounded-2xl border border-white/50 bg-white/20 p-2.5 text-left" style={{ color: artInk }}>

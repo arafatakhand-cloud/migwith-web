@@ -24,6 +24,14 @@ type Saved = { props: [string, string, string][] };
 
 const CARD = "#121212";
 const FIELD = "#1C1C1E";
+// 🌙 the Feed (miglife 2026-12-02): Facebook-style, a #18191B page with #242526 cards
+const FEED_PAGE = "#18191B";
+const FEED_CARD = "#242526";
+const FEED_FIELD = "#3A3B3C";
+const inFeed = (el: HTMLElement) => location.pathname.startsWith("/feed") || !!el.closest("[data-feed]");
+const cardFor = (el: HTMLElement) => (el.hasAttribute("data-feed") ? FEED_PAGE : inFeed(el) ? (FIELD_TAGS.has(el.tagName) ? FEED_FIELD : FEED_CARD) : FIELD_TAGS.has(el.tagName) ? FIELD : CARD);
+// 🖼 emoji drawn in black lines (🖼 📷 🎙 …) vanish on a dark page: they get a soft light outline
+const DARK_EMOJI = ["🖼", "📷", "📸", "🎙", "🎥", "📹", "🗑", "✒", "🕶", "🎱", "🖤", "🔇", "🎤"];
 const SKIP_TAGS = new Set(["IMG", "VIDEO", "CANVAS", "SVG", "PICTURE", "IFRAME", "SCRIPT", "STYLE", "NOSCRIPT", "AUDIO", "path", "svg", "g"]);
 const FIELD_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
@@ -147,17 +155,19 @@ function fixOne(el: HTMLElement) {
       const light = stops.filter(isLight).length;
       if (stops.length && light * 2 >= stops.length) {
         set(el, "background-image", "none");
-        set(el, "background-color", CARD);
+        set(el, "background-color", cardFor(el));
       }
     } else if (!img || img === "none") {
       const bg = parseColor(cs.backgroundColor);
-      if (bg && bg[3] > 0.35 && isLight(bg)) set(el, "background-color", FIELD_TAGS.has(el.tagName) ? FIELD : CARD);
+      if (bg && bg[3] > 0.35 && isLight(bg)) set(el, "background-color", cardFor(el));
     }
     // pale borders glow on black: make them a thin dark line
     const bc = parseColor(cs.borderTopColor);
     if (bc && bc[3] > 0.3 && parseFloat(cs.borderTopWidth) > 0 && lum(bc) > 0.6 && hsl(bc)[1] < 0.5) set(el, "border-color", "#2A2A2A");
   }
   if (clipText || !hasOwnText(el)) return;
+  const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent || "").join("").trim();
+  if (own && own.length <= 14 && DARK_EMOJI.some((e) => own.startsWith(e))) set(el, "filter", "drop-shadow(0 0 1px rgba(255,255,255,.85)) drop-shadow(0 0 1px rgba(255,255,255,.6))");
   const tc = parseColor(cs.color);
   if (!tc || tc[3] < 0.2) return;
   const under = backdrop(el);
