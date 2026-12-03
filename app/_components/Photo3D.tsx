@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 
 /*
- * 🔭 3D Look-around for every Feed photo (miglife 2026-12-03, "A, সব ছবিতে"), same as the
- * app (Photo3D in Pano360.kt).
+ * 🔭 3D Look-around for Feed photos (miglife 2026-12-03), same as the app (Photo3D in
+ * Pano360.kt). The writer turns it on with the 🔭 3D button (the Mig's fx3d).
  *
  * The photo is shown a little bigger than its frame and gently tilted in 3D:
  *  - drag sideways on a one-photo Mig to look around it (up / down still scrolls the Feed)
@@ -60,7 +60,13 @@ function remove(it: Item) {
   }
 }
 
-export default function Photo3D({ children, drag = true, badge = true, className = "" }: { children: React.ReactNode; drag?: boolean; badge?: boolean; className?: string }) {
+export default function Photo3D(props: { children: React.ReactNode; drag?: boolean; badge?: boolean; className?: string; on?: boolean }) {
+  // 🔭 only Migs whose writer tapped 3D (on = false → the plain photo)
+  if (props.on === false) return <div className={props.className}>{props.children}</div>;
+  return <Photo3DOn {...props} />;
+}
+
+function Photo3DOn({ children, drag = true, badge = true, className = "" }: { children: React.ReactNode; drag?: boolean; badge?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const moved = useRef(false);

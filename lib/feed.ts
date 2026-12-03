@@ -72,6 +72,8 @@ export type BlogPost = {
   /** 🌐 the cover is a 360° photo (2026-12) and the direction it starts at (0–359°) */
   pano?: boolean;
   panoYaw?: number;
+  /** 🔭 the writer turned on 3D Look-around for the photos (2026-12-03) */
+  fx3d?: boolean;
 };
 
 export type BlogComment = {
@@ -147,6 +149,7 @@ export function toBlogPost(id: string, d: Record<string, unknown>): BlogPost {
     cover: String(d.cover || ""),
     pano: d.pano === true,
     panoYaw: Number(d.panoYaw) || 0,
+    fx3d: d.fx3d === true,
     firstImage: String(d.firstImage || ""),
     category: String(d.category || "other"),
     likes: Number(d.likes || 0),

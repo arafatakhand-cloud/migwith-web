@@ -374,6 +374,8 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
   // 🌐 the cover is a 360° photo: the direction it starts at (0–359°); null = a normal photo
   const [cpano, setCpano] = useState<number | null>(null);
   const cpanoRef = useRef<HTMLInputElement>(null);
+  // 🔭 3D Look-around for this Mig's photos (the writer's 3D button)
+  const [c3d, setC3d] = useState(false);
   // 🖼 the picked files (by their uploaded link), so a photo can be edited later;
   // which photo is being changed / edited
   const cfilesRef = useRef<Record<string, File>>({});
@@ -508,6 +510,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
     setCtext("");
     setCphotos([]);
     setCpano(null);
+    setC3d(false);
     setCvideo("");
     setCvoice(null);
     setCsong(null);
@@ -546,6 +549,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
     setCtext(lines.filter((l) => !img.test(l.trim())).join("\n").trim());
     setCphotos([...(p.cover ? [p.cover] : []), ...inBody].slice(0, 10));
     setCpano(p.pano && p.cover ? p.panoYaw || 0 : null);
+    setC3d(!!p.fx3d);
     setCvideo(p.video);
     setCcat(p.category);
     setCpriv(p.privacy);
@@ -640,7 +644,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
   // ↶ Undo: a post waits 5 seconds before it is sent, and can be taken back in that time
   const [undoable, setUndoable] = useState(false);
   const undoRef = useRef<{ id: number; restore: () => void } | null>(null);
-  const sendPost = async (p: { text: string; photos: string[]; video: string; category: string; bg: number; privacy: "" | "friends" | "close" | "me"; place: Place | null; mood: string; poll?: { options: string[]; days: number; multi: boolean } | null; mates?: string[]; alsoStory?: boolean; voice?: { blob: Blob; sec: number } | null; atMs?: number | null; song?: { url: string; title: string } | null; pano?: number | null }) => {
+  const sendPost = async (p: { text: string; photos: string[]; video: string; category: string; bg: number; privacy: "" | "friends" | "close" | "me"; place: Place | null; mood: string; poll?: { options: string[]; days: number; multi: boolean } | null; mates?: string[]; alsoStory?: boolean; voice?: { blob: Blob; sec: number } | null; atMs?: number | null; song?: { url: string; title: string } | null; pano?: number | null; fx3d?: boolean }) => {
     // no title box: the title is the first line of the text
     const first = plainText(p.text.trim()).split("\n")[0].slice(0, 60);
     const onlyVoice = !!p.voice && p.photos.length === 0;
@@ -655,7 +659,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
       // 🪶 a small copy of the cover for the Feed list (the viewer keeps the full photo)
       const coverFile = cover ? cfilesRef.current[cover] : undefined;
       const thumb = coverFile && user ? await uploadThumb(`room_images/blog_${user.uid}`, coverFile) : "";
-      const fields = { title, body, cover, category: p.category, video: p.video, ...(thumb ? { thumb } : {}), ...(p.privacy ? { privacy: p.privacy } : {}), ...(p.place ? { place: p.place.name, placeSub: p.place.sub } : {}), ...(p.mood ? { mood: p.mood } : {}), ...(p.poll ? { poll: p.poll } : {}), ...(p.mates?.length ? { mates: p.mates } : {}), ...(cover || p.video ? {} : { bg: p.bg }), ...(p.alsoStory ? { alsoStory: true } : {}), ...(p.song && !p.voice && !p.video ? { song: p.song } : {}), ...(cover && p.pano != null ? { pano: true, panoYaw: p.pano } : {}), ...voice };
+      const fields = { title, body, cover, category: p.category, video: p.video, ...(thumb ? { thumb } : {}), ...(p.privacy ? { privacy: p.privacy } : {}), ...(p.place ? { place: p.place.name, placeSub: p.place.sub } : {}), ...(p.mood ? { mood: p.mood } : {}), ...(p.poll ? { poll: p.poll } : {}), ...(p.mates?.length ? { mates: p.mates } : {}), ...(cover || p.video ? {} : { bg: p.bg }), ...(p.alsoStory ? { alsoStory: true } : {}), ...(p.song && !p.voice && !p.video ? { song: p.song } : {}), ...(cover && p.pano != null ? { pano: true, panoYaw: p.pano } : {}), ...(cover && p.fx3d ? { fx3d: true } : {}), ...voice };
       // ⏰ a Mig for later: the server keeps it and posts it at that time
       if (p.atMs) {
         await blogCall("schedule", { ...fields, atMs: p.atMs });
@@ -710,6 +714,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
         place: cplace?.name || "", placeSub: cplace?.sub || "", mood: cmood, mates: cmates,
         ...(thumb ? { thumb } : {}), ...(cover || cvideo ? {} : { bg: cbg }),
         pano: !!cover && cpano != null, ...(cover && cpano != null ? { panoYaw: cpano } : {}),
+        fx3d: !!cover && c3d,
       });
       clearWriter();
       setCedit(null);
@@ -736,7 +741,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
     if (cpoll && !ctext.trim()) return setCerr("Write the poll question first.");
     if (cpoll && pollOpts.length < 2) return setCerr("A poll needs at least 2 answers.");
     const poll = cpoll ? { options: pollOpts, days: cpoll.days, multi: cpoll.multi } : null;
-    const payload = { text: ctext, photos: cphotos, video: cvideo, category: ccat, bg: cbg, privacy: cpriv, place: cplace, mood: cmood, poll, mates: cmates, alsoStory: storyOn, voice: cvoice, atMs: csched, song: csong, pano: cphotos.length ? cpano : null };
+    const payload = { text: ctext, photos: cphotos, video: cvideo, category: ccat, bg: cbg, privacy: cpriv, place: cplace, mood: cmood, poll, mates: cmates, alsoStory: storyOn, voice: cvoice, atMs: csched, song: csong, pano: cphotos.length ? cpano : null, fx3d: cphotos.length > 0 && c3d };
     clearWriter();
     dropDraft();
     setComposing(false);
@@ -1907,6 +1912,9 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
                   </div>
                 </div>
               )}
+              {c3d && cphotos.length > 0 && cpano == null && (
+                <div className="mt-2.5 rounded-xl bg-[#EEF4FF] px-3 py-1.5 text-[12px] font-bold text-[#1D4ED8]">🔭 3D on · in the Feed, drag the photo or tilt the phone to look around</div>
+              )}
               {cphotos.length > 0 && (
                 // 🖼 each photo: ✕ remove, ✏️ edit (crop · zoom · turn), 🔄 change; the first is the cover
                 <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto pb-1">
@@ -2098,6 +2106,10 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
                 </button>
                 <button type="button" disabled={cbusy || cphotos.length >= 10 || !!cpoll || cpano != null} onClick={() => cpanoRef.current?.click()} className="flex h-[62px] min-w-[72px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border-[1.5px] border-[#E1E8F4] bg-white text-[12px] font-bold text-[#0B1B3F] shadow-[0_2px_6px_rgba(16,40,90,.06)] transition active:scale-95 disabled:opacity-40">
                   <span className="text-[21px] leading-none">🌐</span>360°
+                </button>
+                {/* 🔭 3D Look-around on / off (a 360° photo turns by itself already) */}
+                <button type="button" aria-pressed={c3d} disabled={cbusy || cphotos.length === 0 || cpano != null} onClick={() => setC3d((v) => !v)} className={`flex h-[62px] min-w-[72px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-bold shadow-[0_2px_6px_rgba(16,40,90,.06)] transition active:scale-95 disabled:opacity-40 ${c3d ? "border-2 border-[#2563EB] bg-[#EEF4FF] text-[#1D4ED8]" : "border-[1.5px] border-[#E1E8F4] bg-white text-[#0B1B3F]"}`}>
+                  <span className="text-[21px] leading-none">🔭</span>3D
                 </button>
                 {videoOn && feedVideo.allowed && !cedit && (
                   <button type="button" disabled={cbusy || cvideoBusy || !!cvideo || !!cpoll} onClick={() => cvideoRef.current?.click()} className="flex h-[62px] min-w-[72px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border-[1.5px] border-[#E1E8F4] bg-white text-[12px] font-bold text-[#0B1B3F] shadow-[0_2px_6px_rgba(16,40,90,.06)] transition active:scale-95 disabled:opacity-40">
@@ -3040,7 +3052,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
             >
               {photos.map((src, i) => (
                 // 🔭 each photo tilts in 3D (the sideways swipe still goes to the next photo)
-                <Photo3D key={src} drag={false} badge={false} className="h-full w-full shrink-0 snap-center">
+                <Photo3D key={src} on={!!p.fx3d} drag={false} badge={false} className="h-full w-full shrink-0 snap-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={i === 0 ? (p.cover && p.thumb) || src : src}
@@ -3075,8 +3087,8 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
             </span>
           </div>
         ) : pic ? (
-          // 🔭 3D Look-around: drag sideways / tilt the phone to look around the photo
-          <Photo3D>
+          // 🔭 3D Look-around (the writer tapped 🔭 3D): drag sideways / tilt the phone
+          <Photo3D on={!!p.fx3d}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={(p.cover && p.thumb) || pic}
