@@ -4599,10 +4599,15 @@ function ReactionPicker({
               aria-label={label}
               onClick={run}
               {...hintProps(label)}
-              // R2-A: a solid white round key — its icon shows clearly on the blue-green bar
-              className="mx-0.5 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white text-[12px] shadow-[0_2px_0_rgba(0,0,0,.18)]"
+              // R2-A: a solid white round key — its icon shows clearly on the blue-green bar;
+              // ↩ Reply stands out (2026-12-03, look A): a gold pill with the word and a white ring
+              className={
+                label === "Reply"
+                  ? "mx-0.5 flex h-[30px] items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-b from-[#FFE27A] to-[#F5B700] px-2.5 text-[13px] font-black text-[#5A3A00] shadow-[0_0_0_2px_#fff,0_2px_6px_rgba(0,0,0,.25)]"
+                  : "mx-0.5 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white text-[12px] shadow-[0_2px_0_rgba(0,0,0,.18)]"
+              }
             >
-              {icon}
+              {label === "Reply" ? "↩ Reply" : icon}
             </button>
           ))}
         </div>
