@@ -41,6 +41,21 @@ service cloud.firestore {
     // ROLES
     // =========================================================
 
+    // 🔐 Staff 2-step verification (2026-12-03): when app_settings/security.staffMfa
+    // is on, founder / admin / staff powers work only while the account typed its
+    // authenticator code in the last 12 hours, for THIS sign-in (the server writes
+    // staff_mfa_sessions/{uid} after a right code).
+    function staffMfaOn() {
+      return exists(/databases/$(database)/documents/app_settings/security)
+        && get(/databases/$(database)/documents/app_settings/security).data.get("staffMfa", false) == true;
+    }
+    function staffMfaOk() {
+      return !staffMfaOn()
+        || (exists(/databases/$(database)/documents/staff_mfa_sessions/$(request.auth.uid))
+            && get(/databases/$(database)/documents/staff_mfa_sessions/$(request.auth.uid)).data.until > request.time
+            && get(/databases/$(database)/documents/staff_mfa_sessions/$(request.auth.uid)).data.authTime == request.auth.token.auth_time);
+    }
+
     function isOwner() {
       return userExists()
         && (
@@ -48,7 +63,8 @@ service cloud.firestore {
           // account is now a normal account with no founder powers.
           currentUsername().lower() == "miglife"
           || currentUser().data.get("migId", "").lower() == "miglife"
-        );
+        )
+        && staffMfaOk();
     }
 
     function isCEO() {
@@ -61,14 +77,16 @@ service cloud.firestore {
       return isOwner()
         || (signedIn()
           && exists(/databases/$(database)/documents/founders/$(request.auth.uid))
-          && p in get(/databases/$(database)/documents/founders/$(request.auth.uid)).data.get("perms", []));
+          && p in get(/databases/$(database)/documents/founders/$(request.auth.uid)).data.get("perms", [])
+          && staffMfaOk());
     }
 
     // 👑 Hidden founder: anyone miglife listed in founders/{uid}. Shown as a
     // normal user, but has every admin / staff power.
     function isHiddenFounder() {
       return signedIn()
-        && exists(/databases/$(database)/documents/founders/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/founders/$(request.auth.uid))
+        && staffMfaOk();
     }
 
     // A hidden founder can never be kicked, banned or muted (except by miglife).
@@ -119,7 +137,8 @@ service cloud.firestore {
             "staff",
             "miglife"
           ]
-        );
+        )
+        && staffMfaOk();
     }
 
     function isRoomAdmin() {
@@ -2681,6 +2700,15 @@ service cloud.firestore {
     }
     match /blog_rate/{rateUid} {
       allow read, write: if false;
+    }
+    // 🔐 staff 2-step verification: the secret never leaves the server; the
+    // 12-hour session can be read by its own account (the app shows its state)
+    match /staff_mfa/{mfaUid} {
+      allow read, write: if false;
+    }
+    match /staff_mfa_sessions/{mfaUid} {
+      allow read: if signedIn() && request.auth.uid == mfaUid;
+      allow write: if false;
     }
 
     match /alerts/{alertId} {
