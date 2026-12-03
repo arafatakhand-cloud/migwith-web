@@ -1,6 +1,7 @@
 "use client";
 
 import { StaffMfaDialog } from "../_components/StaffMfa";
+import { emojiSoundsOn, setEmojiSounds } from "../_components/AnimatedEmoji";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EmailAuthProvider, reauthenticateWithCredential, signOut, updatePassword } from "firebase/auth";
@@ -220,6 +221,7 @@ export default function SettingsPage() {
               <Row icon="🔑" tint="#16A34A" title="2-step verification" subtitle="A code from an authenticator app (needed for staff)" onClick={() => setDialog("mfa")} />
             </Group>
             {dialog === "mfa" && <StaffMfaDialog onClose={() => setDialog("")} />}
+            <EmojiSoundsGroup />
 
             <Group title="Help">
               <Row icon="🛟" tint="#43B65A" title="Help & Support" subtitle="Get help or report an issue" onClick={() => setDialog("help")} />
@@ -809,6 +811,17 @@ function StoryAutoGroup() {
         subtitle="Words-only Migs start unticked"
         right={<Switch on={p?.mediaOnly === true} disabled={!p || !p.always} onChange={(v) => change({ mediaOnly: v })} />}
       />
+    </Group>
+  );
+}
+
+// 🔊 the short sound a new emoji message plays in private chat (on by default)
+function EmojiSoundsGroup() {
+  const [on, setOn] = useState(true);
+  useEffect(() => setOn(emojiSoundsOn()), []);
+  return (
+    <Group title="Sounds">
+      <Row icon="🔊" tint="#F59E0B" title="Emoji sounds" subtitle="A short sound for emoji messages in private chat" value={on ? "On" : "Off"} onClick={() => (setEmojiSounds(!on), setOn(!on))} />
     </Group>
   );
 }

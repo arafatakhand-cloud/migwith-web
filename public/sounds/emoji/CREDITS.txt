@@ -1,0 +1,11 @@
+miGlife emoji sounds (private chat)
+
+All CC0 (public domain) from OpenGameArt.org, trimmed and made quieter:
+- laugh.mp3, wow.mp3 : "Free Voice Clips Pack - Bright Female" (voice-clip-packs-for-visual-novels-and-rpgs) — CC0
+- clap.mp3   : "Applause in a large hall or church" — CC0
+- heart.mp3  : "Heartbeat single sound" — CC0
+- pop.mp3    : "Bubbles pop" — CC0
+- whoosh.mp3 : "Air whoosh" — CC0
+- grr.mp3    : "Dog growl" — CC0
+- party.mp3  : "25 CC0 bang / firework SFX" (fw_02) — CC0
+- sad.mp3    : made by miGlife (no CC0 crying sound was found) — given as CC0

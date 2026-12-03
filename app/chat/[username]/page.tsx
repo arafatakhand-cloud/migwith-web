@@ -806,7 +806,8 @@ export default function PrivateChatPage() {
                   ) : emojis ? (
                     <span className="inline-flex gap-0.5">
                       {emojis.map((e, k) => (
-                        <AnimatedEmoji key={k} emoji={e} size={25} />
+                        // 🔊 a message that just came in (or I just sent) plays its sound once
+                        <AnimatedEmoji key={k} emoji={e} size={25} soundKey={k === 0 && (!m.createdAtMs || Date.now() - m.createdAtMs < 15000) ? m.id : undefined} />
                       ))}
                     </span>
                   ) : (
