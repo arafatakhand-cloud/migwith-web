@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { ALL_ROOM_COMMANDS } from "../../lib/socialExtra";
 import { BackButton } from "./BackButton";
 import { ClassicTitleBar, useIsClassic } from "./Classic";
@@ -15,15 +16,27 @@ export function CommandListPage({ onPick, onBack }: { onPick: (cmd: string) => v
     const q = query.trim().replace(/^\//, "").toLowerCase();
     return q ? ALL_ROOM_COMMANDS.filter((c) => c.slice(1).includes(q)) : ALL_ROOM_COMMANDS;
   }, [query]);
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-white pt-[env(safe-area-inset-top)]">
+  // ⌨️ Esc (and the phone's back) closes it too
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onBack();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onBack]);
+  // 🔝 drawn on the page itself (a portal), so the site's top bar can never cover its
+  // header and ✕ (it used to sit under the bar, with no way out — miglife 2026-12-03)
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[300] flex flex-col bg-white pt-[env(safe-area-inset-top)]">
       {classic ? (
         <ClassicTitleBar title="Command" subtitle={`${ALL_ROOM_COMMANDS.length} commands • tap one`} onBack={onBack} />
       ) : (
         <div className="flex items-center gap-2 bg-[#0B2A5B] px-1.5 py-2 text-white">
           <BackButton variant="dark" onClick={onBack} />
           <span className="flex-1 text-lg font-bold">Command</span>
-          <span className="pr-2.5 text-xs text-white/60">{ALL_ROOM_COMMANDS.length}</span>
+          <span className="pr-1 text-xs text-white/60">{ALL_ROOM_COMMANDS.length}</span>
+          <button type="button" onClick={onBack} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full text-[20px] font-bold text-white hover:bg-white/15">
+            ✕
+          </button>
         </div>
       )}
       <div className="mx-2.5 my-2 rounded-xl bg-[#F0F3F8] px-3 py-[9px]">
@@ -49,6 +62,7 @@ export function CommandListPage({ onPick, onBack }: { onPick: (cmd: string) => v
         ))}
         {shown.length === 0 && <p className="col-span-2 py-8 text-center text-sm text-[#8A97A8]">No command found.</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

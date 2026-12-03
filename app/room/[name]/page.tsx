@@ -377,6 +377,13 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const [modLoaded, setModLoaded] = useState(false);
   const [myModLoaded, setMyModLoaded] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // ⌨️ Esc closes the ⋯ menu of the people list
+  useEffect(() => {
+    if (!menuFor) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setMenuFor(null);
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [menuFor]);
   const [uploading, setUploading] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
   const [blocked, setBlocked] = useState("");
@@ -3003,6 +3010,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                       >
                         ⋯
                       </button>
+                      {/* a tap anywhere else closes the ⋯ menu (miglife 2026-12-03) */}
+                      {menuFor === u.uid && <div className="fixed inset-0 z-20" onClick={() => setMenuFor(null)} onContextMenu={(e) => (e.preventDefault(), setMenuFor(null))} />}
                       {menuFor === u.uid && (
                         <div className="absolute right-0 top-6 z-30 w-40 overflow-hidden rounded-xl border border-[#D5E3F5] bg-white text-sm text-[#0B2A5B] shadow-xl">
                           {(
