@@ -8,7 +8,7 @@ import { auth, functions } from "../../lib/firebase";
 /*
  * 🔐 Staff 2-step verification (miglife 2026-12-03), same as the app (StaffMfa.kt).
  *
- * Admin, Staff and Founders use an authenticator app (Google Authenticator …):
+ * Admin, Staff, Country Representatives and Founders use an authenticator app (Google Authenticator …):
  *  - Settings › Security › 2-step verification: turn it on (add the key to the app,
  *    type its 6-digit code, keep the 8 backup codes)
  *  - those roles can only be given to someone who has it on (the server checks)
@@ -112,7 +112,7 @@ export function StaffMfaDialog({ onClose }: { onClose: () => void }) {
         <>
           <p className="text-[13.5px] text-[#0F1D3A]">
             A 6-digit code from an authenticator app protects your account, even if someone learns your password.
-            {st.required && <><br /><br />Admin, Staff and Founder accounts must use it.</>}
+            {st.required && <><br /><br />Admin, Staff, Country Representative and Founder accounts must use it.</>}
           </p>
           <button type="button" disabled={busy} className={`${btn} bg-[#2563EB]`} onClick={() => run({ action: "setupStart" }, (r) => setSetup({ secret: String(r.secret || ""), uri: String(r.uri || "") }))}>
             Turn on
@@ -170,7 +170,7 @@ export function StaffCheckGate() {
     <Sheet title="🔐 Staff check" onClose={() => setNeed("")}>
       {need === "setup" ? (
         <>
-          <p className="text-[13.5px] text-[#0F1D3A]">Admin, Staff and Founder accounts need 2-step verification. Turn it on to keep using staff tools.</p>
+          <p className="text-[13.5px] text-[#0F1D3A]">Admin, Staff, Country Representative and Founder accounts need 2-step verification. Turn it on to keep using staff tools.</p>
           <button type="button" className={`${btn} bg-[#2563EB]`} onClick={() => setSetupOpen(true)}>
             Turn on now
           </button>
@@ -211,7 +211,7 @@ export function StaffMfaTargetDialog({ username, onClose }: { username: string; 
   const [msg, setMsg] = useState("");
   return (
     <Sheet title="🔐 2-step verification needed" onClose={onClose}>
-      <p className="text-[13.5px] text-[#0F1D3A]">@{username} has not turned on 2-step verification. Admin, Staff and Founder need it first, so a stolen password can&apos;t take over a staff account.</p>
+      <p className="text-[13.5px] text-[#0F1D3A]">@{username} has not turned on 2-step verification. Admin, Staff, Country Representative and Founder need it first, so a stolen password can&apos;t take over a staff account.</p>
       <button
         type="button"
         className={`${btn} bg-[#2563EB]`}

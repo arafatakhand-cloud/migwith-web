@@ -1055,7 +1055,13 @@ service cloud.firestore {
           "country_representative",
           "elite_user",
           "mentor"
-        ];
+        ]
+        // 🔐 Admin / Staff / Country Representative only for someone with
+        // 2-step verification on (same check as the server's changeManagementRole)
+        && (!(request.resource.data.role in ["admin", "staff", "country_representative"])
+            || request.resource.data.role == resource.data.get("role", "")
+            || (exists(/databases/$(database)/documents/staff_mfa/$(userId))
+                && get(/databases/$(database)/documents/staff_mfa/$(userId)).data.get("enabled", false) == true));
 
 
       // 🔒 SECURITY: the old "a mentor may set role = merchant" client rule was
