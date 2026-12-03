@@ -327,7 +327,7 @@ service cloud.firestore {
     // Everyone signed in reads it; only miglife changes it.
     match /app_settings/win_fx {
       allow read: if signedIn();
-      allow create, update: if isOwner()
+      allow create, update: if founderHas("win_effects")
         && request.resource.data.keys().hasOnly(["cricketRooms", "lowcardRooms", "updatedAt", "updatedBy"])
         && (!("cricketRooms" in request.resource.data)
             || (request.resource.data.cricketRooms is list && request.resource.data.cricketRooms.size() <= 300))
@@ -377,7 +377,7 @@ service cloud.firestore {
     // their country (setting it the first time is still allowed).
     match /app_settings/profile_lock {
       allow read: if signedIn();
-      allow write: if isOwner()
+      allow write: if founderHas("profile_lock")
         && request.resource.data.keys().hasOnly(["country", "updatedAt"])
         && request.resource.data.country is bool;
     }
@@ -416,7 +416,7 @@ service cloud.firestore {
       allow write: if false;
     }
     match /app_settings/house_bots {
-      allow read: if isOwner();
+      allow read: if founderHas("house_bots");
       allow write: if false;
     }
     match /app_settings/lucky_user {
@@ -431,7 +431,7 @@ service cloud.firestore {
     // 🎞 Video quality for uploads (good / balanced / light) — only miglife changes it
     match /app_settings/video_quality {
       allow read: if signedIn();
-      allow create, update: if isOwner()
+      allow create, update: if founderHas("feed_video")
         && request.resource.data.keys().hasOnly(["quality", "updatedAt"])
         && request.resource.data.quality in ["good", "balanced", "light"];
       allow delete: if false;
@@ -452,7 +452,7 @@ service cloud.firestore {
 
       allow read: if true;
 
-      allow create, update: if isOwner()
+      allow create, update: if founderHas("app_link")
 
         && request.resource.data.downloadUrl is string;
 
@@ -544,13 +544,13 @@ service cloud.firestore {
 
     match /app_settings/luxury_festival_admin {
 
-      allow read, write: if isOwner();
+      allow read, write: if founderHas("luxury_bet");
     }
 
     // 💎 what each Luxury Festival paid (written only by the functions)
     match /luxury_festival_payouts/{festivalId} {
 
-      allow read: if isOwner();
+      allow read: if founderHas("luxury_bet");
       allow write: if false;
     }
 
@@ -558,7 +558,7 @@ service cloud.firestore {
     // written only by the functions.
     match /app_settings/daily_game_rewards {
 
-      allow read, write: if isOwner();
+      allow read, write: if founderHas("daily_rewards");
     }
 
     // 💰 coins a Mentor gets on Add / Renew (miglife sets them)
@@ -569,13 +569,13 @@ service cloud.firestore {
 
     match /daily_game_rewards_log/{date} {
 
-      allow read: if isOwner();
+      allow read: if founderHas("daily_rewards");
       allow write: if false;
     }
 
     match /luxury_festival/{festivalId} {
 
-      allow read: if isOwner();
+      allow read: if founderHas("luxury_bet");
       allow write: if false;
     }
 
@@ -673,7 +673,7 @@ service cloud.firestore {
       allow write: if false;
     }
     match /special_color_requests/{requestId} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || founderHas("vip"));
       allow write: if false;
     }
 
@@ -1478,7 +1478,7 @@ service cloud.firestore {
 
     // 🎵 a member's own profile song waiting for miGlife (written only by submitProfileSong)
     match /profile_song_requests/{requestId} {
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || founderHas("profile_songs"));
       allow create, update, delete: if false;
     }
 
@@ -1654,11 +1654,18 @@ service cloud.firestore {
       // else's uid also dropped that person from "Currently in this room".
       // The level in the line ("name [12]") must be the real level of the person
       // the line is about (senderUid = the leaver for a watcher's notice).
+      // 🔒 (2026-11, bandhu's report) ONE "[level]" only — before, "spy [1999] … [19]"
+      // passed because the real "[19]" was somewhere in the line — and the name in
+      // the line must be the account's own name.
       function presenceNoticeLevelOk() {
         let d = request.resource.data;
         let who = d.get("senderUid", request.auth.uid);
-        let lv = get(/databases/$(database)/documents/users/$(who)).data.get("level", 1);
-        return d.text.matches('.*\\[' + string(lv) + '\\].*');
+        let u = get(/databases/$(database)/documents/users/$(who)).data;
+        let lv = u.get("level", 1);
+        let head = d.text.split(' \\[')[0];
+        let parts = head.split(': ');
+        return d.text.matches('[^\\[\\]]*\\[' + string(lv) + '\\][^\\[\\]]*')
+          && parts[parts.size() - 1] == u.get("username", "");
       }
       function presenceNoticeTextOk() {
         let d = request.resource.data;
@@ -1668,6 +1675,15 @@ service cloud.firestore {
               && presenceNoticeLevelOk()
               && ((t == "room_entry" && d.text.matches('.* has entered[.]'))
                   || (t == "room_leave" && d.text.matches('.* has left[.]'))));
+      }
+
+      // 🎟 (2026-11) a member can't post a line that looks like the server's own
+      // voucher messages ("You won the Lucky Voucher draw — 5100000… coins are in
+      // your wallet!", "Voucher draw! Type /pick …"): only the server writes those.
+      function notFakeSystemLine() {
+        let t = request.resource.data.get("text", "");
+        return !(t is string)
+          || !t.matches('(?si).*(you won the lucky voucher|coins are in your wallet|voucher draw! type /pick).*');
       }
 
       // 🚫 /block, /unblock: "X has been blocked…" is for the blocker ONLY. Old
@@ -1706,6 +1722,7 @@ service cloud.firestore {
         )
         && presenceNoticeTextOk()
         && notBlockNotice()
+        && notFakeSystemLine()
         // IMPERSONATION FIX: the name shown on a message is its "sender"
         // field, and it was never checked — a modified phone could post as
         // "migwith" or anybody else. It must now be the writer's own
@@ -3390,12 +3407,97 @@ service cloud.firestore {
     //
     // =========================================================
 
+    // 📸 Screenshot / screen video switches: everyone signed in reads (the app applies
+    // them at once); only the screenCapture function (miglife) writes. The log stays server-only.
+    match /app_settings/screen_capture {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /screen_capture_log/{id} {
+      allow read, write: if false;
+    }
+
+    // 📞 Audio calls (2026-11-24). callStart (a function) makes the call; the
+    // two phones only answer / decline / cancel / end it and swap ICE notes.
+    match /calls/{callId} {
+      function inThisCall() {
+        return signedIn() && (request.auth.uid == resource.data.callerUid || request.auth.uid == resource.data.calleeUid);
+      }
+      function onlyKeys(keys) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+      }
+      allow read: if inThisCall();
+      allow create, delete: if false;
+      allow update: if inThisCall() && (
+        // the friend picks up: their answer, once, while it rings
+        (request.auth.uid == resource.data.calleeUid && resource.data.status == "ringing"
+          && request.resource.data.status == "accepted"
+          && onlyKeys(["status", "answer", "acceptedAt"])
+          && request.resource.data.acceptedAt == request.time
+          && request.resource.data.answer.keys().hasOnly(["type", "sdp"])
+          && request.resource.data.answer.type == "answer"
+          && request.resource.data.answer.sdp is string
+          && request.resource.data.answer.sdp.size() < 20000)
+        // the friend says no
+        || (request.auth.uid == resource.data.calleeUid && resource.data.status == "ringing"
+          && request.resource.data.status == "declined" && onlyKeys(["status"]))
+        // the caller gives up (or nobody answered)
+        || (request.auth.uid == resource.data.callerUid && resource.data.status == "ringing"
+          && request.resource.data.status in ["cancelled", "missed"] && onlyKeys(["status"]))
+        // either of the two hangs up
+        || (resource.data.status == "accepted" && request.resource.data.status == "ended"
+          && onlyKeys(["status", "endedBy"]) && request.resource.data.endedBy == request.auth.uid)
+        // 💓 "I'm still on the call" every 20 s (so a crashed phone doesn't leave the friend "busy")
+        || (resource.data.status == "accepted" && request.auth.uid == resource.data.callerUid
+          && onlyKeys(["beatCaller"]) && request.resource.data.beatCaller == request.time)
+        || (resource.data.status == "accepted" && request.auth.uid == resource.data.calleeUid
+          && onlyKeys(["beatCallee"]) && request.resource.data.beatCallee == request.time)
+      );
+      match /ice/{iceId} {
+        function call() { return get(/databases/$(database)/documents/calls/$(callId)).data; }
+        allow read: if signedIn() && request.auth.uid in [call().callerUid, call().calleeUid];
+        allow create: if signedIn()
+          && request.auth.uid in [call().callerUid, call().calleeUid]
+          && call().status in ["ringing", "accepted"]
+          && request.resource.data.keys().hasOnly(["from", "c", "at"])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.c is map
+          && request.resource.data.c.candidate is string
+          && request.resource.data.c.candidate.size() < 1000
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+    match /call_rate/{uid} {
+      allow read, write: if false;
+    }
+    // ⏱ call time limits: server only (callLimits function)
+    match /app_settings/call_limits { allow read, write: if false; }
+    match /call_limit_users/{name} { allow read, write: if false; }
+    match /call_usage/{uid} { allow read, write: if false; }
+
     // 🛠 Site control: everyone reads (maintenance screen and the refresh signal); only miglife writes
-    match /app_settings/site_control {
+    // 🌐 where the apps send function calls: { useVps: true } → api.miglife.app (miGlife's
+    // own server), else the Firebase functions. Read by everyone (also before login,
+    // e.g. sign-up checks); only miGlife changes it (the server may switch it off/on).
+    match /app_settings/api {
       allow read: if true;
       allow create, update: if isOwner()
-        && request.resource.data.keys().hasOnly(["refreshAt", "maintenance", "maintenanceText", "updatedAt"])
+        && request.resource.data.keys().hasOnly(["useVps", "livePresence", "liveChat", "vpsTriggers", "liveFeeds", "autoOff", "autoOffAt", "autoBackAt", "updatedAt"])
+        && request.resource.data.useVps is bool
+        && (!("livePresence" in request.resource.data) || request.resource.data.livePresence is bool)
+        && (!("liveChat" in request.resource.data) || request.resource.data.liveChat is bool)
+        && (!("vpsTriggers" in request.resource.data) || request.resource.data.vpsTriggers is bool)
+        && (!("liveFeeds" in request.resource.data) || request.resource.data.liveFeeds is bool);
+      allow delete: if false;
+    }
+
+    match /app_settings/site_control {
+      allow read: if true;
+      allow create, update: if (founderHas("site_control") || founderHas("calls"))
+        && request.resource.data.keys().hasOnly(["refreshAt", "maintenance", "maintenanceText", "updatedAt", "callsOff"])
         && request.resource.data.get("maintenance", false) is bool
+        && request.resource.data.get("callsOff", false) is bool
         && request.resource.data.get("refreshAt", 0) is number
         && request.resource.data.get("maintenanceText", "") is string
         && request.resource.data.get("maintenanceText", "").size() <= 200;
