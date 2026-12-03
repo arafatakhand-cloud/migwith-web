@@ -24,6 +24,7 @@ import { STORIES_CHANGED } from "../../lib/stories";
 import { roleBadgesForDoc } from "../../lib/rooms";
 import { uploadChatImage, uploadThumb } from "../../lib/imageUpload";
 import Pano360, { PanoCard, isPanoFile } from "./Pano360";
+import Photo3D from "./Photo3D";
 import { placeHere, searchPlaces, type Place } from "../../lib/places";
 import { MigView } from "./MigView";
 import { ReactorsSheet } from "./ReactorsSheet";
@@ -3038,9 +3039,10 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
               className="flex h-[340px] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {photos.map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
+                // 🔭 each photo tilts in 3D (the sideways swipe still goes to the next photo)
+                <Photo3D key={src} drag={false} badge={false} className="h-full w-full shrink-0 snap-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  key={src}
                   src={i === 0 ? (p.cover && p.thumb) || src : src}
                   alt=""
                   loading={i === 0 ? "eager" : "lazy"}
@@ -3058,8 +3060,9 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                   onPointerLeave={holdEnd}
                   onPointerCancel={holdEnd}
                   onContextMenu={(e) => onPhotoMenu && (e.preventDefault(), holdEnd(), (held.current = true), onPhotoMenu(src))}
-                  className="h-full w-full shrink-0 snap-center select-none object-cover [-webkit-touch-callout:none]"
+                  className="h-full w-full select-none object-cover [-webkit-touch-callout:none]"
                 />
+                </Photo3D>
               ))}
             </div>
             <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-[10px] bg-black/55 px-2 py-0.5 text-[11.5px] font-bold text-white">
@@ -3072,7 +3075,9 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
             </span>
           </div>
         ) : pic ? (
-          // eslint-disable-next-line @next/next/no-img-element
+          // 🔭 3D Look-around: drag sideways / tilt the phone to look around the photo
+          <Photo3D>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={(p.cover && p.thumb) || pic}
             alt=""
@@ -3086,6 +3091,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
             onContextMenu={(e) => onPhotoMenu && (e.preventDefault(), holdEnd(), (held.current = true), onPhotoMenu(pic))}
             className="block max-h-[520px] min-h-[260px] w-full select-none object-cover [-webkit-touch-callout:none]"
           />
+          </Photo3D>
         ) : pollOnly ? (
           // 📊 a poll: the question, then the answers, right on the white card
           <div className="px-4 pb-1 text-left">
