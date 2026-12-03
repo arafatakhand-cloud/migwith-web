@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedEmoji, emojiOnly } from "../../_components/AnimatedEmoji";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmoteEditor, type EmoteEditorHandle } from "../../_components/EmoteEditor";
 import Link from "next/link";
@@ -584,7 +585,9 @@ export default function PrivateChatPage() {
             const day = dayKey(m.createdAtMs);
             const showDay = !classic && day !== "" && day !== dayKey(visible[i - 1]?.createdAtMs ?? 0);
             // 🖼 a photo / sticker alone: no bubble, just the picture
-            const barePic = !classic && !!m.imageUrl && ((m.type === "image" && !m.caption) || m.type === "sticker");
+            // 😂 only 1–3 emojis (no words): animated, without a bubble (2026-12-03)
+            const emojis = !classic && (!m.type || m.type === "text") && !m.text.startsWith("↩ ") ? emojiOnly(m.text) : null;
+            const barePic = !classic && ((!!m.imageUrl && ((m.type === "image" && !m.caption) || m.type === "sticker")) || !!emojis);
             const label = mine ? "You" : friend;
             // 📟 Classic: every line on the LEFT as "name: message", your own name
             // too, no bubbles (blue for you, orange for them).
@@ -799,6 +802,12 @@ export default function PrivateChatPage() {
                         <span className="text-xl">{m.giftIcon || "🎁"}</span>
                       )}
                       <span className={`text-xl font-bold ${ink}`}>{m.giftName || m.text}</span>
+                    </span>
+                  ) : emojis ? (
+                    <span className="inline-flex gap-0.5">
+                      {emojis.map((e, k) => (
+                        <AnimatedEmoji key={k} emoji={e} size={25} />
+                      ))}
                     </span>
                   ) : (
                     <p className={`whitespace-pre-wrap break-words text-[15px] ${ink}`}>
