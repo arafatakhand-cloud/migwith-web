@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffMfaTargetDialog } from "../../_components/StaffMfa";
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../../lib/firebase";
@@ -140,6 +141,8 @@ const ROLE_LABELS: [string, string][] = [
 ];
 
 function RoleTools({ onAdded }: { onAdded: () => void }) {
+  // 🔐 the member has no 2-step verification yet: ask them to turn it on
+  const [mfaAsk, setMfaAsk] = useState("");
   const [roles, setRoles] = useState<Record<string, Set<string>>>({});
   const [staffName, setStaffName] = useState("");
   const [staffPerms, setStaffPerms] = useState(new Set<string>());
@@ -192,6 +195,7 @@ function RoleTools({ onAdded }: { onAdded: () => void }) {
       onAdded();
     } catch (e: any) {
       setMsg("❌ " + (e?.message || "Could not add."));
+      if (String(e?.message || "").includes("2-step verification")) setMfaAsk(name.trim());
     } finally {
       setBusy(false);
     }
@@ -199,6 +203,7 @@ function RoleTools({ onAdded }: { onAdded: () => void }) {
 
   return (
     <>
+      {mfaAsk && <StaffMfaTargetDialog username={mfaAsk} onClose={() => setMfaAsk("")} />}
       <div className={`${card} space-y-3`}>
         <p className="text-[15px] font-bold">🎭 Permissions by role</p>
         <p className="text-xs text-gray-500">Everyone with the role gets the ticked tools.</p>

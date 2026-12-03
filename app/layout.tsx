@@ -1,4 +1,5 @@
 import DarkReadable from "./_components/DarkReadable";
+import { StaffCheckGate } from "./_components/StaffMfa";
 import WheelSideways from "./_components/WheelSideways";
 import CallHost from "./_components/CallHost";
 import type { Metadata, Viewport } from "next";
@@ -102,6 +103,8 @@ export default function RootLayout({
         <TextStyleBar />
         {/* ⚫ Dark: light cards painted by the pages themselves turn black, dark text turns light */}
         <DarkReadable />
+        {/* 🔐 Admin / Staff / Founder: the 12-hour staff check (when miGlife switched it on) */}
+        <StaffCheckGate />
         <WheelSideways />
       </body>
     </html>

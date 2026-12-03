@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffMfaDialog } from "../_components/StaffMfa";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EmailAuthProvider, reauthenticateWithCredential, signOut, updatePassword } from "firebase/auth";
@@ -97,7 +98,7 @@ export default function SettingsPage() {
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [lang, setL] = useState<Lang>("en");
-  const [dialog, setDialog] = useState<"" | "blocked" | "gate" | "password" | "question" | "help" | "feedback" | "about">("");
+  const [dialog, setDialog] = useState<"" | "blocked" | "gate" | "password" | "question" | "help" | "feedback" | "about" | "mfa">("");
 
   useEffect(() => setL(getLang()), []);
 
@@ -216,7 +217,9 @@ export default function SettingsPage() {
               <Row icon="❓" tint="#7B1FB8" title="Security question" subtitle="Needed to change your password or PIN" onClick={() => setDialog("question")} />
               <Row icon="🔐" tint="#D4A017" title="Change password" subtitle="Update your login password" onClick={() => setDialog("gate")} />
               <Row icon="🛡️" tint="#12AFC7" title="Security PIN" subtitle="For coin transfers" href="/security" />
+              <Row icon="🔑" tint="#16A34A" title="2-step verification" subtitle="A code from an authenticator app (needed for staff)" onClick={() => setDialog("mfa")} />
             </Group>
+            {dialog === "mfa" && <StaffMfaDialog onClose={() => setDialog("")} />}
 
             <Group title="Help">
               <Row icon="🛟" tint="#43B65A" title="Help & Support" subtitle="Get help or report an issue" onClick={() => setDialog("help")} />
