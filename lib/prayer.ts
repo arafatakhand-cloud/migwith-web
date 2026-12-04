@@ -229,7 +229,7 @@ export type AlarmSet = {
   sehri: { on: boolean; before: number };
   iftar: { on: boolean; before: number };
   custom: CustomAlarm[];
-  silent: Record<FiveKey, { on: boolean; after: number; dur: number }>; // the app only
+  silent: Record<FiveKey, { on: boolean; after: number; dur: number; clock?: boolean; start?: number; end?: number }>; // the app only (clock: every day from start to end, minutes since midnight)
 };
 export function alarmsOf(p: PrayerPrefs): AlarmSet {
   const a = (p as PrayerPrefs & { alarms?: Partial<AlarmSet> }).alarms || {};
