@@ -6,6 +6,7 @@ import type { EmoteEditorHandle } from "../../_components/EmoteEditor";
 import { createPortal } from "react-dom";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { awardUserXp } from "../../../lib/xp";
+import { beatOnline } from "../../../lib/heartbeat";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -1328,7 +1329,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           setAutoLeft(true);
           note(`${roomName} : You have been auto left due to inactivity, kick or ban by other!`);
         });
-        updateDoc(doc(db, "users", uid), { lastActiveAt: serverTimestamp() }).catch(() => {});
+        beatOnline(uid); // 🟢 server memory when liveOnline is on, else Firestore
       }, PRESENCE_HEARTBEAT_MS);
     })();
 

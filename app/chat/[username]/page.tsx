@@ -24,6 +24,7 @@ import {
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { db, storage } from "../../../lib/firebase";
 import { useCurrentUser } from "../../../lib/useCurrentUser";
+import { useLiveOnline } from "../../../lib/liveOnline";
 import { lastSeenLabel, privateChatId } from "../../../lib/privateChat";
 import { startCall, useCallsOn } from "../../../lib/calls";
 import { chatLockedFor, lockedChatText } from "../../../lib/privacy";
@@ -105,6 +106,8 @@ export default function PrivateChatPage() {
   // 😊 emotes open under the input bar (like the app's emoji box)
   const [emoteSlot, setEmoteSlot] = useState<HTMLDivElement | null>(null);
   const [friendLastActive, setFriendLastActive] = useState(0);
+  // 🟢 the friend's heartbeat from miGlife's server (liveOnline), on top of Firestore's
+  const friendLiveAt = useLiveOnline([friend]);
   const [, setNow] = useState(0);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -506,7 +509,7 @@ export default function PrivateChatPage() {
     else router.replace("/messages");
   };
 
-  const status = lastSeenLabel(friendLastActive);
+  const status = lastSeenLabel(Math.max(friendLastActive, friendLiveAt[friend.toLowerCase()] || 0));
   const online = status === "Online";
   const menu: [string, string, () => void][] = [
     ["📎", "Send File", () => (lockedOut ? setError(lockedChatText(friend)) : fileRef.current?.click())],

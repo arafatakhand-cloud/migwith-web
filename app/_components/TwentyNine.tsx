@@ -1216,7 +1216,7 @@ async function loadOnlineFriends(uid: string): Promise<string[]> {
   for (let i = 0; i < friends.length; i += 10) chunks.push(friends.slice(i, i + 10));
   const docs = (await Promise.all(chunks.map((c) => getDocs(query(collection(db, "profiles"), where("username", "in", c)))))).flatMap((q) => q.docs);
   return docs
-    .filter((d) => isOnlineNow(d.data()))
+    .filter((d) => isOnlineNow(d.data(), true))
     .map((d) => String(d.get("username") || ""))
     .filter(Boolean)
     .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));

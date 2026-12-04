@@ -13,6 +13,7 @@ import { useSession } from "./AppSession";
 import { InstallHint } from "./InstallHint";
 import { AndroidDownloadRow } from "./AndroidDownload";
 import { isOnlineNow } from "../../lib/heartbeat";
+import { freshBeat, useLiveOnline } from "../../lib/liveOnline";
 import { useIsClassic } from "../../lib/uiStyle";
 import { ModernHomeTop } from "./ModernHome";
 import { RoomsList } from "../rooms/RoomsList";
@@ -92,6 +93,8 @@ export function Dashboard() {
   };
 
   const fr = useFriendRequests(username);
+  // 🟢 friends' heartbeats from miGlife's server (liveOnline), on top of Firestore's
+  const liveAt = useLiveOnline(fr.friends);
 
   useEffect(() => {
     if (!user) return;
@@ -151,8 +154,10 @@ export function Dashboard() {
           (f) =>
             info[f.toLowerCase()] || { name: f, photo: "", online: false, gender: "", level: 1, country: "", status: "" }
         )
+        .map((x) => (!x.online && freshBeat(liveAt[x.name.toLowerCase()] || 0) ? { ...x, online: true } : x))
         .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())),
-    [fr.friends, info]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fr.friends, info, liveAt, Math.floor(Date.now() / 30_000)]
   );
   const online = friends.filter((f) => f.online);
   const offline = friends.filter((f) => !f.online);

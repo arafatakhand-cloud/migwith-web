@@ -5,6 +5,20 @@ import { deleteField, doc, onSnapshot, serverTimestamp, updateDoc } from "fireba
 import { db } from "./firebase";
 import { canBeInvisible } from "./invisible";
 import { leaveRoomInBackground, readOpenRooms } from "./openRooms";
+import { liveOnlineOn, postBeat } from "./liveOnline";
+
+// 🟢 One heartbeat (pages and rooms both call it; at most one per 30 s): to miGlife's
+// server while liveOnline is on (Firestore then gets it at most every 5 min), else —
+// or when the server can't be reached — to Firestore as before.
+let lastBeatAt = 0;
+export function beatOnline(uid: string) {
+  const now = Date.now();
+  if (now - lastBeatAt < 30_000) return;
+  lastBeatAt = now;
+  postBeat().then((ok) => {
+    if (!ok) updateDoc(doc(db, "users", uid), { lastActiveAt: serverTimestamp() }).catch(() => {});
+  });
+}
 
 // Online heartbeat, like the app: users/{uid}.lastActiveAt is refreshed every
 // 30 s while this tab is open and visible, so friends and profiles show
@@ -18,7 +32,7 @@ export function useOnlineHeartbeat(uid: string | undefined) {
     let timer: ReturnType<typeof setInterval> | null = null;
     const beat = () => {
       if (invisible || document.visibilityState !== "visible") return;
-      updateDoc(ref, { lastActiveAt: serverTimestamp() }).catch(() => {});
+      beatOnline(uid);
     };
     const off = onSnapshot(
       ref,
@@ -50,11 +64,15 @@ export function useOnlineHeartbeat(uid: string | undefined) {
   }, [uid]);
 }
 
-/** Online = a fresh heartbeat (lastActiveAt within 90 s), like the app's friend list. */
-export function isOnlineNow(data: { lastActiveAt?: unknown } | undefined): boolean {
+/**
+ * Online = a fresh heartbeat (lastActiveAt within 90 s), like the app's friend list.
+ * [relaxed]: for a one-time list with no live heartbeats — with liveOnline on, Firestore's
+ * lastActiveAt only moves every 5 minutes, so 6 minutes counts there.
+ */
+export function isOnlineNow(data: { lastActiveAt?: unknown } | undefined, relaxed = false): boolean {
   const v = data?.lastActiveAt as { toMillis?: () => number } | number | undefined;
   const ms = typeof v === "number" ? v : typeof v?.toMillis === "function" ? v.toMillis() : 0;
-  return ms > 0 && Date.now() - ms < 90_000;
+  return ms > 0 && Date.now() - ms < (relaxed && liveOnlineOn() ? 6 * 60_000 : 90_000);
 }
 
 /** Logout: offline at once for friends (like the app). Never touches the app's fcmToken. */
@@ -64,5 +82,7 @@ export async function markOfflineForLogout(uid: string | undefined) {
   for (const name of readOpenRooms(uid)) {
     await leaveRoomInBackground(uid, name).catch(() => {});
   }
+  await postBeat(true); // 🟢 offline at once in the server's memory too
+  lastBeatAt = 0;
   await updateDoc(doc(db, "users", uid), { lastActiveAt: deleteField(), presenceStatus: "OFFLINE" }).catch(() => {});
 }

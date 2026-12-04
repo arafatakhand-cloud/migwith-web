@@ -11,6 +11,7 @@ import { useFriendRequests, type FriendRequest } from "../../lib/friends";
 import { PageShell } from "../_components/PageShell";
 import { BackButton } from "../_components/BackButton";
 import { isOnlineNow } from "../../lib/heartbeat";
+import { freshBeat, useLiveOnline } from "../../lib/liveOnline";
 
 // Same three tabs as the app's FriendsPage: My Friends / Requests / Find Friends.
 
@@ -46,6 +47,8 @@ export default function FriendsPage() {
   const router = useRouter();
   const { user, username, loading } = useCurrentUser();
   const fr = useFriendRequests(username);
+  // 🟢 friends' heartbeats from miGlife's server (liveOnline), on top of Firestore's
+  const liveAt = useLiveOnline(fr.friends);
 
   const [tab, setTab] = useState<"FRIENDS" | "REQUESTS" | "FIND">("FRIENDS");
   const [reqTab, setReqTab] = useState<"INCOMING" | "SENT">("INCOMING");
@@ -145,7 +148,9 @@ export default function FriendsPage() {
     );
   }
 
-  const friendRows = fr.friends.map((name) => ({ name, ...(info[name.toLowerCase()] || { level: 1, online: false }) }));
+  const friendRows = fr.friends
+    .map((name) => ({ name, ...(info[name.toLowerCase()] || { level: 1, online: false }) }))
+    .map((f) => (!f.online && freshBeat(liveAt[f.name.toLowerCase()] || 0) ? { ...f, online: true } : f));
   const online = friendRows.filter((f) => f.online);
   const shownFriends =
     friendFilter === "ONLINE" ? online : friendFilter === "OFFLINE" ? friendRows.filter((f) => !f.online) : friendRows;

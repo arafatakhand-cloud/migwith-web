@@ -25,6 +25,7 @@ import {
   type DocumentData,
 } from "firebase/firestore";
 import { db, functions } from "../../../lib/firebase";
+import { useLiveOnline } from "../../../lib/liveOnline";
 import { httpsCallable } from "firebase/functions";
 import { useCurrentUser } from "../../../lib/useCurrentUser";
 import { chatHref } from "../../../lib/privateChat";
@@ -70,6 +71,9 @@ type Profile = {
   joinedAtMs: number;
   /** Online / Away / Busy / Offline, like the app. */
   presence: "Online" | "Away" | "Busy" | "Offline";
+  /** 🟢 what presenceLabel was made from (the live heartbeat can update it) */
+  presenceRaw: string;
+  lastActiveMs: number;
   statusMessage: string;
   // 🔒 Settings › Privacy › Profile lock: only friends see the profile
   locked: boolean;
@@ -246,6 +250,8 @@ export default function ProfilePage() {
   const fr = useFriendRequests(me);
   const relation = fr.relationTo(username);
   const badges = useProfileAchievements(profile?.uid, isOwn);
+  // 🟢 their heartbeat from miGlife's server (liveOnline), on top of Firestore's
+  const liveAt = useLiveOnline(isOwn ? [] : [username]);
   const special = useSpecialColors();
 
   const friendAction = async () => {
@@ -325,6 +331,8 @@ export default function ProfilePage() {
           // your OWN profile: you are here right now, so your chosen status shows
           // (the last heartbeat can be a little old the moment the page opens)
           presence: presenceLabel(String(x.presenceStatus || ""), d.id === user?.uid ? Date.now() : toMs(x.lastActiveAt)),
+          presenceRaw: String(x.presenceStatus || ""),
+          lastActiveMs: d.id === user?.uid ? Date.now() : toMs(x.lastActiveAt),
           statusMessage: String(x.statusMessage || "").trim(),
           gifts: Array.isArray(x.unlockedGifts)
             ? x.unlockedGifts.reduce((s: number, g: any) => s + Number(g?.quantity || 0), 0)
@@ -591,7 +599,8 @@ export default function ProfilePage() {
   const secondEmoji = roleBadgesFor(profile.secondRole)[0] || "🛒";
   const facts = [profile.gender, profile.age > 0 ? String(profile.age) : ""].filter(Boolean);
   const bubble = profile.statusMessage || profile.bio;
-  const dot = PRESENCE_DOT[profile.presence];
+  const presence = isOwn ? profile.presence : presenceLabel(profile.presenceRaw, Math.max(profile.lastActiveMs, liveAt[username.toLowerCase()] || 0));
+  const dot = PRESENCE_DOT[presence];
   // ⚽ Supporters Badge team (colours the top of the profile)
   const team = profile.supporter;
   const goBack = () => (window.history.length > 1 ? router.back() : router.push("/"));
@@ -760,7 +769,7 @@ export default function ProfilePage() {
                 className="h-[15px] w-[15px] rounded-full border"
                 style={{ background: `radial-gradient(circle at 35% 35%, ${dot[0]}, ${dot[1]})`, borderColor: dot[1] }}
               />
-              {profile.presence}
+              {presence}
             </p>
             <p className="mt-1">
               miGlife Level {profile.level} <span className="text-base">{badgeForLevel(profile.level)}</span>
@@ -991,8 +1000,8 @@ export default function ProfilePage() {
                   [
                     <span key="d" className="inline-block h-[12px] w-[12px] rounded-full" style={{ background: `radial-gradient(circle at 35% 35%, ${dot[0]}, ${dot[1]})` }} />,
                     "Status",
-                    profile.presence,
-                    profile.presence === "Online" ? "#15803D" : profile.presence === "Offline" ? "#6B7A99" : "#B45309",
+                    presence,
+                    presence === "Online" ? "#15803D" : presence === "Offline" ? "#6B7A99" : "#B45309",
                   ],
                 ];
                 // (2026-11) no "⚽ Supports" row: the "… supporter" chip under the name already says it
