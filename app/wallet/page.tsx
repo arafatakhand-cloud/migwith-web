@@ -330,11 +330,11 @@ export default function WalletPage() {
         setRole(lower(s.get("role")));
       }),
       onSnapshot(
-        query(collection(userRef, "coin_transactions"), orderBy("createdAt", "desc"), limit(30)),
+        query(collection(userRef, "coin_transactions"), orderBy("createdAt", "desc"), limit(100)),
         (s) => {
           setTxs(s.docs.map((d) => ({ id: d.id, data: d.data() })));
           if (!olderLoaded.current) lastSnap.current = s.docs[s.docs.length - 1] ?? null;
-          if (s.docs.length < 30) setOlderDone(true);
+          if (s.docs.length < 100) setOlderDone(true);
         },
         (e) => console.error("transactions", e)
       ),
@@ -424,7 +424,7 @@ export default function WalletPage() {
     // 🎁 Gifts ALWAYS show: lots of bets used to push them out of the 30
     // newest lines. Every gift since the oldest loaded coin line (and all of
     // today's) is listed among them by time.
-    const oldestTx = txs.length >= 30 ? Math.min(...txs.map((t) => ms(t.data.createdAt)).filter((t) => t > 0)) : 0;
+    const oldestTx = !olderDone && txs.length >= 100 ? Math.min(...txs.map((t) => ms(t.data.createdAt)).filter((t) => t > 0)) : 0;
     const today0 = startOfToday();
     // Today's gifts come live from their own listener, so a gift just sent is
     // always listed (the older-gifts read can miss the newest ones).
@@ -433,7 +433,7 @@ export default function WalletPage() {
     const fromGifts = giftItems(Array.from(allGifts.values())).filter((g) => g.timeMs >= oldestTx || g.timeMs >= today0);
 
     return [...fromTx, ...fromRounds, ...roundItems(txs), ...fromGifts].sort((a, b) => b.timeMs - a.timeMs);
-  }, [txs, gifts, todayGifts]);
+  }, [txs, gifts, todayGifts, olderDone]);
 
   // 🔻 Spent Today → what the coins went on today: gifts and bets (refunds back).
   const [showSpent, setShowSpent] = useState(false);
