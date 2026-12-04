@@ -27,7 +27,7 @@ const KIND_LABEL: Record<string, string> = {
   history: "📜 On this day in history", hadith: "🕌 Hadith", season: "🏅 Season Pass", topmigs: "🔥 Top Migs of the week", welcome: "👋 Welcome new members",
   champions: "🏆 Yesterday's Champions", lucky: "🍀 Yesterday's Lucky Users", topgifters: "💎 Gifts of the week", levelup: "⭐ Big level-ups today",
   anniversary: "🎂 miGlife anniversaries", roomofday: "🏠 Busiest rooms", question: "❓ Question of the day", newinshop: "🛍 New in the shop this week",
-  ramadan: "🌙 Ramadan day count", countdown: "📅 Countdown to special days", tip: "💡 miGlife tip", safety: "🛡 Stay safe reminder",
+  ramadan: "🌙 Ramadan day count", prayer: "🕌 Prayer, Sehri & Iftar times", countdown: "📅 Countdown to special days", tip: "💡 miGlife tip", safety: "🛡 Stay safe reminder",
   quote: "💬 Words of wisdom (proverbs & quotes)",
 };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
