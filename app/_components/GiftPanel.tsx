@@ -34,18 +34,48 @@ const sendGiftCall = httpsCallable<
   SendGiftResponse
 >(functions, "sendGift");
 
+// 🎁 (miglife 2026-12-04) The whole gift catalog from the server's memory copy
+// (giftCatalogList — on miGlife's VPS one live watch keeps it fresh), instead of
+// every visit reading every gift from Firestore. Kept 5 minutes per tab; Firestore
+// is only the backup when the server can't answer.
+export type CatalogGift = { name: string; icon: string; imageUrl: string; price: number; active: boolean };
+const giftCatalogCall = httpsCallable<Record<string, never>, { gifts?: { name?: string; icon?: string; imageUrl?: string; price_coins?: number; active?: boolean }[] }>(
+  functions,
+  "giftCatalogList"
+);
+let catalogMemo: { at: number; p: Promise<CatalogGift[]> } | null = null;
+export function loadWholeGiftCatalog(): Promise<CatalogGift[]> {
+  if (catalogMemo && Date.now() - catalogMemo.at < 5 * 60_000) return catalogMemo.p;
+  const p = giftCatalogCall({})
+    .then(({ data }) =>
+      (data?.gifts || []).map((g) => ({
+        name: String(g.name || "").trim(),
+        icon: String(g.icon || "🎁").trim() || "🎁",
+        imageUrl: String(g.imageUrl || "").trim(),
+        price: Number(g.price_coins || 0),
+        active: g.active !== false,
+      }))
+    )
+    .catch(async () =>
+      (await getDocs(collection(db, "gift_catalog"))).docs.map((d) => ({
+        name: String(d.get("name") || "").trim(),
+        icon: String(d.get("icon") || "🎁").trim(),
+        imageUrl: String(d.get("imageUrl") || "").trim(),
+        price: Number(d.get("price_coins") || 0),
+        active: d.get("active") !== false,
+      }))
+    );
+  catalogMemo = { at: Date.now(), p };
+  p.catch(() => (catalogMemo = null));
+  return p;
+}
+
 // The active gift catalog, cheapest first. Shared with the chat so gift
 // messages can show the gift's picture.
 export async function loadGiftCatalog(): Promise<Gift[]> {
-  const snap = await getDocs(collection(db, "gift_catalog"));
-  return snap.docs
-    .filter((d) => d.get("active") !== false)
-    .map((d) => ({
-      name: String(d.get("name") || "").trim(),
-      icon: String(d.get("icon") || "🎁").trim(),
-      imageUrl: String(d.get("imageUrl") || "").trim(),
-      price: Number(d.get("price_coins") || 0),
-    }))
+  return (await loadWholeGiftCatalog())
+    .filter((g) => g.active)
+    .map(({ name, icon, imageUrl, price }) => ({ name, icon, imageUrl, price }))
     .filter((g) => g.name && g.price > 0)
     .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
 }
