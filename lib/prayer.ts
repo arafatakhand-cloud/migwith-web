@@ -175,8 +175,9 @@ export type PrayerPrefs = {
   hanafi?: boolean;
   lang?: PrayerLang;
   feed?: boolean;
-  alarm?: boolean;
+  alarm?: boolean; // ⏰ the master switch
   before?: number;
+  alarms?: Partial<AlarmSet>;
 };
 const KEY = "miglife_prayer";
 export function readPrayerPrefs(): PrayerPrefs | null {
@@ -217,4 +218,68 @@ export function prayerState(now: number, city: PrayerCity, method: string, hanaf
   if (current === "fajr" && now >= today.sunrise) current = null; // after sunrise, before Dhuhr: no prayer time
   if (current === null && now < today.fajr) current = "isha"; // after midnight, before Fajr
   return { date: t, today, tomorrow, next, current };
+}
+
+// ---- ⏰ alarms (v2, miglife 2026-12-04): master · each prayer · Sehri / Iftar · custom · silent ----
+export type FiveKey = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
+export const FIVE: FiveKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+export type CustomAlarm = { id: string; label: string; h: number; m: number; days: number[]; on: boolean };
+export type AlarmSet = {
+  prayer: Record<FiveKey, { on: boolean; before: number }>;
+  sehri: { on: boolean; before: number };
+  iftar: { on: boolean; before: number };
+  custom: CustomAlarm[];
+  silent: Record<FiveKey, { on: boolean; after: number; dur: number }>; // the app only
+};
+export function alarmsOf(p: PrayerPrefs): AlarmSet {
+  const a = (p as PrayerPrefs & { alarms?: Partial<AlarmSet> }).alarms || {};
+  const b = p.before || 0;
+  const SIL: Record<FiveKey, [number, number]> = { fajr: [20, 15], dhuhr: [15, 20], asr: [15, 15], maghrib: [5, 15], isha: [20, 15] };
+  return {
+    prayer: Object.fromEntries(FIVE.map((k) => [k, { on: a.prayer?.[k]?.on ?? true, before: a.prayer?.[k]?.before ?? b }])) as AlarmSet["prayer"],
+    sehri: { on: a.sehri?.on ?? false, before: a.sehri?.before ?? 30 },
+    iftar: { on: a.iftar?.on ?? false, before: a.iftar?.before ?? 0 },
+    custom: Array.isArray(a.custom) ? a.custom : [],
+    silent: Object.fromEntries(FIVE.map((k) => [k, { on: a.silent?.[k]?.on ?? false, after: a.silent?.[k]?.after ?? SIL[k][0], dur: a.silent?.[k]?.dur ?? SIL[k][1] }])) as AlarmSet["silent"],
+  };
+}
+/** epoch ms of a wall-clock time in a time zone */
+export function zonedMs(y: number, m: number, d: number, h: number, mi: number, tz: string) {
+  const guess = Date.UTC(y, m - 1, d, h, mi);
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(new Date(guess));
+  const v = (t: string) => Number(p.find((x) => x.type === t)?.value || 0);
+  const asIf = Date.UTC(v("year"), v("month") - 1, v("day"), v("hour") % 24, v("minute"));
+  return guess - (asIf - guess);
+}
+export type AlarmEvent = { at: number; kind: "prayer" | "sehri" | "iftar" | "custom" | "silentOn" | "silentOff"; key: string; label: string; n: number; time: number };
+/** Every alarm moment from [from] on, for the next [days] days, soonest first. */
+export function alarmEvents(from: number, p: PrayerPrefs, city: PrayerCity, method: string, hanafi: boolean, withSilent: boolean, days = 2): AlarmEvent[] {
+  if (!p.alarm) return [];
+  const A = alarmsOf(p);
+  const out: AlarmEvent[] = [];
+  const t0 = localDate(from, city.tz);
+  for (let i = 0; i < Math.max(days, 8); i++) {
+    const dt = new Date(Date.UTC(t0.y, t0.m - 1, t0.d) + i * 86_400_000);
+    const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1, d = dt.getUTCDate(), wd = dt.getUTCDay();
+    if (i < days) {
+      const t = prayerTimes(y, m, d, city.lat, city.lng, method, hanafi);
+      for (const k of FIVE) {
+        const a = A.prayer[k];
+        if (a.on) out.push({ at: t[k] - a.before * 60_000, kind: "prayer", key: k, label: k, n: a.before, time: t[k] });
+        const s = A.silent[k];
+        if (withSilent && s.on) {
+          out.push({ at: t[k] + s.after * 60_000, kind: "silentOn", key: k, label: k, n: s.dur, time: t[k] });
+          out.push({ at: t[k] + (s.after + s.dur) * 60_000, kind: "silentOff", key: k, label: k, n: 0, time: t[k] });
+        }
+      }
+      if (A.sehri.on) out.push({ at: t.sehri - A.sehri.before * 60_000, kind: "sehri", key: "sehri", label: "sehri", n: A.sehri.before, time: t.sehri });
+      if (A.iftar.on) out.push({ at: t.maghrib - A.iftar.before * 60_000, kind: "iftar", key: "iftar", label: "iftar", n: A.iftar.before, time: t.maghrib });
+    }
+    for (const c of A.custom) {
+      if (!c.on || (c.days.length && !c.days.includes(wd))) continue;
+      const at = zonedMs(y, m, d, c.h, c.m, city.tz);
+      out.push({ at, kind: "custom", key: c.id, label: c.label, n: 0, time: at });
+    }
+  }
+  return out.filter((e) => e.at > from).sort((a, b) => a.at - b.at);
 }

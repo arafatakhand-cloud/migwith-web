@@ -8,6 +8,7 @@ import { getLang } from "../../lib/i18n";
 import {
   PRAYER_KEYS, PRAYER_METHODS, clock, countdown, dateLine, digits, hijriLine, prayerDefaults, prayerState, pt, qiblaOf,
   ramadanInfo, readPrayerPrefs, resolvePrefs, savePrayerPrefs, type PrayerKey, type PrayerPrefs,
+  FIVE, alarmEvents, alarmsOf, zonedMs, type AlarmEvent, type AlarmSet, type CustomAlarm, type FiveKey,
 } from "../../lib/prayer";
 import {
   PRAYER_CITIES, PRAYER_COUNTRY_NAME, PRAYER_DUAS, PRAYER_LANG_NAMES, PRAYER_LANGS, PRAYER_NAMES_99, PRAYER_ZIKRS, type PrayerLang,
@@ -171,7 +172,7 @@ export function PrayerPage() {
         {view === "duas" && <Duas lang={lang} />}
         {view === "qibla" && <Qibla lang={lang} lat={city.lat} lng={city.lng} />}
         {view === "zakat" && <Zakat lang={lang} />}
-        {view === "alarm" && <AlarmSettings lang={lang} prefs={prefs} setPrefs={setPrefs} />}
+        {view === "alarm" && <AlarmSettings lang={lang} prefs={prefs} setPrefs={setPrefs} city={city} method={method} hanafi={hanafi} />}
       </div>
 
       {pickCity && <CityPicker lang={lang} prefs={prefs} setPrefs={setPrefs} onClose={() => setPickCity(false)} />}
@@ -468,60 +469,142 @@ function Zakat({ lang }: { lang: PrayerLang }) {
 }
 
 // ---------------------------------------------------------------------------- ⏰ alarm (while the page is open)
-function AlarmSettings({ lang, prefs, setPrefs }: { lang: PrayerLang; prefs: PrayerPrefs; setPrefs: (p: PrayerPrefs) => void }) {
+function AlarmSettings({ lang, prefs, setPrefs, city, method, hanafi }: { lang: PrayerLang; prefs: PrayerPrefs; setPrefs: (p: PrayerPrefs) => void; city: PrayerCityT; method: string; hanafi: boolean }) {
   const T = (k: string, v?: Record<string, string | number>) => pt(k, lang, v);
-  const turn = async (on: boolean) => {
-    if (on && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission().catch(() => "denied");
-    setPrefs({ ...prefs, alarm: on });
+  const A = alarmsOf(prefs);
+  const save = (next: AlarmSet, extra: Partial<PrayerPrefs> = {}) => setPrefs({ ...prefs, ...extra, alarms: next });
+  const [edit, setEdit] = useState<CustomAlarm | null>(null);
+  const now = Date.now();
+  const st = prayerState(now, city, method, hanafi);
+  const nextOf = (k: FiveKey | "sehri" | "maghrib") => {
+    const t = st.today[k] > now ? st.today[k] : st.tomorrow[k];
+    return clock(t, city.tz, lang);
   };
+  const askNotify = async () => {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission().catch(() => "denied");
+  };
+  const tg = (on: boolean, flip: () => void) => (
+    <button type="button" onClick={flip} aria-pressed={on} className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-[#2F80ED]" : "bg-[#CBD5E1]"}`}>
+      <span className={`absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white transition-all ${on ? "right-[3px]" : "left-[3px]"}`} />
+    </button>
+  );
+  const beforeLabel = (n: number) => (n === 0 ? T("atTime") : T("minBefore", { n }));
+  const cycle = (n: number, list: number[]) => list[(list.indexOf(n) + 1) % list.length] ?? list[0];
+  const row = "flex items-center gap-2.5 rounded-2xl border border-[#D3E4F8] bg-[#F6FAFF] px-3 py-2.5 mb-1.5";
+  const ic = "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3F0FF] text-[18px]";
+  const sec = "mb-1.5 mt-3 px-1 text-[12.5px] font-black text-[#0A1E63]";
+  const wdName = (d: number) => digits(new Intl.DateTimeFormat(lang === "ur" ? "ur-PK" : lang, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 10, 1 + d))), lang);
   return (
-    <div className={card}>
-      <label className="flex items-center gap-2 py-2 text-[14.5px] font-extrabold text-[#0E1B3D]">
-        <input type="checkbox" checked={prefs.alarm === true} onChange={(e) => turn(e.target.checked)} className="h-5 w-5" />
-        {T("alarmOn")}
-      </label>
-      <p className="mb-1 mt-2 text-[12px] font-bold text-[#6B7A90]">{T("alarmBefore")}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {[0, 5, 10, 15].map((n) => (
-          <button key={n} type="button" onClick={() => setPrefs({ ...prefs, before: n })} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-bold ${(prefs.before || 0) === n ? "border-[#0B1A3A] bg-[#0B1A3A] text-white" : "border-[#D3E4F8] bg-white text-[#0E1B3D]"}`}>
-            {n === 0 ? T("atTime") : T("minBefore", { n })}
-          </button>
-        ))}
+    <div>
+      <div className="mb-2 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#2B5FD9] to-[#0B1F3A] p-3.5 text-white">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-[22px]">⏰</span>
+        <div className="min-w-0 flex-1">
+          <b className="block text-[16px]">{T("master")}</b>
+          <small className="text-[11.5px] text-[#B9C8EA]">{prefs.alarm ? T("masterOn") : T("masterOff")}</small>
+        </div>
+        {tg(prefs.alarm === true, async () => { if (!prefs.alarm) await askNotify(); setPrefs({ ...prefs, alarm: !prefs.alarm, alarms: A }); })}
       </div>
-      <p className="mt-3 text-[11.5px] text-[#6B7A90]">{T("alarmWeb")}</p>
+      <p className="mb-1 rounded-xl border border-[#D3E4F8] bg-[#EEF5FD] px-2.5 py-2 text-[11.5px] text-[#35507E]">ⓘ {T("autoNote")} · 📍 {city.name}</p>
+      <p className="mb-1 px-1 text-[11px] text-[#6B7A90]">{T("alarmWeb")}</p>
+      <div className={prefs.alarm ? "" : "pointer-events-none opacity-50"}>
+        <p className={sec}>🕌 {T("prayerAlarms")}</p>
+        {FIVE.map((k) => (
+          <div key={k} className={row}>
+            <span className={ic}>{ICONS[k]}</span>
+            <div className="min-w-0 flex-1"><b className="block text-[14px] text-[#0E1B3D]">{T(k)}</b><small className="text-[11px] text-[#6B7A90]">{T("nextAt", { t: nextOf(k) })}</small></div>
+            <button type="button" onClick={() => save({ ...A, prayer: { ...A.prayer, [k]: { ...A.prayer[k], before: cycle(A.prayer[k].before, [0, 5, 10, 15]) } } })} className="mr-1 text-[11.5px] font-extrabold text-[#2F80ED]">{beforeLabel(A.prayer[k].before)}</button>
+            {tg(A.prayer[k].on, () => save({ ...A, prayer: { ...A.prayer, [k]: { ...A.prayer[k], on: !A.prayer[k].on } } }))}
+          </div>
+        ))}
+        <p className={sec}>🌙 {T("fastAlarms")}</p>
+        <div className={row}>
+          <span className={ic}>🍽</span>
+          <div className="min-w-0 flex-1"><b className="block text-[14px] text-[#0E1B3D]">{T("sehri")}</b><small className="text-[11px] text-[#6B7A90]">{T("nextAt", { t: nextOf("sehri") })}</small></div>
+          <button type="button" onClick={() => save({ ...A, sehri: { ...A.sehri, before: cycle(A.sehri.before, [0, 15, 30, 45, 60]) } })} className="mr-1 text-[11.5px] font-extrabold text-[#2F80ED]">{beforeLabel(A.sehri.before)}</button>
+          {tg(A.sehri.on, () => save({ ...A, sehri: { ...A.sehri, on: !A.sehri.on } }))}
+        </div>
+        <div className={row}>
+          <span className={ic}>🌇</span>
+          <div className="min-w-0 flex-1"><b className="block text-[14px] text-[#0E1B3D]">{T("iftar")}</b><small className="text-[11px] text-[#6B7A90]">{T("nextAt", { t: nextOf("maghrib") })}</small></div>
+          <button type="button" onClick={() => save({ ...A, iftar: { ...A.iftar, before: cycle(A.iftar.before, [0, 5, 10, 15]) } })} className="mr-1 text-[11.5px] font-extrabold text-[#2F80ED]">{beforeLabel(A.iftar.before)}</button>
+          {tg(A.iftar.on, () => save({ ...A, iftar: { ...A.iftar, on: !A.iftar.on } }))}
+        </div>
+        <p className={sec}>⏰ {T("customAlarms")}</p>
+        {A.custom.map((c) => (
+          <div key={c.id} className={row}>
+            <span className={ic}>⏰</span>
+            <button type="button" onClick={() => setEdit(c)} className="min-w-0 flex-1 text-start">
+              <b className="block truncate text-[14px] text-[#0E1B3D]">{c.label || T("customAlarms")}</b>
+              <small className="text-[11px] text-[#6B7A90]">{c.days.length && c.days.length < 7 ? c.days.map(wdName).join(" · ") : T("everyDay")} · {clock(zonedMs(2026, 1, 1, c.h, c.m, "UTC"), "UTC", lang)}</small>
+            </button>
+            {tg(c.on, () => save({ ...A, custom: A.custom.map((x) => (x.id === c.id ? { ...x, on: !x.on } : x)) }))}
+          </div>
+        ))}
+        <button type="button" onClick={() => setEdit({ id: `c${Date.now()}`, label: "", h: 21, m: 0, days: [], on: true })} className="w-full rounded-2xl border-[1.5px] border-dashed border-[#2F80ED] bg-white py-2.5 text-[13px] font-extrabold text-[#2F80ED]">＋ {T("addCustom")}</button>
+        <p className={sec}>🔕 {T("silentMode")}</p>
+        <p className="rounded-xl border border-[#D3E4F8] bg-[#EEF5FD] px-2.5 py-2 text-[11.5px] text-[#35507E]">{T("silentWeb")}</p>
+      </div>
+      {edit && (
+        <Sheet title={`⏰ ${T("customAlarms")}`} onClose={() => setEdit(null)} lang={lang}>
+          <p className="mb-1 text-[12px] font-extrabold text-[#35507E]">{T("label")}</p>
+          <input value={edit.label} maxLength={40} onChange={(e) => setEdit({ ...edit, label: e.target.value })} placeholder={T("labelHint")} className="mb-3 w-full rounded-xl border border-[#D3E4F8] px-3 py-2.5 text-[14px] text-[#0E1B3D] outline-none" />
+          <p className="mb-1 text-[12px] font-extrabold text-[#35507E]">{T("time")}</p>
+          <input type="time" value={`${String(edit.h).padStart(2, "0")}:${String(edit.m).padStart(2, "0")}`} onChange={(e) => { const [h, m] = e.target.value.split(":").map(Number); setEdit({ ...edit, h: h || 0, m: m || 0 }); }} className="mb-3 w-full rounded-xl border border-[#D3E4F8] px-3 py-2.5 text-[16px] font-bold text-[#0E1B3D]" />
+          <p className="mb-1 text-[12px] font-extrabold text-[#35507E]">{T("days")}</p>
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {[0, 1, 2, 3, 4, 5, 6].map((d) => {
+              const on = edit.days.includes(d);
+              return <button key={d} type="button" onClick={() => setEdit({ ...edit, days: on ? edit.days.filter((x) => x !== d) : [...edit.days, d].sort() })} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-bold ${on ? "border-[#0B1A3A] bg-[#0B1A3A] text-white" : "border-[#D3E4F8] bg-white text-[#0E1B3D]"}`}>{wdName(d)}</button>;
+            })}
+          </div>
+          <p className="mb-3 text-[11px] text-[#6B7A90]">{edit.days.length ? "" : T("everyDay")}</p>
+          <div className="flex items-center gap-3">
+            {A.custom.some((c) => c.id === edit.id) && <button type="button" onClick={() => { save({ ...A, custom: A.custom.filter((c) => c.id !== edit.id) }); setEdit(null); }} className="text-[13px] font-bold text-[#E5202E]">{T("delete")}</button>}
+            <span className="flex-1" />
+            <button type="button" onClick={() => setEdit(null)} className="text-[13px] font-bold text-[#6B7A90]">{T("cancel")}</button>
+            <button type="button" onClick={async () => { await askNotify(); const exists = A.custom.some((c) => c.id === edit.id); save({ ...A, custom: exists ? A.custom.map((c) => (c.id === edit.id ? edit : c)) : [...A.custom, edit] }); setEdit(null); }} className="rounded-xl bg-[#2F80ED] px-4 py-2 text-[13px] font-black text-white">{T("save")}</button>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }
 
-function usePrayerAlarms(prefs: PrayerPrefs | null, city?: { lat: number; lng: number; tz: string; name: string }, method?: string, hanafi?: boolean, lang?: PrayerLang) {
+type PrayerCityT = { lat: number; lng: number; tz: string; name: string };
+function usePrayerAlarms(prefs: PrayerPrefs | null, city?: PrayerCityT, method?: string, hanafi?: boolean, lang?: PrayerLang) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const key = JSON.stringify([prefs?.alarm, prefs?.alarms, prefs?.before, city?.lat, city?.lng, method, hanafi, lang]);
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (!prefs?.alarm || !city || !method || hanafi === undefined || !lang || typeof Notification === "undefined") return;
-    const before = (prefs.before || 0) * 60_000;
+    let from = Date.now();
     const schedule = () => {
-      const now = Date.now();
-      const st = prayerState(now, city, method, hanafi);
-      const list = (["fajr", "dhuhr", "asr", "maghrib", "isha"] as PrayerKey[])
-        .flatMap((k) => [{ k, at: st.today[k] }, { k, at: st.tomorrow[k] }])
-        .map((x) => ({ ...x, ring: x.at - before }))
-        .filter((x) => x.ring > now)
-        .sort((a, b) => a.ring - b.ring);
-      const nx = list[0];
+      const evs = alarmEvents(from, prefs, city, method, hanafi, false);
+      const nx = evs[0];
       if (!nx) return;
       timer.current = setTimeout(() => {
-        if (Notification.permission === "granted") {
-          const name = pt(nx.k, lang);
-          new Notification(before ? pt("alarmSoon", lang, { p: name, n: prefs.before || 0 }) : pt("alarmTitle", lang, { p: name }), { body: `${city.name} · ${clock(nx.at, city.tz, lang)}`, icon: "/icon-192.png" });
-        }
+        // every alarm of this same minute rings together
+        evs.filter((e) => e.at <= nx.at + 30_000).forEach((e) => {
+          if (Notification.permission !== "granted") return;
+          const title = alarmTitle(e, lang);
+          new Notification(title, { body: `📍 ${city.name} · ${clock(e.time, city.tz, lang)}`, icon: "/icon-192.png" });
+        });
+        from = nx.at + 30_000;
         schedule();
-      }, Math.min(nx.ring - now, 2 ** 31 - 1));
+      }, Math.min(Math.max(0, nx.at - Date.now()), 2 ** 31 - 1));
     };
     schedule();
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [prefs?.alarm, prefs?.before, city?.lat, city?.lng, method, hanafi, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+export function alarmTitle(e: AlarmEvent, lang: PrayerLang) {
+  if (e.kind === "sehri") return e.n > 0 ? pt("sehriSoon", lang, { n: e.n }) : pt("sehriNow", lang);
+  if (e.kind === "iftar") return e.n > 0 ? pt("iftarSoon", lang, { n: e.n }) : pt("iftarNow", lang);
+  if (e.kind === "custom") return `⏰ ${e.label}`;
+  const name = pt(e.key, lang);
+  return e.n > 0 ? pt("alarmSoon", lang, { p: name, n: e.n }) : pt("alarmTitle", lang, { p: name });
 }
 
 // ---------------------------------------------------------------------------- Feed card + System post
