@@ -242,7 +242,7 @@ export function ModernHomeTop({
             </button>
           </div>
 
-          <div className="ml-2 flex w-[72px] shrink-0 flex-col items-center gap-1.5 self-center">
+          <div className="ml-2 flex w-[80px] shrink-0 flex-col items-center gap-1.5 self-center">
             <Link href="/level" className="flex flex-col items-center">
               {levelBadgeUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -252,12 +252,16 @@ export function ModernHomeTop({
               )}
             </Link>
             <Link href="/level" className="block w-full">
-              <span className="block h-[9px] overflow-hidden rounded-full bg-[#e5e7eb]">
+              {/* 🎚 C (miglife 2026-12-04): a taller bar with the level and how far it is inside */}
+              <span data-nodark="" className="relative block h-4 overflow-hidden rounded-full bg-[#e5e7eb]">
                 <span
                   className="xp-fill relative block h-full overflow-hidden rounded-full bg-gradient-to-r from-[#38BDF8] to-[#60A5FA]"
                   style={{ width: `${frac * 100}%` }}
                 >
                   <span aria-hidden className="xp-shine absolute inset-y-0 w-[35%]" />
+                </span>
+                <span className="absolute inset-0 flex items-center justify-center whitespace-nowrap text-[9.5px] font-black text-[#0F1D3A]">
+                  Lv {level} · {Math.floor(frac * 100)}%
                 </span>
               </span>
             </Link>
