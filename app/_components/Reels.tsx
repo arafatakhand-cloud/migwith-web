@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
-import { db } from "../../lib/firebase";
+import { httpsCallable } from "firebase/functions";
+import { db, functions } from "../../lib/firebase";
 import { blogAgoBn, blogCall, blogError, blogShort, toBlogPost, type BlogPost } from "../../lib/feed";
 import { ViewersSheet } from "./ViewersSheet";
 
@@ -11,6 +12,13 @@ import { ViewersSheet } from "./ViewersSheet";
 // time. Scroll / swipe up = next, down = back. Tap = pause / play, double tap = ❤️.
 // Right side: the writer (+ follow), ❤️, 💬 (opens the post), ↗ share, 👁 views
 // (the writer: who saw it). Bottom: name, Follow, the words. Thin line = progress.
+
+// 🎬 (miglife 2026-12-04) 60 videos at a time from the server's memory copy, the next 60
+// when the end comes near — instead of reading 300 posts from Firestore each time.
+const reelsCall = httpsCallable<
+  { limit: number; startId?: string; before?: number },
+  { posts?: { id: string; data: Record<string, unknown> }[]; more?: boolean; next?: number }
+>(functions, "blogReels");
 
 const plain = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/[*_#>`~]/g, "").replace(/\s+/g, " ").trim();
 
@@ -45,32 +53,63 @@ export function Reels({
   const [viewersOf, setViewersOf] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const page = useRef({ next: 0, more: false, busy: false });
+  const keep = (list: BlogPost[]) => list.filter((p) => p.video && !p.privacy && !hidden?.has(p.author.toLowerCase()));
+  const loadReactions = async (list: BlogPost[], isGone: () => boolean) => {
+    if (!myUid || !list.length) return;
+    for (let i = 0; i < list.length; i += 100) {
+      const r = await blogCall("myReactions", { postIds: list.slice(i, i + 100).map((p) => p.id), privateIds: [] }).catch(() => null);
+      if (r && !isGone()) setReact((m) => ({ ...m, ...((r.reactions as Record<string, string>) || {}) }));
+    }
+  };
+  const fromServer = async (args: { limit: number; startId?: string; before?: number }) => {
+    const { data } = await reelsCall(args);
+    page.current.next = Number(data?.next || 0);
+    page.current.more = data?.more === true;
+    return keep((data?.posts || []).map((x) => toBlogPost(x.id, x.data)));
+  };
 
   useEffect(() => {
     let gone = false;
-    getDocs(query(collection(db, "blog_posts"), where("video", ">", ""), limit(300)))
-      .then(async (snap) => {
-        const list = snap.docs
-          .map((d) => toBlogPost(d.id, d.data()))
-          .filter((p) => p.video && !p.privacy && !hidden?.has(p.author.toLowerCase()))
-          .sort((a, b) => b.createdMs - a.createdMs);
+    fromServer({ limit: 60, startId })
+      .catch(async () => {
+        // the server can't answer → Firestore as before
+        page.current.more = false;
+        const snap = await getDocs(query(collection(db, "blog_posts"), where("video", ">", ""), limit(300)));
+        return keep(snap.docs.map((d) => toBlogPost(d.id, d.data()))).sort((a, b) => b.createdMs - a.createdMs);
+      })
+      .then(async (list) => {
         if (gone) return;
         setReels(list);
         const at = Math.max(0, list.findIndex((p) => p.id === startId));
         setActive(at);
         requestAnimationFrame(() => box.current?.children[at]?.scrollIntoView({ block: "start" }));
-        if (myUid && list.length) {
-          for (let i = 0; i < list.length; i += 100) {
-            const r = await blogCall("myReactions", { postIds: list.slice(i, i + 100).map((p) => p.id), privateIds: [] }).catch(() => null);
-            if (r && !gone) setReact((m) => ({ ...m, ...((r.reactions as Record<string, string>) || {}) }));
-          }
-        }
+        await loadReactions(list, () => gone);
       })
       .catch(() => !gone && setReels([]));
     return () => {
       gone = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startId, myUid]);
+
+  // 🎬 near the end → the next 60
+  const count = reels?.length || 0;
+  useEffect(() => {
+    if (!count || active < count - 8 || !page.current.more || page.current.busy) return;
+    page.current.busy = true;
+    fromServer({ limit: 60, before: page.current.next })
+      .then((more) => {
+        setReels((old) => {
+          const have = new Set((old || []).map((p) => p.id));
+          return [...(old || []), ...more.filter((p) => !have.has(p.id))];
+        });
+        return loadReactions(more, () => false);
+      })
+      .catch(() => {})
+      .finally(() => (page.current.busy = false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, count]);
 
   // which reel fills the screen
   useEffect(() => {
