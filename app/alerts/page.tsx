@@ -150,6 +150,8 @@ function styleFor(type: string): Style {
       return { icon: "🤝", title: "Friend request", top: "#6FA8FF", bottom: "#2F63D6", group: "social" };
     case "friend_request_accepted":
       return { icon: "💙", title: "New friend", top: "#6FA8FF", bottom: "#2F63D6", group: "social" };
+    case "profile_view":
+      return { icon: "👀", title: "Profile view", top: "#5BD0E0", bottom: "#1287A0", group: "social" };
     case "friend_removed":
       return { icon: "💔", title: "Friend removed", top: "#FF8A9A", bottom: "#D6336C", group: "social" };
     case "mention":
@@ -1029,6 +1031,8 @@ export default function AlertsPage() {
                       ? roomHref(mentionRoom)
                       : a.type === "blog" && a.postId
                       ? `/feed/${encodeURIComponent(a.postId)}`
+                      : a.type === "profile_view" && a.fromUsername.trim()
+                      ? `/profile/${encodeURIComponent(a.fromUsername.trim())}`
                       : undefined;
                 card = <AlertRow a={a} isNew={isNew} href={href} />;
               }

@@ -24,6 +24,43 @@ import { passwordProblem } from "../../lib/password";
 
 // 🔒 Profile lock goes through the server (it keeps the private-chat lock too).
 const setProfileLockCall = httpsCallable<{ locked: boolean }, { ok: boolean }>(functions, "setProfileLock");
+// 👀 Profile views (miglife 2026-12-04): be told / visit quietly, kept on the server
+const profileViewCall = httpsCallable<{ action: "prefs"; alerts?: boolean; quiet?: boolean }, { alerts?: boolean; quiet?: boolean }>(functions, "profileView");
+function ProfileViewRows({ onMessage }: { onMessage: (m: string) => void }) {
+  const [st, setSt] = useState<{ alerts: boolean; quiet: boolean } | null>(null);
+  useEffect(() => {
+    profileViewCall({ action: "prefs" })
+      .then(({ data }) => setSt({ alerts: data?.alerts !== false, quiet: data?.quiet === true }))
+      .catch(() => setSt({ alerts: true, quiet: false }));
+  }, []);
+  const set = async (args: { alerts?: boolean; quiet?: boolean }, ok: string) => {
+    try {
+      const { data } = await profileViewCall({ action: "prefs", ...args });
+      setSt({ alerts: data?.alerts !== false, quiet: data?.quiet === true });
+      onMessage(ok);
+    } catch (e: any) {
+      onMessage(e?.message || "Could not save setting.");
+    }
+  };
+  return (
+    <>
+      <Row
+        icon="👀"
+        tint="#1FA2B8"
+        title="Profile view alerts"
+        subtitle="Get told when someone opens your profile"
+        right={<Switch on={st?.alerts ?? true} disabled={!st} onChange={(v) => set({ alerts: v }, v ? "Profile view alerts on." : "Profile view alerts off.")} />}
+      />
+      <Row
+        icon="🙈"
+        tint="#6B7A90"
+        title="Visit profiles quietly"
+        subtitle="Others are not told when you view them"
+        right={<Switch on={st?.quiet ?? false} disabled={!st} onChange={(v) => set({ quiet: v }, v ? "You now visit profiles quietly." : "Profile visits are shown again.")} />}
+      />
+    </>
+  );
+}
 
 
 // Settings, like the app's: Profile Lock / Email Privacy switches, Blocked
@@ -192,6 +229,7 @@ export default function SettingsPage() {
                   />
                 }
               />
+              <ProfileViewRows onMessage={setMessage} />
               <Row
                 icon="✉️"
                 tint="#2F80ED"

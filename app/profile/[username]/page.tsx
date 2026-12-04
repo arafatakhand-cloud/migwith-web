@@ -43,6 +43,8 @@ import { useSpecialColors } from "../../../lib/specialColor";
 import { useIsClassic } from "../../../lib/uiStyle";
 import { getBlockedNames, getProfileDetails, setBlocked, useBlockSets } from "../../../lib/blocks";
 
+// 👀 opening someone's profile tells them (once a day, unless I visit quietly — the server decides)
+const profileViewCall = httpsCallable<{ action: "view"; username: string }, { told?: boolean }>(functions, "profileView");
 const getFriendCount = httpsCallable<{ username: string }, { count: number; footprints?: number; voters?: number }>(functions, "getFriendCount");
 
 // Same profile as the app's ProfilePage (MainActivity.kt): the users/{uid}
@@ -270,6 +272,11 @@ export default function ProfilePage() {
       setBusy("");
     }
   };
+
+  useEffect(() => {
+    if (!user || !username || !me || isOwn) return;
+    profileViewCall({ action: "view", username }).catch(() => {});
+  }, [user, username, me, isOwn]);
 
   // The profile document.
   useEffect(() => {
