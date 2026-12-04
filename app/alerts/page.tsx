@@ -68,6 +68,9 @@ type Alert = {
   merchantUsername: string;
   /** 📰 Mig alerts (comments, reactions, replies, mentions, shared to a story): tap opens the Mig */
   postId: string;
+  /** 🛡 moderation alerts: kick / ban / unban / suspend / unsuspend, and whom */
+  modAction: string;
+  targetUsername: string;
 };
 
 function toAlert(d: { id: string; get: (f: string) => any }): Alert {
@@ -78,6 +81,8 @@ function toAlert(d: { id: string; get: (f: string) => any }): Alert {
     read: d.get("read") === true,
     roomName: String(d.get("roomName") || ""),
     postId: String(d.get("postId") || ""),
+    modAction: String(d.get("modAction") || ""),
+    targetUsername: String(d.get("targetUsername") || ""),
     requestId: String(d.get("requestId") || ""),
     fromUsername: String(d.get("fromUsername") || ""),
     resolution: String(d.get("resolution") || ""),
@@ -150,6 +155,8 @@ function styleFor(type: string): Style {
       return { icon: "🤝", title: "Friend request", top: "#6FA8FF", bottom: "#2F63D6", group: "social" };
     case "friend_request_accepted":
       return { icon: "💙", title: "New friend", top: "#6FA8FF", bottom: "#2F63D6", group: "social" };
+    case "moderation":
+      return { icon: "🛡", title: "Moderation", top: "#FF8A80", bottom: "#C62828", group: "moderation" };
     case "profile_view":
       return { icon: "👀", title: "Profile view", top: "#5BD0E0", bottom: "#1287A0", group: "social" };
     case "friend_removed":
@@ -191,6 +198,8 @@ const FILTERS: [string, string][] = [
   ["social", "💬 Social"],
   ["requests", "🏷️ Requests"],
   ["games", "🎮 Games"],
+  // 🛡 who kicked / banned / suspended whom (miglife; a private room's owner for their room)
+  ["moderation", "🛡 Moderation"],
 ];
 
 const dayKey = (ms: number) => new Date(ms).toDateString();
@@ -1005,6 +1014,8 @@ export default function AlertsPage() {
                 );
               } else if (a.type === "mentor_renewal" || a.type === "merchant_renewal") {
                 card = <RenewalCard a={a} isNew={isNew} me={username} />;
+              } else if (a.type === "moderation") {
+                card = <ModerationCard a={a} isNew={isNew} />;
               } else if (a.type === "gift" && a.fromUsername.trim()) {
                 card = <GiftAlertCard a={a} isNew={isNew} me={username} />;
               } else if (a.type === "friend_request" && a.fromUsername.trim()) {
@@ -1052,6 +1063,54 @@ export default function AlertsPage() {
         </div>
       </section>
     </PageShell>
+  );
+}
+
+// 🛡 who kicked / banned / suspended whom (miglife 2026-12-04): their profiles, the room, Unsuspend
+const ipAdminCall = httpsCallable<{ action: string; username: string; suspended: boolean }, { ok?: boolean }>(functions, "ipAdmin");
+function ModerationCard({ a, isNew }: { a: Alert; isNew: boolean }) {
+  const [undone, setUndone] = useState("");
+  const look: Record<string, [string, string, string, string]> = {
+    kick: ["👢", "Kick", "#FFB74D", "#E65100"],
+    ban: ["⛔", "Room ban", "#FF8A80", "#C62828"],
+    suspend: ["🚫", "ID suspended", "#9B5DE5", "#5B2A86"],
+    unsuspend: ["✅", "ID unsuspended", "#5EE08F", "#14A044"],
+    unban: ["✅", "Unban", "#5EE08F", "#14A044"],
+  };
+  const [icon, title, top, bottom] = look[a.modAction] || ["🛡", "Moderation", "#FF8A80", "#C62828"];
+  const pill = "rounded-full bg-[#EEF4FF] px-2.5 py-1 text-[11.5px] font-extrabold text-[#2F63D6]";
+  const unsuspend = async () => {
+    if (undone) return;
+    setUndone("…");
+    try {
+      await ipAdminCall({ action: "suspend", username: a.targetUsername, suspended: false });
+      setUndone("✓ Unsuspended");
+    } catch (e: any) {
+      setUndone(`✕ ${String(e?.message || "Failed").slice(0, 40)}`);
+    }
+  };
+  return (
+    <div className="relative my-[3px] overflow-hidden rounded-[18px] border bg-white px-4 py-3" style={{ borderColor: isNew ? `${bottom}8C` : "#E1E6F0", boxShadow: isNew ? "0 4px 12px rgba(0,0,0,.12)" : "0 1px 3px rgba(0,0,0,.08)" }}>
+      <span aria-hidden className="absolute left-0 top-1/2 h-16 w-1 -translate-y-1/2 rounded-r" style={{ background: `linear-gradient(${top},${bottom})` }} />
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[20px]" style={{ background: `linear-gradient(${top},${bottom})` }}>{icon}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center">
+            <b className="flex-1 text-[12px] font-black" style={{ color: bottom }}>{title}</b>
+            <span className="text-[11px] text-gray-400">{new Date(a.createdAtMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          </div>
+          <p className="mt-0.5 text-[14px] leading-[19px] text-[#1B2440]">{a.text}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {a.targetUsername && <Link href={`/profile/${encodeURIComponent(a.targetUsername)}`} className={pill}>👤 {a.targetUsername}</Link>}
+            {a.fromUsername && <Link href={`/profile/${encodeURIComponent(a.fromUsername)}`} className={pill}>👤 {a.fromUsername}</Link>}
+            {a.roomName && <Link href={roomHref(a.roomName)} className={pill}>🏠 Room</Link>}
+            {a.modAction === "suspend" && a.targetUsername && (
+              <button type="button" onClick={unsuspend} className="rounded-full bg-[#FDE2E4] px-2.5 py-1 text-[11.5px] font-extrabold text-[#C62828]">{undone || "↩ Unsuspend"}</button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
