@@ -19,6 +19,7 @@ import { useFriends } from "../../lib/privateChat";
 import { cachedPhotoOf, useSenderColors } from "../../lib/senderColors";
 import { useBadgeImages } from "../../lib/badgeImages";
 import { StoryDialog, StoryRow } from "./StoryRow";
+import { PrayerFeedCard } from "./Prayer";
 import { FeedSearch } from "./FeedSearch";
 import { STORIES_CHANGED } from "../../lib/stories";
 import { roleBadgesForDoc } from "../../lib/rooms";
@@ -1395,6 +1396,8 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
 
         {/* 📸 stories, right under the tabs (miglife 2026-11-24) */}
         {!author && !mineOnly && <StoryRow myUid={user?.uid} myName={username} friends={friends} colorOf={colorOf} />}
+        {/* 🕌 Prayer times for my city (hidden with ✕, back in the Prayer page's ⚙) */}
+        {!author && !mineOnly && !embedded && user && <div className="px-2.5 pt-2"><PrayerFeedCard /></div>}
         {/* #️⃣ trending hashtags (New / Popular / For You) */}
         {!author && !mineOnly && (tab === "new" || tab === "popular" || tab === "foryou") && trending.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto px-3.5 pb-1.5 pt-0.5 [scrollbar-width:none]">

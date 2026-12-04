@@ -1,0 +1,586 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "../../lib/firebase";
+import { getLang } from "../../lib/i18n";
+import {
+  PRAYER_KEYS, PRAYER_METHODS, clock, countdown, dateLine, digits, hijriLine, prayerDefaults, prayerState, pt, qiblaOf,
+  ramadanInfo, readPrayerPrefs, resolvePrefs, savePrayerPrefs, type PrayerKey, type PrayerPrefs,
+} from "../../lib/prayer";
+import {
+  PRAYER_CITIES, PRAYER_COUNTRY_NAME, PRAYER_DUAS, PRAYER_LANG_NAMES, PRAYER_LANGS, PRAYER_NAMES_99, PRAYER_ZIKRS, type PrayerLang,
+} from "../../lib/prayerData";
+
+// =============================================================================
+// 🕌 PRAYER TIMES (miglife 2026-12-04), the same as the app (Prayer.kt):
+//   usePrayer      — my city / method / language: from this browser, else from my
+//                    profile's country (its capital, its usual method, its language)
+//   PrayerPage     — times, Sehri / Iftar, next-prayer countdown, Ramadan, and 6 tools:
+//                    📿 Tasbih · ✨ 99 Names · 🤲 Duas · 🧭 Qibla · 💰 Zakat · ⏰ Prayer alarm
+//   PrayerFeedCard — the small card on top of the Feed
+//   PrayerSysCard  — the daily "🕌 Prayer times" System post, shown for MY city and language
+// Everything is worked out here in the browser; nothing is read from the server.
+// =============================================================================
+
+const RTL: PrayerLang[] = ["ur", "ar"];
+const ICONS: Record<PrayerKey, string> = { fajr: "🌄", sunrise: "🌅", dhuhr: "☀️", asr: "🌤", maghrib: "🌇", isha: "🌙" };
+
+let profileCountry: Promise<string> | null = null;
+function myCountry(): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return Promise.resolve("");
+  if (!profileCountry) profileCountry = getDoc(doc(db, "users", uid)).then((s) => String(s.get("country") || "")).catch(() => "");
+  return profileCountry;
+}
+
+export function usePrayer() {
+  const [prefs, setPrefsState] = useState<PrayerPrefs | null>(null);
+  useEffect(() => {
+    const saved = readPrayerPrefs();
+    if (saved) return setPrefsState(saved);
+    let live = true;
+    myCountry().then((c) => live && setPrefsState(prayerDefaults(c, getLang())));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const setPrefs = (p: PrayerPrefs) => {
+    savePrayerPrefs(p);
+    setPrefsState(p);
+  };
+  const r = prefs ? resolvePrefs(prefs) : null;
+  return { prefs, setPrefs, ...(r || {}) } as { prefs: PrayerPrefs | null; setPrefs: (p: PrayerPrefs) => void } & Partial<ReturnType<typeof resolvePrefs>>;
+}
+
+function useNow(every = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), every);
+    return () => clearInterval(t);
+  }, [every]);
+  return now;
+}
+
+const card = "rounded-2xl border border-[#D3E4F8] bg-[#F6FAFF] p-3";
+
+// ---------------------------------------------------------------------------- the page
+type View = "home" | "tasbih" | "names" | "duas" | "qibla" | "zakat" | "alarm";
+
+export function PrayerPage() {
+  const p = usePrayer();
+  const now = useNow();
+  const [view, setView] = useState<View>("home");
+  const [pickCity, setPickCity] = useState(false);
+  const [settings, setSettings] = useState(false);
+  usePrayerAlarms(p.prefs, p.city, p.method, p.hanafi, p.lang);
+  if (!p.prefs || !p.city || !p.lang || !p.method || p.hanafi === undefined) {
+    return <p className="py-20 text-center text-sm text-[#5B6B8C]">…</p>;
+  }
+  const { setPrefs, city, method, hanafi, lang } = p as Required<typeof p>;
+  const prefs = p.prefs;
+  const T = (k: string, v?: Record<string, string | number>) => pt(k, lang, v);
+  const st = prayerState(now, city, method, hanafi);
+  const ram = ramadanInfo(st.date.y, st.date.m, st.date.d);
+  const isFriday = st.date.wd === 5;
+  const nameOf = (k: PrayerKey) => (k === "dhuhr" && isFriday ? T("jumuah") : T(k));
+  // ring: how far from the last prayer to the next one
+  const prev = Math.max(...(["fajr", "dhuhr", "asr", "maghrib", "isha"] as PrayerKey[]).map((k) => st.today[k]).filter((t) => t <= now), st.today.fajr - 6 * 3600_000);
+  const frac = Math.min(1, Math.max(0, (now - prev) / Math.max(1, st.next.at - prev)));
+  // Sehri: today's, or tomorrow's once it has passed; Iftar: today's, or tomorrow's after it
+  const sehri = st.today.sehri > now ? st.today.sehri : st.tomorrow.sehri;
+  const iftar = st.today.maghrib > now ? st.today.maghrib : st.tomorrow.maghrib;
+  const back = () => setView("home");
+
+  return (
+    <div dir={RTL.includes(lang) ? "rtl" : "ltr"} className="mx-auto w-full max-w-[560px] pb-10">
+      <div className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-[#0B1A3A] px-3 text-white">
+        {view !== "home" ? (
+          <button type="button" onClick={back} className="px-1 text-xl font-bold">{RTL.includes(lang) ? "→" : "←"}</button>
+        ) : (
+          <Link href="/feed" className="px-1 text-xl font-bold">{RTL.includes(lang) ? "→" : "←"}</Link>
+        )}
+        <span className="flex-1 truncate text-[16px] font-extrabold">🕌 {view === "home" ? T("title") : T(view === "names" ? "names" : view)}</span>
+        <button type="button" onClick={() => setPickCity(true)} className="max-w-[45%] truncate rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-bold">📍 {city.name} ▾</button>
+        <button type="button" onClick={() => setSettings(true)} className="px-1 text-lg" aria-label={T("settings")}>⚙</button>
+      </div>
+
+      <div className="p-2.5">
+        {view === "home" && (
+          <>
+            <div className="mb-2.5 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#2B5FD9] to-[#0B1F3A] p-3 text-white">
+              <div className="flex h-[86px] w-[86px] shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(#FFC94A 0 ${frac * 100}%, rgba(255,255,255,.15) ${frac * 100}%)` }}>
+                <div className="flex h-[70px] w-[70px] flex-col items-center justify-center rounded-full bg-[#14295A] text-[10.5px] text-[#B9C8EA]">
+                  {nameOf(st.next.key)}
+                  <b className="text-[14px] text-white" dir="ltr">{countdown(st.next.at - now, lang)}</b>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] text-[#B9C8EA]">{dateLine(now, city.tz, lang)}</div>
+                <div className="text-[11px] text-[#B9C8EA]">{hijriLine(st.date.y, st.date.m, st.date.d, lang)} <span className="opacity-70">({T("approx")})</span></div>
+                <div className="my-0.5 text-[18px] font-black">{T("next")}: {nameOf(st.next.key)} {clock(st.next.at, city.tz, lang)}</div>
+                {st.current && <div className="text-[11.5px] text-[#B9C8EA]">{T("now")}: {nameOf(st.current)}</div>}
+              </div>
+            </div>
+            <div className="mb-2.5 grid grid-cols-2 gap-2">
+              <div className={`${card} text-center`}>
+                <div className="text-[11px] font-bold text-[#6B7A90]">🌙 {T("sehri")}</div>
+                <div className="text-[19px] font-black text-[#0E1B3D]">{clock(sehri, city.tz, lang)}</div>
+                <div className="text-[11px] font-extrabold text-[#14A044]">{countdown(sehri - now, lang)} {T("left")}</div>
+              </div>
+              <div className={`${card} text-center`}>
+                <div className="text-[11px] font-bold text-[#6B7A90]">🌇 {T("iftar")}</div>
+                <div className="text-[19px] font-black text-[#0E1B3D]">{clock(iftar, city.tz, lang)}</div>
+                <div className="text-[11px] font-extrabold text-[#14A044]">{countdown(iftar - now, lang)} {T("left")}</div>
+              </div>
+            </div>
+            <div className={`${card} mb-1 px-3 py-1.5`}>
+              {PRAYER_KEYS.map((k) => {
+                const on = st.current === k && k !== "sunrise";
+                return (
+                  <div key={k} className={`flex items-center px-1.5 py-[7px] text-[14px] ${on ? "rounded-xl bg-[#E3F0FF] font-extrabold text-[#1565E8]" : k === "sunrise" ? "text-[#6B7A90]" : "border-b border-[#E5EDF8] text-[#0E1B3D] last:border-0"}`}>
+                    <span className="w-7 text-center">{ICONS[k]}</span>
+                    <span className="mx-2 flex-1">{nameOf(k)}{on ? ` (${T("now")})` : ""}</span>
+                    <span className="font-extrabold">{clock(st.today[k], city.tz, lang)}</span>
+                  </div>
+                );
+              })}
+              <div className="flex items-center px-1.5 py-[7px] text-[13px] text-[#6B7A90]">
+                <span className="w-7 text-center">🌆</span>
+                <span className="mx-2 flex-1">{T("sunset")}</span>
+                <span className="font-bold">{clock(st.today.sunset, city.tz, lang)}</span>
+              </div>
+            </div>
+            <p className="mb-2.5 text-center text-[11px] text-[#35507E]">⚙ {PRAYER_METHODS[method]?.name} · {T("asrMethod")}: {hanafi ? T("hanafi") : T("standard").split(" (")[0]}</p>
+            <div className="mb-2.5 rounded-2xl border border-[#F5D27A] bg-gradient-to-r from-[#FFF4D6] to-[#FFE7A3] p-3 text-center text-[13px] font-extrabold text-[#7A5300]">
+              🌙 {ram.inDays === 0 ? T("ramadanDay", { n: ram.day }) : T("ramadanIn", { n: ram.inDays })} <span className="font-normal opacity-70">({T("approx")})</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([["tasbih", "📿"], ["names", "✨"], ["duas", "🤲"], ["qibla", "🧭"], ["zakat", "💰"], ["alarm", "⏰"]] as [View, string][]).map(([v, ic]) => (
+                <button key={v} type="button" onClick={() => setView(v)} className="rounded-2xl border border-[#D3E4F8] bg-white px-1 py-3 text-center text-[12px] font-bold text-[#0E1B3D] active:scale-[.97]">
+                  <span className="mb-1 block text-[26px]">{ic}</span>
+                  {T(v)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {view === "tasbih" && <Tasbih lang={lang} />}
+        {view === "names" && <Names lang={lang} />}
+        {view === "duas" && <Duas lang={lang} />}
+        {view === "qibla" && <Qibla lang={lang} lat={city.lat} lng={city.lng} />}
+        {view === "zakat" && <Zakat lang={lang} />}
+        {view === "alarm" && <AlarmSettings lang={lang} prefs={prefs} setPrefs={setPrefs} />}
+      </div>
+
+      {pickCity && <CityPicker lang={lang} prefs={prefs} setPrefs={setPrefs} onClose={() => setPickCity(false)} />}
+      {settings && <SettingsSheet lang={lang} prefs={prefs} setPrefs={setPrefs} method={method} hanafi={hanafi} onClose={() => setSettings(false)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------- city & settings
+function Sheet({ title, onClose, children, lang }: { title: string; onClose: () => void; children: React.ReactNode; lang: PrayerLang }) {
+  return (
+    <div className="fixed inset-0 z-[300] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+      <div dir={RTL.includes(lang) ? "rtl" : "ltr"} className="max-h-[85vh] w-full max-w-[480px] overflow-y-auto rounded-t-3xl bg-white p-4 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-2 flex items-center">
+          <b className="flex-1 text-[17px] text-[#0E1B3D]">{title}</b>
+          <button type="button" onClick={onClose} className="px-2 text-lg text-[#6B7A90]">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function CityPicker({ lang, prefs, setPrefs, onClose }: { lang: PrayerLang; prefs: PrayerPrefs; setPrefs: (p: PrayerPrefs) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState("");
+  const T = (k: string) => pt(k, lang);
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const all: { iso: string; i: number; name: string; country: string }[] = [];
+    for (const [iso, cs] of Object.entries(PRAYER_CITIES)) cs.forEach((c, i) => all.push({ iso, i, name: c.name, country: PRAYER_COUNTRY_NAME[iso] || iso }));
+    // nothing typed: my country's cities, then every country's capital
+    if (!t) return all.filter((x) => x.iso === prefs.iso).concat(all.filter((x) => x.iso !== prefs.iso && x.i === 0).sort((a, b) => a.country.localeCompare(b.country)));
+    return all.filter((x) => x.name.toLowerCase().includes(t) || x.country.toLowerCase().includes(t)).slice(0, 60);
+  }, [q, prefs.iso]);
+  const pick = (iso: string, i: number) => {
+    // a new country: its usual method (unless I chose one myself) and the same language
+    setPrefs({ ...prefs, iso, city: i, gps: undefined, method: iso === prefs.iso ? prefs.method : undefined, hanafi: iso === prefs.iso ? prefs.hanafi : undefined });
+    onClose();
+  };
+  const here = () => {
+    if (!navigator.geolocation) return setBusy(T("noLocation"));
+    setBusy(T("finding"));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        setPrefs({ ...prefs, city: -1, gps: { lat: pos.coords.latitude, lng: pos.coords.longitude, tz, name: T("myLocation") } });
+        onClose();
+      },
+      () => setBusy(T("noLocation")),
+      { timeout: 15000, maximumAge: 600000 }
+    );
+  };
+  return (
+    <Sheet title={`📍 ${T("city")}`} onClose={onClose} lang={lang}>
+      <button type="button" onClick={here} className="mb-2 w-full rounded-2xl bg-gradient-to-r from-[#EEF4FF] to-[#F3E8FF] px-3 py-3 text-start text-[14px] font-extrabold text-[#4F46E5]">
+        🎯 {busy || T("useLocation")}
+      </button>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔍 ${T("search")}`} className="mb-2 w-full rounded-2xl bg-[#F4F6FD] px-3 py-2.5 text-[14px] text-[#0E1B3D] outline-none" />
+      {list.map((x) => (
+        <button key={`${x.iso}_${x.i}`} type="button" onClick={() => pick(x.iso, x.i)} className={`flex w-full items-center gap-2 rounded-xl px-2 py-2.5 text-start ${x.iso === prefs.iso && x.i === prefs.city ? "bg-[#E3F0FF]" : ""}`}>
+          <span className="text-[14px] font-bold text-[#0E1B3D]">{x.name}</span>
+          <span className="text-[12px] text-[#6B7A90]">· {x.country}</span>
+        </button>
+      ))}
+    </Sheet>
+  );
+}
+
+function SettingsSheet({ lang, prefs, setPrefs, method, hanafi, onClose }: { lang: PrayerLang; prefs: PrayerPrefs; setPrefs: (p: PrayerPrefs) => void; method: string; hanafi: boolean; onClose: () => void }) {
+  const T = (k: string) => pt(k, lang);
+  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-[12.5px] font-bold ${on ? "border-[#0B1A3A] bg-[#0B1A3A] text-white" : "border-[#D3E4F8] bg-white text-[#0E1B3D]"}`;
+  return (
+    <Sheet title={`⚙ ${T("settings")}`} onClose={onClose} lang={lang}>
+      <p className="mb-1.5 mt-1 text-[12px] font-extrabold text-[#6B7A90]">{T("language")}</p>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {PRAYER_LANGS.map((l, i) => (
+          <button key={l} type="button" className={chip(l === lang)} onClick={() => setPrefs({ ...prefs, lang: l })}>{PRAYER_LANG_NAMES[i]}</button>
+        ))}
+      </div>
+      <p className="mb-1.5 text-[12px] font-extrabold text-[#6B7A90]">{T("method")}</p>
+      <select value={method} onChange={(e) => setPrefs({ ...prefs, method: e.target.value })} className="mb-3 w-full rounded-xl border border-[#D3E4F8] bg-white px-3 py-2.5 text-[14px] text-[#0E1B3D]">
+        {Object.entries(PRAYER_METHODS).map(([k, m]) => (
+          <option key={k} value={k}>{m.name}</option>
+        ))}
+      </select>
+      <p className="mb-1.5 text-[12px] font-extrabold text-[#6B7A90]">{T("asrMethod")}</p>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        <button type="button" className={chip(!hanafi)} onClick={() => setPrefs({ ...prefs, hanafi: false })}>{T("standard")}</button>
+        <button type="button" className={chip(hanafi)} onClick={() => setPrefs({ ...prefs, hanafi: true })}>{T("hanafi")}</button>
+      </div>
+      <label className="flex items-center gap-2 py-2 text-[14px] font-bold text-[#0E1B3D]">
+        <input type="checkbox" checked={prefs.feed !== false} onChange={(e) => setPrefs({ ...prefs, feed: e.target.checked })} className="h-5 w-5" />
+        {T("showOnFeed")}
+      </label>
+      <p className="mt-2 text-[11px] text-[#6B7A90]">{T("reviewNote")}</p>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------------------- 📿 Tasbih
+function Tasbih({ lang }: { lang: PrayerLang }) {
+  const T = (k: string) => pt(k, lang);
+  const meanIdx = lang === "ar" ? -1 : PRAYER_LANGS.indexOf(lang) > 5 ? PRAYER_LANGS.indexOf(lang) - 1 : PRAYER_LANGS.indexOf(lang);
+  const read = () => {
+    try {
+      return JSON.parse(localStorage.getItem("miglife_tasbih") || "{}") as { z?: number; n?: number; day?: string; today?: number; total?: number; vib?: boolean };
+    } catch {
+      return {};
+    }
+  };
+  const [s, setS] = useState(() => ({ z: 0, n: 0, day: "", today: 0, total: 0, vib: true, ...read() }));
+  const save = (v: typeof s) => {
+    setS(v);
+    try { localStorage.setItem("miglife_tasbih", JSON.stringify(v)); } catch { /* */ }
+  };
+  const z = PRAYER_ZIKRS[s.z] || PRAYER_ZIKRS[0];
+  const dayKey = new Date().toDateString();
+  const tap = () => {
+    const today = s.day === dayKey ? s.today + 1 : 1;
+    const n = s.n + 1;
+    if (s.vib && typeof navigator.vibrate === "function") navigator.vibrate(n % z.target === 0 ? [60, 60, 120] : 25);
+    save({ ...s, n, today, day: dayKey, total: s.total + 1 });
+  };
+  return (
+    <div>
+      <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+        {PRAYER_ZIKRS.map((x, i) => (
+          <button key={x.tr} type="button" onClick={() => save({ ...s, z: i, n: 0 })} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-bold ${i === s.z ? "border-[#0B1A3A] bg-[#0B1A3A] text-white" : "border-[#D3E4F8] bg-white text-[#0E1B3D]"}`}>
+            {x.tr}
+          </button>
+        ))}
+      </div>
+      <div className={`${card} text-center`}>
+        <div className="text-[26px] text-[#0E1B3D]" dir="rtl" lang="ar">{z.ar}</div>
+        <div className="text-[12px] text-[#6B7A90]">{z.tr}{meanIdx >= 0 ? ` · ${z.mean[meanIdx]}` : ""}</div>
+        <div className="mt-1 text-[60px] font-black leading-none text-[#0A1E63]">{digits(String(s.n % z.target || (s.n ? z.target : 0)), lang)}</div>
+        <div className="text-[12px] text-[#6B7A90]">{T("target")} {digits(String(z.target), lang)} · ×{digits(String(Math.floor(s.n / z.target)), lang)}</div>
+        <button type="button" onClick={tap} className="my-4 h-40 w-40 rounded-full bg-[radial-gradient(circle_at_35%_30%,#7CC0FF,#2F80ED_60%,#1E5FC0)] text-[22px] font-black text-white shadow-[0_8px_0_#174C99,0_14px_22px_rgba(23,76,153,.35)] active:translate-y-[4px] active:shadow-[0_4px_0_#174C99]">
+          {T("tap")}
+        </button>
+        <div className="flex items-center justify-center gap-3 text-[12.5px] text-[#35507E]">
+          <span>{T("today")} {digits(String(s.day === dayKey ? s.today : 0), lang)}</span>
+          <span>· {T("total")} {digits(String(s.total), lang)}</span>
+          <button type="button" onClick={() => save({ ...s, n: 0 })} className="font-bold text-[#2F80ED]">↺ {T("reset")}</button>
+          <label className="flex items-center gap-1"><input type="checkbox" checked={s.vib} onChange={(e) => save({ ...s, vib: e.target.checked })} /> {T("vibrate")}</label>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------- ✨ 99 Names
+const meanCol = (lang: PrayerLang) => ({ en: 2, bn: 3, hi: 4, ne: 5, ur: 6, ar: -1, es: 7, fr: 8, id: 9 })[lang];
+function Names({ lang }: { lang: PrayerLang }) {
+  const [q, setQ] = useState("");
+  const col = meanCol(lang);
+  const t = q.trim().toLowerCase();
+  return (
+    <div>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔍 ${pt("search", lang).split(" ")[0]}`} className="mb-2 w-full rounded-2xl bg-white px-3 py-2.5 text-[14px] text-[#0E1B3D] outline-none" />
+      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        {PRAYER_NAMES_99.map((r, i) => ({ r, i })).filter(({ r }) => !t || r.some((x) => x.toLowerCase().includes(t))).map(({ r, i }) => (
+          <div key={i} className={`${card} flex items-center gap-2.5 py-2.5`}>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E3F0FF] text-[12px] font-black text-[#1565E8]">{digits(String(i + 1), lang)}</span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-extrabold text-[#0E1B3D]">{r[1]}</div>
+              {col >= 0 && <div className="text-[12.5px] text-[#35507E]">{r[col]}</div>}
+            </div>
+            <span className="text-[22px] text-[#0A1E63]" dir="rtl" lang="ar">{r[0]}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-[11px] text-[#6B7A90]">{pt("reviewNote", lang)}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------- 🤲 Duas
+function Duas({ lang }: { lang: PrayerLang }) {
+  const [open, setOpen] = useState<string>(PRAYER_DUAS[0].id);
+  const li = PRAYER_LANGS.indexOf(lang);
+  const mi = lang === "ar" ? -1 : li > 5 ? li - 1 : li;
+  return (
+    <div className="space-y-1.5">
+      {PRAYER_DUAS.map((d) => (
+        <div key={d.id} className={card}>
+          <button type="button" onClick={() => setOpen(open === d.id ? "" : d.id)} className="flex w-full items-center text-start">
+            <b className="flex-1 text-[14.5px] text-[#0E1B3D]">🤲 {d.title[li]}</b>
+            <span className="text-[#6B7A90]">{open === d.id ? "▲" : "▼"}</span>
+          </button>
+          {open === d.id && (
+            <div className="mt-2">
+              <p className="text-[22px] leading-[2] text-[#0A1E63]" dir="rtl" lang="ar">{d.ar}</p>
+              <p className="mt-1 text-[13px] italic text-[#35507E]" dir="ltr">{d.tr}</p>
+              {mi >= 0 && <p className="mt-1.5 text-[14px] text-[#0E1B3D]">{d.mean[mi]}</p>}
+            </div>
+          )}
+        </div>
+      ))}
+      <p className="pt-2 text-center text-[11px] text-[#6B7A90]">{pt("reviewNote", lang)}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------- 🧭 Qibla
+function Qibla({ lang, lat, lng }: { lang: PrayerLang; lat: number; lng: number }) {
+  const T = (k: string, v?: Record<string, string | number>) => pt(k, lang, v);
+  const q = qiblaOf(lat, lng);
+  const [heading, setHeading] = useState<number | null>(null);
+  const [asked, setAsked] = useState(false);
+  const start = async () => {
+    setAsked(true);
+    const D = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+    if (D && typeof D.requestPermission === "function") {
+      try { if ((await D.requestPermission()) !== "granted") return; } catch { return; }
+    }
+    const on = (e: DeviceOrientationEvent & { webkitCompassHeading?: number }) => {
+      if (typeof e.webkitCompassHeading === "number") setHeading(e.webkitCompassHeading);
+      else if (e.absolute && e.alpha !== null) setHeading((360 - e.alpha) % 360);
+    };
+    window.addEventListener("deviceorientationabsolute", on as EventListener);
+    window.addEventListener("deviceorientation", on as EventListener);
+  };
+  const turn = heading === null ? q : q - heading; // arrow angle on screen
+  const facing = heading !== null && Math.abs(((turn % 360) + 540) % 360 - 180) < 6;
+  return (
+    <div className={`${card} text-center`}>
+      <div className="text-[12px] font-extrabold text-[#6B7A90]">🧭 {T("qibla")}</div>
+      <div className="text-[22px] font-black text-[#0E1B3D]">{T("qiblaDeg", { d: Math.round(q) })}</div>
+      <div className="relative mx-auto my-4 h-56 w-56 rounded-full border-4 border-[#D3E4F8] bg-white" style={{ transform: heading === null ? undefined : `rotate(${-heading}deg)`, transition: "transform .2s" }}>
+        <span className="absolute left-0 right-0 top-1 text-[12px] font-black text-[#E5202E]">N</span>
+        <span className="absolute bottom-1 left-0 right-0 text-[11px] font-bold text-[#6B7A90]">S</span>
+        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#6B7A90]">W</span>
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#6B7A90]">E</span>
+        <div className="absolute inset-0" style={{ transform: `rotate(${q}deg)` }}>
+          <div className={`absolute left-1/2 top-4 h-[88px] w-2 -translate-x-1/2 rounded-full ${facing ? "bg-[#14A044]" : "bg-gradient-to-b from-[#14A044] to-[#76DDA0]"}`} />
+          <span className="absolute left-1/2 top-0 -translate-x-1/2 text-[22px]">🕋</span>
+        </div>
+        <div className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0B1A3A]" />
+      </div>
+      {heading === null ? (
+        <>
+          <button type="button" onClick={start} className="rounded-full bg-[#2F80ED] px-5 py-2 text-[14px] font-bold text-white">🧭 {T("qibla")}</button>
+          {asked && <p className="mt-2 text-[12px] text-[#6B7A90]">{T("noCompass")}</p>}
+        </>
+      ) : (
+        <p className={`text-[14px] font-extrabold ${facing ? "text-[#14A044]" : "text-[#0E1B3D]"}`}>{facing ? T("qiblaFacing") : T("qiblaTurn")}</p>
+      )}
+      <p className="mt-2 text-[11.5px] text-[#6B7A90]">{T("calibrate")}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------- 💰 Zakat
+function Zakat({ lang }: { lang: PrayerLang }) {
+  const T = (k: string) => pt(k, lang);
+  const [v, setV] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem("miglife_zakat") || "{}"); } catch { return {}; }
+  });
+  const set = (k: string, x: string) => {
+    const n = { ...v, [k]: x.replace(/[^0-9.]/g, "") };
+    setV(n);
+    try { localStorage.setItem("miglife_zakat", JSON.stringify(n)); } catch { /* */ }
+  };
+  const num = (k: string) => Number(v[k] || 0) || 0;
+  const wealth = Math.max(0, num("cash") + num("gold") + num("business") + num("owed") - num("debts"));
+  const nisab = num("nisab");
+  const due = nisab > 0 && wealth >= nisab ? wealth * 0.025 : 0;
+  const fmt = (n: number) => digits(n.toLocaleString("en-US", { maximumFractionDigits: 2 }), lang);
+  const field = (k: string, label: string) => (
+    <label key={k} className="mb-2 block">
+      <span className="mb-1 block text-[12.5px] font-bold text-[#35507E]">{label}</span>
+      <input inputMode="decimal" value={v[k] || ""} onChange={(e) => set(k, e.target.value)} className="w-full rounded-xl border border-[#D3E4F8] bg-white px-3 py-2.5 text-[15px] text-[#0E1B3D] outline-none focus:border-[#2F80ED]" />
+    </label>
+  );
+  return (
+    <div className={card}>
+      {field("cash", T("zCash"))}
+      {field("gold", T("zGold"))}
+      {field("business", T("zBusiness"))}
+      {field("owed", T("zOwed"))}
+      {field("debts", T("zDebts"))}
+      {field("nisab", T("zNisab"))}
+      <p className="-mt-1 mb-3 text-[11px] text-[#6B7A90]">{T("zNisabHelp")}</p>
+      <div className="rounded-xl bg-[#EEF5FD] p-3">
+        <div className="flex justify-between text-[13px] text-[#35507E]"><span>{T("zWealth")}</span><b>{fmt(wealth)}</b></div>
+        <div className="mt-1 flex justify-between text-[16px] font-black text-[#0E1B3D]"><span>{T("zDue")}</span><span className="text-[#14A044]">{fmt(due)}</span></div>
+        {nisab > 0 && wealth < nisab && <p className="mt-1 text-[12px] font-bold text-[#E5202E]">{T("zBelow")}</p>}
+      </div>
+      <p className="mt-2 text-[11px] text-[#6B7A90]">{T("zNote")}</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------- ⏰ alarm (while the page is open)
+function AlarmSettings({ lang, prefs, setPrefs }: { lang: PrayerLang; prefs: PrayerPrefs; setPrefs: (p: PrayerPrefs) => void }) {
+  const T = (k: string, v?: Record<string, string | number>) => pt(k, lang, v);
+  const turn = async (on: boolean) => {
+    if (on && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission().catch(() => "denied");
+    setPrefs({ ...prefs, alarm: on });
+  };
+  return (
+    <div className={card}>
+      <label className="flex items-center gap-2 py-2 text-[14.5px] font-extrabold text-[#0E1B3D]">
+        <input type="checkbox" checked={prefs.alarm === true} onChange={(e) => turn(e.target.checked)} className="h-5 w-5" />
+        {T("alarmOn")}
+      </label>
+      <p className="mb-1 mt-2 text-[12px] font-bold text-[#6B7A90]">{T("alarmBefore")}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {[0, 5, 10, 15].map((n) => (
+          <button key={n} type="button" onClick={() => setPrefs({ ...prefs, before: n })} className={`rounded-full border px-3 py-1.5 text-[12.5px] font-bold ${(prefs.before || 0) === n ? "border-[#0B1A3A] bg-[#0B1A3A] text-white" : "border-[#D3E4F8] bg-white text-[#0E1B3D]"}`}>
+            {n === 0 ? T("atTime") : T("minBefore", { n })}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-[11.5px] text-[#6B7A90]">{T("alarmWeb")}</p>
+    </div>
+  );
+}
+
+function usePrayerAlarms(prefs: PrayerPrefs | null, city?: { lat: number; lng: number; tz: string; name: string }, method?: string, hanafi?: boolean, lang?: PrayerLang) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (timer.current) clearTimeout(timer.current);
+    if (!prefs?.alarm || !city || !method || hanafi === undefined || !lang || typeof Notification === "undefined") return;
+    const before = (prefs.before || 0) * 60_000;
+    const schedule = () => {
+      const now = Date.now();
+      const st = prayerState(now, city, method, hanafi);
+      const list = (["fajr", "dhuhr", "asr", "maghrib", "isha"] as PrayerKey[])
+        .flatMap((k) => [{ k, at: st.today[k] }, { k, at: st.tomorrow[k] }])
+        .map((x) => ({ ...x, ring: x.at - before }))
+        .filter((x) => x.ring > now)
+        .sort((a, b) => a.ring - b.ring);
+      const nx = list[0];
+      if (!nx) return;
+      timer.current = setTimeout(() => {
+        if (Notification.permission === "granted") {
+          const name = pt(nx.k, lang);
+          new Notification(before ? pt("alarmSoon", lang, { p: name, n: prefs.before || 0 }) : pt("alarmTitle", lang, { p: name }), { body: `${city.name} · ${clock(nx.at, city.tz, lang)}`, icon: "/icon-192.png" });
+        }
+        schedule();
+      }, Math.min(nx.ring - now, 2 ** 31 - 1));
+    };
+    schedule();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [prefs?.alarm, prefs?.before, city?.lat, city?.lng, method, hanafi, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+// ---------------------------------------------------------------------------- Feed card + System post
+export function PrayerFeedCard() {
+  const p = usePrayer();
+  const now = useNow(30_000);
+  if (!p.prefs || p.prefs.feed === false || !p.city || !p.lang || !p.method || p.hanafi === undefined) return null;
+  const { city, method, hanafi, lang } = p as Required<typeof p>;
+  const st = prayerState(now, city, method, hanafi);
+  const ram = ramadanInfo(st.date.y, st.date.m, st.date.d);
+  const iftar = st.today.maghrib > now ? st.today.maghrib : st.tomorrow.maghrib;
+  const mins = Math.max(0, Math.round((st.next.at - now) / 60_000));
+  const left = digits(`${Math.floor(mins / 60)}h ${mins % 60}m`, lang);
+  return (
+    <div dir={RTL.includes(lang) ? "rtl" : "ltr"} className="mb-2.5 flex items-center gap-2.5 rounded-2xl bg-gradient-to-br from-[#2B5FD9] to-[#0B1F3A] px-3 py-2.5 text-white">
+      <span className="text-[30px]">🕌</span>
+      <Link href="/prayer" className="min-w-0 flex-1">
+        <b className="block text-[15px]">{pt(st.next.key, lang)} · {clock(st.next.at, city.tz, lang)} <span className="text-[12px] font-bold text-[#FFC94A]">({left})</span></b>
+        <small className="block truncate text-[11.5px] text-[#B9C8EA]">
+          📍 {city.name} · {pt("iftar", lang)} {clock(iftar, city.tz, lang)} · {ram.inDays === 0 ? pt("ramadanDay", lang, { n: ram.day }) : pt("ramadanIn", lang, { n: ram.inDays })}
+        </small>
+      </Link>
+      <Link href="/prayer" className="rounded-xl bg-[#FFC94A] px-2.5 py-1 text-[12px] font-black text-[#14213D]">{pt("open", lang)}</Link>
+      <button type="button" onClick={() => p.setPrefs({ ...(p.prefs as PrayerPrefs), feed: false })} className="px-1 text-[13px] text-white/70" aria-label={pt("hide", lang)}>✕</button>
+    </div>
+  );
+}
+
+/** The daily "🕌 Prayer times" System post, worked out for MY city and language. */
+export function PrayerSysCard() {
+  const p = usePrayer();
+  if (!p.prefs || !p.city || !p.lang || !p.method || p.hanafi === undefined) return null;
+  const { city, method, hanafi, lang } = p as Required<typeof p>;
+  const now = Date.now();
+  const st = prayerState(now, city, method, hanafi);
+  const ram = ramadanInfo(st.date.y, st.date.m, st.date.d);
+  const isFriday = st.date.wd === 5;
+  const rows: [string, string, number][] = [
+    ["🌙", pt("sehri", lang), st.today.sehri],
+    ...PRAYER_KEYS.map((k) => [ICONS[k], k === "dhuhr" && isFriday ? pt("jumuah", lang) : pt(k, lang), st.today[k]] as [string, string, number]),
+    ["🌇", pt("iftar", lang), st.today.maghrib],
+  ];
+  return (
+    <Link href="/prayer" dir={RTL.includes(lang) ? "rtl" : "ltr"} className="block rounded-[18px] px-[18px] py-[18px] text-white" style={{ background: "linear-gradient(135deg,#065F46,#0F766E 60%,#CA8A04)" }}>
+      <div className="text-[11.5px] font-black uppercase tracking-[.12em] opacity-90">🕌 {pt("title", lang)} · 📍 {city.name}</div>
+      <div className="mt-1 text-[19px] font-black leading-tight">{dateLine(now, city.tz, lang)}</div>
+      <div className="text-[12px] opacity-85">{hijriLine(st.date.y, st.date.m, st.date.d, lang)}</div>
+      <div className="mt-2 grid grid-cols-2 gap-1.5">
+        {rows.map(([ic, name, at]) => (
+          <div key={name} className="flex items-center rounded-xl bg-white/[.18] px-2.5 py-1.5 text-[13px] font-bold">
+            <span className="w-6">{ic}</span>
+            <span className="flex-1">{name}</span>
+            <span>{clock(at, city.tz, lang)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 text-[12.5px] font-bold opacity-90">
+        🌙 {ram.inDays === 0 ? pt("ramadanDay", lang, { n: ram.day }) : pt("ramadanIn", lang, { n: ram.inDays })} · {pt("open", lang)} →
+      </div>
+    </Link>
+  );
+}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { SysCard } from "../../lib/feed";
+import { PrayerSysCard } from "./Prayer";
 
 // =============================================================================
 // ⚙️ System posts (miglife 2026-11), same as the app (BlogSystem.kt):
@@ -71,6 +72,8 @@ function Names({ text }: { text: string }) {
 }
 
 export function SystemCard({ sys, onOpenPost }: { sys: SysCard; onOpenPost?: (id: string) => void }) {
+  // 🕌 the daily Prayer times post: shown for MY city and language (worked out here)
+  if (sys.kind === "prayer") return <PrayerSysCard />;
   const lines = String(sys.text || "").split("\n").filter(Boolean);
   return (
     <div className="flex min-h-[170px] flex-col justify-center rounded-[18px] px-[18px] py-[20px] text-white" style={{ background: SYS_THEMES[sys.theme] || SYS_THEMES.violet }}>
