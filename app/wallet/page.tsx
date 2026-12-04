@@ -273,6 +273,9 @@ export default function WalletPage() {
     return [...liveTxs, ...olderTxs.filter((t) => !seen.has(t.id))];
   }, [liveTxs, olderTxs]);
   const [gifts, setGifts] = useState<{ id: string; data: DocumentData }[]>([]);
+  // 🎁 (miglife 2026-12-04) my newest 50 sent gifts first, 50 more per "Load older" (was 150 each open)
+  const [giftLimit, setGiftLimit] = useState(50);
+  const giftsMore = gifts.length >= giftLimit;
   const [todayTx, setTodayTx] = useState<DocumentData[]>([]);
   const [todayGifts, setTodayGifts] = useState<DocumentData[]>([]);
   const olderLoaded = useRef(false);
@@ -360,14 +363,14 @@ export default function WalletPage() {
     return () => offs.forEach((off) => off());
   }, [user, username]);
 
-  // My newest sent gifts, read again whenever today's gift list changes. More
-  // than 30: one Gift Shower alone is up to 40 docs, shown as ONE line.
+  // My newest sent gifts (public + private chat). Today's gifts come live from their
+  // own listener and join the list, so this is NOT read again for every new gift.
   useEffect(() => {
     if (!username) return;
-    latestGifts("fromUsername", username, 150, true)
+    latestGifts("fromUsername", username, giftLimit, true)
       .then((docs) => setGifts(docs.map((d) => ({ id: d.id, data: d.data() }))))
       .catch((e) => console.error("gifts", e));
-  }, [username, todayGifts.length]);
+  }, [username, giftLimit]);
 
   // Today's numbers, counted the same way as the app.
   const { earnedToday, spentToday, transferredToday } = useMemo(() => {
@@ -758,10 +761,13 @@ export default function WalletPage() {
             ))
           )}
           {/* 📜 older lines (the list starts with the newest 30) */}
-          {cat !== "gifts" && !olderDone && (
+          {((cat !== "gifts" && !olderDone) || ((cat === "all" || cat === "gifts") && giftsMore)) && (
             <button
               type="button"
-              onClick={() => loadOlder()}
+              onClick={() => {
+                if (cat !== "gifts" && !olderDone) loadOlder();
+                if ((cat === "all" || cat === "gifts") && giftsMore) setGiftLimit((n) => n + 50);
+              }}
               disabled={olderBusy}
               className="mx-auto mt-2 block rounded-full bg-white px-5 py-2 text-[13px] font-bold text-[#2B5FD9] shadow-[0_2px_0_#C9D8EE] disabled:opacity-60"
             >
