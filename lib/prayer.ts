@@ -225,7 +225,7 @@ export type FiveKey = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 export const FIVE: FiveKey[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 export type CustomAlarm = { id: string; label: string; h: number; m: number; days: number[]; on: boolean };
 export type AlarmSet = {
-  prayer: Record<FiveKey, { on: boolean; before: number }>;
+  prayer: Record<FiveKey, { on: boolean; before: number; azan?: boolean }>;
   sehri: { on: boolean; before: number };
   iftar: { on: boolean; before: number };
   custom: CustomAlarm[];
@@ -236,7 +236,7 @@ export function alarmsOf(p: PrayerPrefs): AlarmSet {
   const b = p.before || 0;
   const SIL: Record<FiveKey, [number, number]> = { fajr: [20, 15], dhuhr: [15, 20], asr: [15, 15], maghrib: [5, 15], isha: [20, 15] };
   return {
-    prayer: Object.fromEntries(FIVE.map((k) => [k, { on: a.prayer?.[k]?.on ?? true, before: a.prayer?.[k]?.before ?? b }])) as AlarmSet["prayer"],
+    prayer: Object.fromEntries(FIVE.map((k) => [k, { on: a.prayer?.[k]?.on ?? true, before: a.prayer?.[k]?.before ?? b, azan: a.prayer?.[k]?.azan ?? true }])) as AlarmSet["prayer"],
     sehri: { on: a.sehri?.on ?? false, before: a.sehri?.before ?? 30 },
     iftar: { on: a.iftar?.on ?? false, before: a.iftar?.before ?? 0 },
     custom: Array.isArray(a.custom) ? a.custom : [],

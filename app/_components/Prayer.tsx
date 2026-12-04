@@ -86,17 +86,18 @@ export function PrayerPage() {
   const ram = ramadanInfo(st.date.y, st.date.m, st.date.d);
   const isFriday = st.date.wd === 5;
   const nameOf = (k: PrayerKey) => (k === "dhuhr" && isFriday ? T("jumuah") : T(k));
-  // ring: how far from the last prayer to the next one
-  const prev = Math.max(...(["fajr", "dhuhr", "asr", "maghrib", "isha"] as PrayerKey[]).map((k) => st.today[k]).filter((t) => t <= now), st.today.fajr - 6 * 3600_000);
-  const frac = Math.min(1, Math.max(0, (now - prev) / Math.max(1, st.next.at - prev)));
   // Sehri: today's, or tomorrow's once it has passed; Iftar: today's, or tomorrow's after it
   const sehri = st.today.sehri > now ? st.today.sehri : st.tomorrow.sehri;
   const iftar = st.today.maghrib > now ? st.today.maghrib : st.tomorrow.maghrib;
   const back = () => setView("home");
+  // the big countdown: Iftar during the fast, Sehri at night
+  const dayFast = st.today.sehri <= now && now < st.today.maghrib;
+  const A0 = alarmsOf(prefs);
+  const azanOn = prefs.alarm === true && st.next.key !== "sunrise" && A0.prayer[st.next.key as FiveKey]?.on && A0.prayer[st.next.key as FiveKey]?.azan !== false;
 
   return (
-    <div dir={RTL.includes(lang) ? "rtl" : "ltr"} className="mx-auto w-full max-w-[560px] pb-10">
-      <div className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-[#0B1A3A] px-3 text-white">
+    <div dir={RTL.includes(lang) ? "rtl" : "ltr"} className="mx-auto min-h-full w-full max-w-[560px] bg-[#FBF7FF] pb-10">
+      <div className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-gradient-to-r from-[#3A2C5C] to-[#2B2140] px-3 text-white">
         {view !== "home" ? (
           <button type="button" onClick={back} className="px-1 text-xl font-bold">{RTL.includes(lang) ? "→" : "←"}</button>
         ) : (
@@ -110,57 +111,45 @@ export function PrayerPage() {
       <div className="p-2.5">
         {view === "home" && (
           <>
-            <div className="mb-2.5 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#2B5FD9] to-[#0B1F3A] p-3 text-white">
-              <div className="flex h-[86px] w-[86px] shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(#FFC94A 0 ${frac * 100}%, rgba(255,255,255,.15) ${frac * 100}%)` }}>
-                <div className="flex h-[70px] w-[70px] flex-col items-center justify-center rounded-full bg-[#14295A] text-[10.5px] text-[#B9C8EA]">
-                  {nameOf(st.next.key)}
-                  <b className="text-[14px] text-white" dir="ltr">{countdown(st.next.at - now, lang)}</b>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-[#B9C8EA]">{dateLine(now, city.tz, lang)}</div>
-                <div className="text-[11px] text-[#B9C8EA]">{hijriLine(st.date.y, st.date.m, st.date.d, lang)} <span className="opacity-70">({T("approx")})</span></div>
-                <div className="my-0.5 text-[18px] font-black">{T("next")}: {nameOf(st.next.key)} {clock(st.next.at, city.tz, lang)}</div>
-                {st.current && <div className="text-[11.5px] text-[#B9C8EA]">{T("now")}: {nameOf(st.current)}</div>}
+            <p className="pt-0.5 text-center text-[12px] text-[#7A6C94]">{dateLine(now, city.tz, lang)} · {hijriLine(st.date.y, st.date.m, st.date.d, lang)}</p>
+            <div className="relative">
+            <RingClock now={now} st={st} tz={city.tz} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-[12px] text-[#7A6C94]">{T("next")}</span>
+              <b className="text-[30px] font-black leading-tight text-[#2B2140]">{nameOf(st.next.key)}</b>
+              <b className="text-[22px] font-black text-[#FF4F8B]" dir="ltr">−{countdown(st.next.at - now, lang)}</b>
+              <span className="text-[12px] text-[#7A6C94]">{clock(st.next.at, city.tz, lang)}{azanOn ? ` · 🔊 ${T("azan")}` : ""}</span>
+            </div>
+            </div>
+            <div className={`mb-2.5 rounded-[18px] px-3.5 py-3 text-center text-white ${dayFast ? "bg-gradient-to-br from-[#FF8A65] to-[#FF5E8A]" : "bg-gradient-to-br from-[#3A2C5C] to-[#2B2140]"}`}>
+              <div className="text-[13px] font-bold opacity-90">{dayFast ? `🌇 ${T("iftarIn")}` : `🌙 ${T("sehriIn")}`}</div>
+              <div className="text-[36px] font-black leading-tight" dir="ltr">{countdown((dayFast ? iftar : sehri) - now, lang)}</div>
+              <div className="my-1.5 h-px bg-white/30" />
+              <div className="flex justify-around text-[13px] font-extrabold">
+                <span>🌙 {T("sehri")}: {clock(sehri, city.tz, lang)}</span>
+                <span>🌇 {T("iftar")}: {clock(iftar, city.tz, lang)}</span>
               </div>
             </div>
-            <div className="mb-2.5 grid grid-cols-2 gap-2">
-              <div className={`${card} text-center`}>
-                <div className="text-[11px] font-bold text-[#6B7A90]">🌙 {T("sehri")}</div>
-                <div className="text-[19px] font-black text-[#0E1B3D]">{clock(sehri, city.tz, lang)}</div>
-                <div className="text-[11px] font-extrabold text-[#14A044]">{countdown(sehri - now, lang)} {T("left")}</div>
-              </div>
-              <div className={`${card} text-center`}>
-                <div className="text-[11px] font-bold text-[#6B7A90]">🌇 {T("iftar")}</div>
-                <div className="text-[19px] font-black text-[#0E1B3D]">{clock(iftar, city.tz, lang)}</div>
-                <div className="text-[11px] font-extrabold text-[#14A044]">{countdown(iftar - now, lang)} {T("left")}</div>
-              </div>
-            </div>
-            <div className={`${card} mb-1 px-3 py-1.5`}>
+            <div className="mb-1 grid grid-cols-3 gap-[7px]">
               {PRAYER_KEYS.map((k) => {
-                const on = st.current === k && k !== "sunrise";
+                const nx = st.next.key === k;
+                const [bg, fg] = CHIP[k];
                 return (
-                  <div key={k} className={`flex items-center px-1.5 py-[7px] text-[14px] ${on ? "rounded-xl bg-[#E3F0FF] font-extrabold text-[#1565E8]" : k === "sunrise" ? "text-[#6B7A90]" : "border-b border-[#E5EDF8] text-[#0E1B3D] last:border-0"}`}>
-                    <span className="w-7 text-center">{ICONS[k]}</span>
-                    <span className="mx-2 flex-1">{nameOf(k)}{on ? ` (${T("now")})` : ""}</span>
-                    <span className="font-extrabold">{clock(st.today[k], city.tz, lang)}</span>
+                  <div key={k} className="rounded-[14px] px-1 py-[9px] text-center" style={nx ? { background: "linear-gradient(135deg,#7C4DFF,#FF6FA8)", color: "#fff", boxShadow: "0 6px 14px rgba(124,77,255,.3)" } : { background: bg, color: fg }}>
+                    <div className="truncate text-[12px] font-bold">{ICONS[k]} {nameOf(k)}</div>
+                    <div className="text-[15px] font-black">{clock(st.today[k], city.tz, lang)}</div>
                   </div>
                 );
               })}
-              <div className="flex items-center px-1.5 py-[7px] text-[13px] text-[#6B7A90]">
-                <span className="w-7 text-center">🌆</span>
-                <span className="mx-2 flex-1">{T("sunset")}</span>
-                <span className="font-bold">{clock(st.today.sunset, city.tz, lang)}</span>
-              </div>
             </div>
-            <p className="mb-2.5 text-center text-[11px] text-[#35507E]">⚙ {PRAYER_METHODS[method]?.name} · {T("asrMethod")}: {hanafi ? T("hanafi") : T("standard").split(" (")[0]}</p>
-            <div className="mb-2.5 rounded-2xl border border-[#F5D27A] bg-gradient-to-r from-[#FFF4D6] to-[#FFE7A3] p-3 text-center text-[13px] font-extrabold text-[#7A5300]">
+            <p className="my-1 text-center text-[11px] text-[#7A6C94]">🌆 {T("sunset")} {clock(st.today.sunset, city.tz, lang)} · ⚙ {PRAYER_METHODS[method]?.name} · {T("asrMethod")}: {hanafi ? T("hanafi") : T("standard").split(" (")[0]}</p>
+            <div className="my-1.5 rounded-2xl bg-gradient-to-r from-[#F1EAFE] to-[#FDE8F0] p-3 text-center text-[13px] font-extrabold text-[#5E35B1]">
               🌙 {ram.inDays === 0 ? T("ramadanDay", { n: ram.day }) : T("ramadanIn", { n: ram.inDays })} <span className="font-normal opacity-70">({T("approx")})</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {([["tasbih", "📿"], ["names", "✨"], ["duas", "🤲"], ["qibla", "🧭"], ["zakat", "💰"], ["alarm", "⏰"]] as [View, string][]).map(([v, ic]) => (
-                <button key={v} type="button" onClick={() => setView(v)} className="rounded-2xl border border-[#D3E4F8] bg-white px-1 py-3 text-center text-[12px] font-bold text-[#0E1B3D] active:scale-[.97]">
-                  <span className="mb-1 block text-[26px]">{ic}</span>
+              {([["tasbih", "📿", "#F1EAFE"], ["names", "✨", "#FFF8E1"], ["duas", "🤲", "#FFF1E6"], ["qibla", "🧭", "#E7F6F4"], ["zakat", "💰", "#E8F5E9"], ["alarm", "⏰", "#FDE8F0"]] as [View, string, string][]).map(([v, ic, bg]) => (
+                <button key={v} type="button" onClick={() => setView(v)} style={{ background: bg }} className="rounded-2xl px-1 py-3 text-center text-[12px] font-bold text-[#2B2140] active:scale-[.97]">
+                  <span className="mb-1 block text-[24px]">{ic}</span>
                   {T(v)}
                 </button>
               ))}
@@ -178,6 +167,41 @@ export function PrayerPage() {
       {pickCity && <CityPicker lang={lang} prefs={prefs} setPrefs={setPrefs} onClose={() => setPickCity(false)} />}
       {settings && <SettingsSheet lang={lang} prefs={prefs} setPrefs={setPrefs} method={method} hanafi={hanafi} onClose={() => setSettings(false)} />}
     </div>
+  );
+}
+
+// ---- design C: the day as a 24-hour ring ----------------------------------------------
+const CHIP: Record<PrayerKey, [string, string]> = {
+  fajr: ["#E8EAF6", "#3949AB"], sunrise: ["#E0F2F1", "#00796B"], dhuhr: ["#FFF3E0", "#E65100"],
+  asr: ["#FCE4EC", "#C2185B"], maghrib: ["#FBE9E7", "#D84315"], isha: ["#EDE7F6", "#5E35B1"],
+};
+/** hours since local midnight (0..24) in tz */
+function hourOf(ms: number, tz: string) {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(new Date(ms));
+  const g = (t: string) => Number(p.find((x) => x.type === t)?.value || 0);
+  return (g("hour") % 24) + g("minute") / 60 + g("second") / 3600;
+}
+function RingClock({ now, st, tz }: { now: number; st: ReturnType<typeof prayerState>; tz: string }) {
+  // midnight on top; the daylight part gold; a dot at each prayer; the line grows with the clock
+  const R = 104, C = 2 * Math.PI * R;
+  const deg = (h: number) => h * 15;
+  const rise = hourOf(st.today.sunrise, tz), set = hourOf(st.today.sunset, tz), cur = hourOf(now, tz);
+  const pt2 = (h: number) => { const a = ((deg(h) - 90) * Math.PI) / 180; return [R * Math.cos(a), R * Math.sin(a)]; };
+  return (
+    <svg viewBox="-130 -130 260 260" className="mx-auto my-1 block h-[236px] w-[236px]">
+      <defs><linearGradient id="pgC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7C4DFF" /><stop offset="1" stopColor="#FF6FA8" /></linearGradient></defs>
+      <circle r={R} fill="none" stroke="#ECE4FA" strokeWidth={14} />
+      <circle r={R} fill="none" stroke="#FFE6A8" strokeWidth={14} strokeDasharray={`${(C * (set - rise)) / 24} ${C}`} transform={`rotate(${deg(rise) - 90})`} />
+      <circle r={R} fill="none" stroke="url(#pgC)" strokeWidth={5} strokeLinecap="round" strokeDasharray={`${(C * cur) / 24} ${C}`} transform="rotate(-90)" />
+      {(["fajr", "dhuhr", "asr", "maghrib", "isha"] as PrayerKey[]).map((k) => {
+        const [x, y] = pt2(hourOf(st.today[k], tz));
+        return st.next.key === k ? (
+          <g key={k}><circle cx={x} cy={y} r={15} fill="#FF4F8B" opacity={0.25} /><circle cx={x} cy={y} r={9} fill="#FF4F8B" /></g>
+        ) : (
+          <circle key={k} cx={x} cy={y} r={7} fill="#fff" stroke={CHIP[k][1]} strokeWidth={3.5} />
+        );
+      })}
+    </svg>
   );
 }
 
@@ -512,10 +536,12 @@ function AlarmSettings({ lang, prefs, setPrefs, city, method, hanafi }: { lang: 
           <div key={k} className={row}>
             <span className={ic}>{ICONS[k]}</span>
             <div className="min-w-0 flex-1"><b className="block text-[14px] text-[#0E1B3D]">{T(k)}</b><small className="text-[11px] text-[#6B7A90]">{T("nextAt", { t: nextOf(k) })}</small></div>
+            <button type="button" aria-label={T("azanSound")} onClick={() => save({ ...A, prayer: { ...A.prayer, [k]: { ...A.prayer[k], azan: A.prayer[k].azan === false } } })} className={`rounded-full px-1.5 py-1 text-[16px] ${A.prayer[k].azan !== false ? "bg-[#F1EAFE]" : "bg-[#F1F1F4]"}`}>{A.prayer[k].azan !== false ? "🔊" : "🔇"}</button>
             <button type="button" onClick={() => save({ ...A, prayer: { ...A.prayer, [k]: { ...A.prayer[k], before: cycle(A.prayer[k].before, [0, 5, 10, 15]) } } })} className="mr-1 text-[11.5px] font-extrabold text-[#2F80ED]">{beforeLabel(A.prayer[k].before)}</button>
             {tg(A.prayer[k].on, () => save({ ...A, prayer: { ...A.prayer, [k]: { ...A.prayer[k], on: !A.prayer[k].on } } }))}
           </div>
         ))}
+        <AzanNote lang={lang} />
         <p className={sec}>🌙 {T("fastAlarms")}</p>
         <div className={row}>
           <span className={ic}>🍽</span>
@@ -571,6 +597,34 @@ function AlarmSettings({ lang, prefs, setPrefs, city, method, hanafi }: { lang: 
 }
 
 type PrayerCityT = { lat: number; lng: number; tz: string; name: string };
+/** 🔊 the azan recording on the web: public/azan.mp3 (and public/azan_fajr.mp3 for Fajr, optional) */
+function playAzan(fajr: boolean) {
+  const a = new Audio(fajr ? "/azan_fajr.mp3" : "/azan.mp3");
+  if (fajr) a.onerror = () => { new Audio("/azan.mp3").play().catch(() => {}); };
+  a.play().catch(() => {});
+  return a;
+}
+function AzanNote({ lang }: { lang: PrayerLang }) {
+  const [ok, setOk] = useState<boolean | null>(null);
+  const [playing, setPlaying] = useState<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    fetch("/azan.mp3", { method: "HEAD" }).then((r) => setOk(r.ok && (r.headers.get("content-type") || "").startsWith("audio"))).catch(() => setOk(false));
+  }, []);
+  useEffect(() => () => { playing?.pause(); }, [playing]);
+  return (
+    <div className="mb-1.5 flex items-center gap-2 rounded-xl border border-[#E3D6FB] bg-[#F6F1FF] px-2.5 py-2 text-[11.5px] text-[#4A3A78]">
+      <p className="flex-1">🔊 {pt("azanNote", lang)} {pt("azanWeb", lang)}{ok === false ? <><br />⚠ {pt("azanMissing", lang)}</> : null}</p>
+      {ok && (
+        <button type="button" className="shrink-0 rounded-[10px] bg-[#7C4DFF] px-3 py-2 text-[12px] font-black text-white" onClick={() => {
+          if (playing) { playing.pause(); setPlaying(null); return; }
+          const a = playAzan(false);
+          a.onended = () => setPlaying(null);
+          setPlaying(a);
+        }}>{playing ? pt("azanStop", lang) : pt("azanPreview", lang)}</button>
+      )}
+    </div>
+  );
+}
 function usePrayerAlarms(prefs: PrayerPrefs | null, city?: PrayerCityT, method?: string, hanafi?: boolean, lang?: PrayerLang) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const key = JSON.stringify([prefs?.alarm, prefs?.alarms, prefs?.before, city?.lat, city?.lng, method, hanafi, lang]);
@@ -584,7 +638,10 @@ function usePrayerAlarms(prefs: PrayerPrefs | null, city?: PrayerCityT, method?:
       if (!nx) return;
       timer.current = setTimeout(() => {
         // every alarm of this same minute rings together
+        const A = alarmsOf(prefs);
         evs.filter((e) => e.at <= nx.at + 30_000).forEach((e) => {
+          // 🔊 the exact prayer minute with the azan on: play it (works while the page is open)
+          if (e.kind === "prayer" && e.n === 0 && A.prayer[e.key as FiveKey]?.azan !== false) playAzan(e.key === "fajr");
           if (Notification.permission !== "granted") return;
           const title = alarmTitle(e, lang);
           new Notification(title, { body: `📍 ${city.name} · ${clock(e.time, city.tz, lang)}`, icon: "/icon-192.png" });
