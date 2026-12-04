@@ -57,7 +57,9 @@ const transferCoins = httpsCallable<{ toUid: string; amount: number; operationId
 
 
 type ActCat = "gifts" | "games" | "transfers" | "others";
-type Item = { key: string; timeMs: number; title: string; amount: number; icon: string; gift?: boolean; cat?: ActCat };
+type Item = { key: string; timeMs: number; title: string; amount: number; icon: string; gift?: boolean; cat?: ActCat; round?: Round };
+// 🎲 One game round in Activity (C, miglife 2026-12-04), the same as the app's WalletRound
+type Round = { game: string; number: number; bets: [string, number][]; win: number; refund: number; winners: string[]; bidCount: number };
 
 // 🗂 Activity categories (the pills above the list)
 const ACT_CATS: { key: "all" | ActCat; label: string }[] = [
@@ -137,6 +139,67 @@ function luxuryPayoutRound(t: DocumentData): number {
   const isPayout = type === "payout" || type === "bot_payout" || type === "winning_payout";
   if (!isPayout || source === "lowcard" || source === "lucky_voucher") return 0;
   return num(t.roundNumber ?? t.round);
+}
+
+// 🎲 "Luxury Bet|1234" for a coin line that belongs to a game round, else null (same as the app).
+function roundKey(t: DocumentData): string | null {
+  const type = lower(t.type);
+  const source = lower(t.source);
+  const round = num(t.roundNumber ?? t.round);
+  if (round <= 0) return null;
+  const isPayout = type === "payout" || type === "bot_payout" || type === "winning_payout";
+  if (!(type === "bet" || type === "win" || type === "refund" || isPayout)) return null;
+  if (source === "luxurybet") return `Luxury Bet|${round}`;
+  if (source === "lowcard") return `LowCard|${String(t.roomId || "")}|${round}`;
+  if (source === "luxurybot") return `Luxury Bot|${round}`;
+  if (!source && type !== "bet" && type !== "win" && String(t.reason || "").toLowerCase().includes("luxury bot")) return `Luxury Bot|${round}`;
+  if (!source && isPayout && t.character != null) return `Luxury Bot|${round}`;
+  return null;
+}
+
+function roundItems(txs: { id: string; data: DocumentData }[]): Item[] {
+  const groups = new Map<string, DocumentData[]>();
+  for (const t of txs) {
+    const k = roundKey(t.data);
+    if (k) groups.set(k, [...(groups.get(k) || []), t.data]);
+  }
+  const out: Item[] = [];
+  for (const [k, list] of groups) {
+    const time = Math.max(...list.map((t) => ms(t.createdAt)));
+    if (!(time > 0)) continue;
+    const bets = new Map<string, number>();
+    let bidCount = 0;
+    let win = 0;
+    let refund = 0;
+    const winners = new Set<string>();
+    for (const t of [...list].sort((a, b) => ms(a.createdAt) - ms(b.createdAt))) {
+      const type = lower(t.type);
+      const amt = Math.abs(num(t.amount));
+      if (type === "bet") {
+        const who = String(t.character || "").trim() || "Bid";
+        bets.set(who, (bets.get(who) || 0) + amt);
+        bidCount++;
+      } else if (type === "refund") refund += amt;
+      else {
+        win += amt;
+        if (String(t.character || "").trim()) winners.add(String(t.character).trim());
+        if (Array.isArray(t.characters)) for (const c of t.characters) if (String(c || "").trim()) winners.add(String(c).trim());
+      }
+    }
+    const game = k.slice(0, k.indexOf("|"));
+    const number = num(k.slice(k.lastIndexOf("|") + 1));
+    const betTotal = Array.from(bets.values()).reduce((a, b) => a + b, 0);
+    out.push({
+      key: `round_${k}`,
+      timeMs: time,
+      title: `${game} #${number}`,
+      amount: win + refund - betTotal,
+      icon: "🎲",
+      cat: "games",
+      round: { game, number, bets: Array.from(bets.entries()), win, refund, winners: Array.from(winners), bidCount },
+    });
+  }
+  return out;
 }
 
 // Same titles and signs as the app's ledger.
@@ -267,11 +330,11 @@ export default function WalletPage() {
         setRole(lower(s.get("role")));
       }),
       onSnapshot(
-        query(collection(userRef, "coin_transactions"), orderBy("createdAt", "desc"), limit(30)),
+        query(collection(userRef, "coin_transactions"), orderBy("createdAt", "desc"), limit(100)),
         (s) => {
           setTxs(s.docs.map((d) => ({ id: d.id, data: d.data() })));
           if (!olderLoaded.current) lastSnap.current = s.docs[s.docs.length - 1] ?? null;
-          if (s.docs.length < 30) setOlderDone(true);
+          if (s.docs.length < 100) setOlderDone(true);
         },
         (e) => console.error("transactions", e)
       ),
@@ -333,14 +396,14 @@ export default function WalletPage() {
 
   const items = useMemo(() => {
     const fromTx = txs
-      .filter((t) => luxuryPayoutRound(t.data) === 0)
+      .filter((t) => luxuryPayoutRound(t.data) === 0 && !roundKey(t.data))
       .map((t) => txItem(t.id, t.data))
       .filter((x): x is Item => !!x);
 
     const rounds = new Map<string, { round: number; time: number; total: number }>();
     for (const t of txs) {
       const round = luxuryPayoutRound(t.data);
-      if (!round) continue;
+      if (!round || roundKey(t.data)) continue;
       const k = `${t.data.roomName || t.data.roomId || ""}|${round}`;
       const cur = rounds.get(k) || { round, time: 0, total: 0 };
       cur.time = Math.max(cur.time, ms(t.data.createdAt));
@@ -361,7 +424,7 @@ export default function WalletPage() {
     // 🎁 Gifts ALWAYS show: lots of bets used to push them out of the 30
     // newest lines. Every gift since the oldest loaded coin line (and all of
     // today's) is listed among them by time.
-    const oldestTx = txs.length >= 30 ? Math.min(...txs.map((t) => ms(t.data.createdAt)).filter((t) => t > 0)) : 0;
+    const oldestTx = !olderDone && txs.length >= 100 ? Math.min(...txs.map((t) => ms(t.data.createdAt)).filter((t) => t > 0)) : 0;
     const today0 = startOfToday();
     // Today's gifts come live from their own listener, so a gift just sent is
     // always listed (the older-gifts read can miss the newest ones).
@@ -369,8 +432,8 @@ export default function WalletPage() {
     for (const g of todayGifts) if (g.__id) allGifts.set(String(g.__id), { id: String(g.__id), data: g });
     const fromGifts = giftItems(Array.from(allGifts.values())).filter((g) => g.timeMs >= oldestTx || g.timeMs >= today0);
 
-    return [...fromTx, ...fromRounds, ...fromGifts].sort((a, b) => b.timeMs - a.timeMs);
-  }, [txs, gifts, todayGifts]);
+    return [...fromTx, ...fromRounds, ...roundItems(txs), ...fromGifts].sort((a, b) => b.timeMs - a.timeMs);
+  }, [txs, gifts, todayGifts, olderDone]);
 
   // 🔻 Spent Today → what the coins went on today: gifts and bets (refunds back).
   const [showSpent, setShowSpent] = useState(false);
@@ -424,7 +487,11 @@ export default function WalletPage() {
     let outSum = 0;
     let since = Date.now();
     for (const it of shownItems) {
-      if (it.amount >= 0) inSum += it.amount;
+      // 🎲 a game round counts its real coins in (win + refund) and out (bids)
+      if (it.round) {
+        inSum += it.round.win + it.round.refund;
+        outSum += it.round.bets.reduce((a, [, c]) => a + c, 0);
+      } else if (it.amount >= 0) inSum += it.amount;
       else outSum += -it.amount;
       since = Math.min(since, it.timeMs);
     }
@@ -1020,6 +1087,7 @@ function StatMiniCard({
 }
 
 function ActivityCard({ item }: { item: Item }) {
+  if (item.round) return <RoundCard item={item} r={item.round} />;
   const positive = item.amount >= 0;
   const iconBorder = item.gift ? "#D27BC6" : positive ? "#6CC79B" : "#E2BC4A";
   // "Sent Rose to bob" → the name after to / in / from is shown in blue.
@@ -1050,6 +1118,74 @@ function ActivityCard({ item }: { item: Item }) {
       <span className={`ml-[5px] shrink-0 text-sm font-extrabold ${positive ? "text-[#14A044]" : "text-[#E5202E]"}`}>
         {positive ? `+${short(item.amount)}` : `−${short(Math.abs(item.amount))}`}
       </span>
+    </div>
+  );
+}
+
+// 🎲 C (miglife 2026-12-04): one game round. A green / red strip on the left, a WON / LOST
+// badge, and a tap opens a bar for every character you bid on (the winners in green).
+function RoundCard({ item, r }: { item: Item; r: Round }) {
+  const [open, setOpen] = useState(false);
+  const won = r.win > 0;
+  const refunded = !won && r.refund > 0;
+  const badge = won ? ["WON", "bg-[#DDF6E6] text-[#14A044]"] : refunded ? ["REFUNDED", "bg-[#E8EEF8] text-[#35507E]"] : ["LOST", "bg-[#FDE2E4] text-[#E5202E]"];
+  const strip = won ? "#14A044" : refunded ? "#8DA2C0" : "#E5202E";
+  const iconBorder = item.amount >= 0 ? "#6CC79B" : "#E2BC4A";
+  const most = Math.max(1, ...r.bets.map(([, c]) => c));
+  const signed = (n: number) => (n >= 0 ? `+${short(n)}` : `−${short(Math.abs(n))}`);
+  return (
+    <div className="wl-row relative my-[3px] overflow-hidden rounded-[14px] border border-[#D3E4F8] bg-[#F6FAFF]">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-[5px]" style={{ background: strip }} />
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex min-h-[58px] w-full items-center py-[7px] pl-3.5 pr-2.5 text-left">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] border"
+          style={{ borderColor: iconBorder, background: `color-mix(in srgb, ${iconBorder} 12%, transparent)` }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/icon-192.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
+        </span>
+        <span className="ml-2.5 min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[13px] font-bold leading-[17px] text-[#0E1B3D]">{item.title}</span>
+            <span className={`shrink-0 rounded-md px-1.5 text-[9px] font-black ${badge[1]}`}>{badge[0]}</span>
+          </span>
+          <span className="block text-[10px] text-[#6B7A90]">
+            {timeLabel(item.timeMs)} · {r.bidCount} bid{r.bidCount === 1 ? "" : "s"}
+          </span>
+        </span>
+        <span className={`ml-[5px] shrink-0 text-sm font-extrabold ${item.amount >= 0 ? "text-[#14A044]" : "text-[#E5202E]"}`}>{signed(item.amount)}</span>
+        <span className="ml-1 text-[10px] text-[#6B7A90]">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="pb-2.5 pl-4 pr-3">
+          {r.bets.map(([who, coins]) => {
+            const isWin = r.winners.includes(who);
+            return (
+              <div key={who} className="my-[5px] flex items-center gap-2 text-[12px] text-[#0E1B3D]">
+                <span className="w-[96px] shrink-0 whitespace-nowrap font-bold">
+                  {who}
+                  {isWin && " 🏆"}
+                </span>
+                <span className="h-2.5 flex-1 overflow-hidden rounded-md bg-[#E5EDF8]">
+                  <span
+                    className={`block h-full rounded-md ${isWin ? "bg-gradient-to-r from-[#76DDA0] to-[#14A044]" : "bg-gradient-to-r from-[#70B6FF] to-[#2F80ED]"}`}
+                    style={{ width: `${Math.max(4, (coins / most) * 100)}%` }}
+                  />
+                </span>
+                <span className="w-[52px] shrink-0 text-right font-extrabold text-[#E5202E]">−{short(coins)}</span>
+              </div>
+            );
+          })}
+          <div className="mt-1.5 flex justify-between text-[12px] text-[#35507E]">
+            <span>
+              {refunded ? "Refund" : "Payout"} <b className="text-[#14A044]">+{short(r.win + r.refund)}</b>
+            </span>
+            <span>
+              Net <b className={item.amount >= 0 ? "text-[#14A044]" : "text-[#E5202E]"}>{signed(item.amount)}</b>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
