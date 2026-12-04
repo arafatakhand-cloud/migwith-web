@@ -1282,6 +1282,8 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
             ["🔖", "Saved", () => setTab("saved")],
             ["🔍", "Search", () => setSearching(true)],
             ["🎬", "MigClips", () => setReelsStart("")],
+            // 🕌 Prayer Times (miglife 2026-12-04)
+            ["🕌", "Prayer Times", () => router.push("/prayer")],
           ];
           const tile = (on: boolean) => `relative flex flex-1 flex-col items-center gap-[3px] rounded-2xl py-[7px] text-[12px] transition active:scale-95 ${on ? "bg-[#1D4ED8] text-white" : "text-[#1F2A44]"}`;
           return (
