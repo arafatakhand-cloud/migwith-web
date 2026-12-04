@@ -23,6 +23,7 @@ import {
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
+import { loadWholeGiftCatalog } from "../_components/GiftPanel";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { roomHref } from "../../lib/rooms";
 import { chatHref } from "../../lib/privateChat";
@@ -309,13 +310,13 @@ function AlertRow({ a, isNew, href }: { a: Alert; isNew: boolean; href?: string 
 let giftPicsCache: Promise<Map<string, string>> | null = null;
 function loadGiftPics(): Promise<Map<string, string>> {
   if (!giftPicsCache) {
-    giftPicsCache = getDocs(collection(db, "gift_catalog"))
-      .then((snap) => {
+    // 🎁 the server's memory copy of the catalog (GiftPanel's loadWholeGiftCatalog)
+    giftPicsCache = loadWholeGiftCatalog()
+      .then((gifts) => {
         const m = new Map<string, string>();
-        snap.docs.forEach((d) => {
-          const name = String(d.get("name") || "").trim().toLowerCase();
-          const url = String(d.get("imageUrl") || "").trim();
-          if (name && /^https:\/\//i.test(url)) m.set(name, url);
+        gifts.forEach((g) => {
+          const name = g.name.toLowerCase();
+          if (name && /^https:\/\//i.test(g.imageUrl)) m.set(name, g.imageUrl);
         });
         return m;
       })
