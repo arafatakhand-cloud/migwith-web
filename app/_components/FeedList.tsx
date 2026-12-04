@@ -1266,7 +1266,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
         )}
 
         {!author && !mineOnly && TAB_LOOK === "appbar" && (() => {
-          // 🎨 Feed 2026-11-24: a white bar — Home · For You · Popular · Explore · More;
+          // 🎨 Feed 2026-11-24: a white bar — Home · For You · Popular · 🕌 Prayer · Explore · More;
           // the chosen one is a blue tile. More opens Friends, Following, Mine, Saved, Search, MigClips.
           const MAIN: [Tab, string, React.ReactNode][] = [
             ["new", "Home", <path key="h" d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="currentColor" />],
@@ -1287,7 +1287,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
           return (
             <div className="sticky top-0 z-30 bg-[#EEF2F9] px-2.5 pb-2 pt-1">
               <div className="flex rounded-[22px] bg-white p-[5px] shadow-[0_2px_8px_rgba(15,40,100,.06)]">
-                {MAIN.map(([k, label, icon]) => (
+                {MAIN.flatMap(([k, label, icon]) => [
                   <button
                     key={k}
                     ref={(el) => {
@@ -1299,8 +1299,17 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
                   >
                     <svg viewBox="0 0 24 24" className="h-5 w-5">{icon}</svg>
                     {label}
-                  </button>
-                ))}
+                  </button>,
+                  // 🕌 Prayer Times, between Popular and Explore (miglife 2026-12-04)
+                  ...(k === "popular"
+                    ? [
+                        <button key="prayer" type="button" onClick={() => (setMoreOpen(false), router.push("/prayer"))} className={tile(false)}>
+                          <span className="flex h-5 w-5 items-center justify-center text-[17px] leading-none">🕌</span>
+                          Prayer
+                        </button>,
+                      ]
+                    : []),
+                ])}
                 <button type="button" onClick={() => setMoreOpen((v) => !v)} className={tile(inMore)} aria-expanded={moreOpen}>
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
                   {inMore ? (TABS.find(([k]) => k === tab)?.[1] || "More").replace(/^\S+ /, "") : "More"}
