@@ -492,6 +492,19 @@ function Zakat({ lang }: { lang: PrayerLang }) {
   );
 }
 
+// ✨ ready-made custom alarms (same list as the app's PrayerPresets): days 0 = Sunday … 6 = Saturday
+const PRESETS: { key: string; icon: string; h: number; m: number; days: number[] }[] = [
+  { key: "p_quran", icon: "📖", h: 21, m: 0, days: [] },
+  { key: "p_tahajjud", icon: "🌙", h: 3, m: 30, days: [] },
+  { key: "p_ishraq", icon: "☀️", h: 6, m: 45, days: [] },
+  { key: "p_morning", icon: "🤲", h: 5, m: 30, days: [] },
+  { key: "p_evening", icon: "🌆", h: 16, m: 30, days: [] },
+  { key: "p_jumuah", icon: "🕌", h: 11, m: 30, days: [5] },
+  { key: "p_nafl", icon: "🍽", h: 4, m: 0, days: [1, 4] },
+  { key: "p_mulk", icon: "📿", h: 22, m: 30, days: [] },
+  { key: "p_kahf", icon: "🕋", h: 9, m: 0, days: [5] },
+];
+
 // ---------------------------------------------------------------------------- ⏰ alarm (while the page is open)
 function AlarmSettings({ lang, prefs, setPrefs, city, method, hanafi }: { lang: PrayerLang; prefs: PrayerPrefs; setPrefs: (p: PrayerPrefs) => void; city: PrayerCityT; method: string; hanafi: boolean }) {
   const T = (k: string, v?: Record<string, string | number>) => pt(k, lang, v);
@@ -526,7 +539,13 @@ function AlarmSettings({ lang, prefs, setPrefs, city, method, hanafi }: { lang: 
           <b className="block text-[16px]">{T("master")}</b>
           <small className="text-[11.5px] text-[#B9C8EA]">{prefs.alarm ? T("masterOn") : T("masterOff")}</small>
         </div>
-        {tg(prefs.alarm === true, async () => { if (!prefs.alarm) await askNotify(); setPrefs({ ...prefs, alarm: !prefs.alarm, alarms: A }); })}
+        {tg(prefs.alarm === true, async () => {
+          if (!prefs.alarm) await askNotify();
+          // 🔔 master on with every prayer off would ring nothing: turn the five on with it
+          const allOff = FIVE.every((k) => !A.prayer[k].on);
+          const next = !prefs.alarm && allOff ? { ...A, prayer: Object.fromEntries(FIVE.map((k) => [k, { ...A.prayer[k], on: true }])) as AlarmSet["prayer"] } : A;
+          setPrefs({ ...prefs, alarm: !prefs.alarm, alarms: next });
+        })}
       </div>
       <p className="mb-1 rounded-xl border border-[#D3E4F8] bg-[#EEF5FD] px-2.5 py-2 text-[11.5px] text-[#35507E]">ⓘ {T("autoNote")} · 📍 {city.name}</p>
       <p className="mb-1 px-1 text-[11px] text-[#6B7A90]">{T("alarmWeb")}</p>
@@ -566,7 +585,23 @@ function AlarmSettings({ lang, prefs, setPrefs, city, method, hanafi }: { lang: 
             {tg(c.on, () => save({ ...A, custom: A.custom.map((x) => (x.id === c.id ? { ...x, on: !x.on } : x)) }))}
           </div>
         ))}
-        <button type="button" onClick={() => setEdit({ id: `c${Date.now()}`, label: "", h: 21, m: 0, days: [], on: true })} className="w-full rounded-2xl border-[1.5px] border-dashed border-[#2F80ED] bg-white py-2.5 text-[13px] font-extrabold text-[#2F80ED]">＋ {T("addCustom")}</button>
+        {/* ✨ ready-made ones: tap → the editor opens filled in; one already added shows "✓ Added" */}
+        <p className="mb-1.5 mt-1 px-1 text-[12px] font-extrabold text-[#35507E]">{T("presetsTitle")}</p>
+        <div className="mb-1 flex flex-wrap gap-[7px]">
+          {PRESETS.map((pr) => {
+            const have = A.custom.find((c) => c.id === pr.key);
+            const name = `${pr.icon} ${T(pr.key)}`;
+            const daysText = pr.days.length ? pr.days.map(wdName).join(", ") : T("everyDay");
+            return (
+              <button key={pr.key} type="button" onClick={() => setEdit(have || { id: pr.key, label: name, h: pr.h, m: pr.m, days: pr.days, on: true })}
+                className={`rounded-2xl border-[1.5px] bg-white px-2.5 py-[7px] text-start ${have ? "border-[#EDE9F5] text-[#B4ACC8]" : "border-[#E3D6FB] text-[#4A3A78]"}`}>
+                <b className="block text-[12.5px] font-extrabold">{name}</b>
+                <small className={`block text-[10.5px] ${have ? "" : "text-[#7A6C94]"}`}>{have ? T("added") : `${daysText} · ${clock(zonedMs(2026, 1, 1, pr.h, pr.m, "UTC"), "UTC", lang)}`}</small>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" onClick={() => setEdit({ id: `c${Date.now()}`, label: "", h: 21, m: 0, days: [], on: true })} className="w-full rounded-2xl border-[1.5px] border-dashed border-[#2F80ED] bg-white py-2.5 text-[13px] font-extrabold text-[#2F80ED]">{T("addOwn")}</button>
         <p className={sec}>🔕 {T("silentMode")}</p>
         <p className="rounded-xl border border-[#D3E4F8] bg-[#EEF5FD] px-2.5 py-2 text-[11.5px] text-[#35507E]">{T("silentWeb")}</p>
       </div>
