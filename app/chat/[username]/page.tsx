@@ -201,8 +201,10 @@ export default function PrivateChatPage() {
       (err) => {
         console.error("Newest-first chat needs an index:", err);
         if (fallback) return;
+        // 🐞 2026-12-05: no limit — "any 300" by document id hid the NEW messages of a
+        // long chat while the index is missing. The whole chat, sorted here.
         fallback = onSnapshot(
-          query(collection(db, "private_messages"), where("chatId", "==", chatId), limit(300)),
+          query(collection(db, "private_messages"), where("chatId", "==", chatId)),
           (snap) => setMessages(map(snap.docs)),
           (e) => console.error("private chat listener failed", e)
         );
