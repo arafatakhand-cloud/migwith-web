@@ -79,6 +79,9 @@ export function SystemCard({ sys, onOpenPost }: { sys: SysCard; onOpenPost?: (id
     <div className="flex min-h-[170px] flex-col justify-center rounded-[18px] px-[18px] py-[20px] text-white" style={{ background: SYS_THEMES[sys.theme] || SYS_THEMES.violet }}>
       <div className="text-[11.5px] font-black uppercase tracking-[.12em] opacity-90">{sys.kicker}</div>
       <div className={`mt-1.5 font-black leading-tight ${sys.title.length > 70 ? "text-[17px]" : "text-[21px]"}`}>{sys.title}</div>
+      {sys.chip && (
+        <span className="mt-2 mb-0.5 inline-flex max-w-full self-start truncate rounded-full border border-white/25 bg-white/[.16] px-[11px] py-[5px] text-[12.5px] font-extrabold">{sys.chip}</span>
+      )}
       {typeof sys.progress === "number" && (
         <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/25">
           <i className="block h-full rounded-full bg-white" style={{ width: `${Math.round(sys.progress * 100)}%` }} />

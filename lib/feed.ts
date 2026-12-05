@@ -289,4 +289,6 @@ export type SysCard = {
   kind: string; theme: string; kicker: string; title: string; text?: string; foot?: string;
   rows?: { l: string; r: string }[]; top?: { id: string; name: string; likes: number; title?: string }[];
   progress?: number; names?: string[];
+  /** 🏠 a small label under the title (e.g. the room(s) of yesterday's Lucky Users) */
+  chip?: string;
 };
