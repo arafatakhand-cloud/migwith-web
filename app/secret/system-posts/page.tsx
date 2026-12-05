@@ -12,7 +12,7 @@ import { FounderShell, card } from "../_Shell";
 // on / off, its time and days (Bangladesh time), Eid dates, and the hadith /
 // history / amal lists. Preview or post one now. Same as the app's tool.
 type Kind = { on: boolean; time: string; days: number[] };
-type Settings = { master: boolean; kinds: Record<string, Kind>; eids: { date: string; name: string; text: string }[] };
+type Settings = { master: boolean; kinds: Record<string, Kind>; eids: { date: string; name: string; text: string }[]; mysteryBox?: { date: string; title: string; hint: string } | null };
 type Hadith = { text: string; ref: string; ar?: string; bn?: string };
 type History = { md: string; year: number; title: string; text: string };
 type Amal = { title: string; text: string; ref: string };
@@ -29,6 +29,8 @@ const KIND_LABEL: Record<string, string> = {
   anniversary: "🎂 miGlife anniversaries", roomofday: "🏠 Busiest rooms", question: "❓ Question of the day", newinshop: "🛍 New in the shop this week",
   ramadan: "🌙 Ramadan day count", prayer: "🕌 Prayer, Sehri & Iftar times", countdown: "📅 Countdown to special days", tip: "💡 miGlife tip", safety: "🛡 Stay safe reminder",
   quote: "💬 Words of wisdom (proverbs & quotes)",
+  mystery: "🕵️ Mystery member (name tomorrow)", riddle: "🧩 Riddle of the day", treasure: "🗝️ Hidden treasure word",
+  unknown: "🌌 Unsolved mysteries", mysterybox: "📦 Mystery box countdown",
 };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -136,6 +138,16 @@ export default function SystemPostsPage() {
                 <button type="button" onClick={() => setS({ ...s, eids: [...s.eids, { date: "", name: "Eid ul-Fitr", text: "" }] })} className={`${btn} bg-[#EEF2F8] text-[#16264A]`}>+ Add a date</button>
                 <p className="text-[11px] font-semibold text-[#5B6B8C]">21 February, 26 March, Pohela Boishakh, 16 December and 1 January go out by themselves.</p>
                 <p className="text-[11px] font-semibold text-[#5B6B8C]">🌙 Ramadan: add a date named “Ramadan” = the 1st day of Ramadan → a “Ramadan · Day N” post every day for 30 days. 📅 7, 3 and 1 day(s) before every date here, a countdown post goes out.</p>
+              </div>
+              {/* 📦 Mystery box: a countdown post every day until the date (empty date = off) */}
+              <div className={`${card} space-y-2`}>
+                <b className="block text-[13.5px] text-[#16264A]">📦 Mystery box (countdown to a surprise)</b>
+                <div className="grid grid-cols-[130px_1fr] gap-2">
+                  <input type="date" value={s.mysteryBox?.date || ""} onChange={(ev) => setS({ ...s, mysteryBox: { date: ev.target.value, title: s.mysteryBox?.title || "", hint: s.mysteryBox?.hint || "" } })} className={input} />
+                  <input value={s.mysteryBox?.title || ""} placeholder="Something new is coming…" maxLength={80} onChange={(ev) => setS({ ...s, mysteryBox: { date: s.mysteryBox?.date || "", title: ev.target.value, hint: s.mysteryBox?.hint || "" } })} className={input} />
+                  <input value={s.mysteryBox?.hint || ""} placeholder="Hint (e.g. 🎵 + 🏠 = ?)" maxLength={200} onChange={(ev) => setS({ ...s, mysteryBox: { date: s.mysteryBox?.date || "", title: s.mysteryBox?.title || "", hint: ev.target.value } })} className={`${input} col-span-2`} />
+                </div>
+                <p className="text-[11px] font-semibold text-[#5B6B8C]">Every day until the date a 📦 post counts down; on the day it says it opens today. Leave the date empty to switch it off.</p>
               </div>
               <button type="button" disabled={!!busy} onClick={() => run("s", async () => { const r = await call({ action: "save", settings: s }); setS(r.settings); return "✅ Saved."; })} className="w-full rounded-xl bg-[#0B1F3A] py-3 text-[14px] font-bold text-white disabled:opacity-60">
                 {busy === "s" ? "Saving…" : "Save settings"}

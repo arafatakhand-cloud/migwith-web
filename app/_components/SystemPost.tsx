@@ -24,6 +24,12 @@ export const SYS_THEMES: Record<string, string> = {
   slate: "linear-gradient(135deg,#334155,#0F172A)",
   green: "linear-gradient(135deg,#065F46,#0F766E)",
   ocean: "linear-gradient(135deg,#1E3A8A,#0E7490)",
+  // ➕ 2026-12-05: the mystery posts
+  mystery: "radial-gradient(120% 90% at 80% 0%,#4B2C83,#1B1035 70%)",
+  riddle: "linear-gradient(150deg,#155E75,#1E3A8A)",
+  treasure: "linear-gradient(150deg,#7C4A12,#3B2208)",
+  cosmos: "radial-gradient(130% 100% at 20% 0%,#312E81,#0B0B1F 65%)",
+  box: "linear-gradient(150deg,#9D174D,#4C1D95)",
 };
 
 export function SysTag() {
@@ -80,7 +86,7 @@ export function SystemCard({ sys, onOpenPost }: { sys: SysCard; onOpenPost?: (id
       <div className="text-[11.5px] font-black uppercase tracking-[.12em] opacity-90">{sys.kicker}</div>
       <div className={`mt-1.5 font-black leading-tight ${sys.title.length > 70 ? "text-[17px]" : "text-[21px]"}`}>{sys.title}</div>
       {sys.chip && (
-        <span className="mt-2 mb-0.5 inline-flex max-w-full self-start truncate rounded-full border border-white/25 bg-white/[.16] px-[11px] py-[5px] text-[12.5px] font-extrabold">{sys.chip}</span>
+        <span className="mt-2 mb-0.5 inline-flex max-w-full self-start rounded-[14px] border border-white/25 bg-white/[.16] px-[11px] py-[5px] text-[12.5px] font-extrabold leading-snug">{sys.chip}</span>
       )}
       {typeof sys.progress === "number" && (
         <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-white/25">
