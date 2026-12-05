@@ -8,7 +8,6 @@ import Link from "next/link";
 import { totalXpForLevel } from "../../lib/level";
 import { chatHref, useUnreadChats } from "../../lib/privateChat";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { withEmotes } from "./Emote";
 
 // ✨ MODERN Home (the app's ModernHomeTop): gradient hero card (photo with a
@@ -185,7 +184,6 @@ export function ModernHomeTop({
   onStatus: () => void;
 }) {
   const online = friends.filter((f) => f.online);
-  const router = useRouter();
   const unreadList = useUnreadChats(username);
   const [sendersOpen, setSendersOpen] = useState(false);
   const start = totalXpForLevel(level);
@@ -281,24 +279,7 @@ export function ModernHomeTop({
         <StatCell6D href="/mail" glyph="mail" value={unreadEmails} label="Email" top="#5AB2FF" bottom="#2F6FE0" lip="#1A48A8" highlight={unreadEmails > 0} />
         <StatCell6D href="/alerts" glyph="bell" value={unreadAlerts} label="Alerts" top="#FFD15C" bottom="#F59E0B" lip="#B86E00" highlight={unreadAlerts > 0} />
         <StatCell6D href="/friends" glyph="users" value={friends.length} label="Friends" top="#C3A8FF" bottom="#7C4DEB" lip="#4F25B0" />
-        <StatCell6D
-          href="/messages"
-          glyph="chat"
-          value={unreadChats}
-          label="Chat"
-          top="#5FE0C6"
-          bottom="#14A88C"
-          lip="#0B6E5C"
-          highlight={unreadChats > 0}
-          onClick={(e) => {
-            // 💬 C2: who sent new messages — one person opens their inbox at once,
-            // several show a small box under the tile, none → all chats (as before)
-            if (unreadList.length === 0) return;
-            e.preventDefault();
-            if (unreadList.length === 1) return router.push(chatHref(unreadList[0].from));
-            setSendersOpen((v) => !v);
-          }}
-        />
+        {/* (💬 Chat tile removed 2026-12-05 by miglife — the "💬 New:" row below shows who wrote) */}
         {sendersOpen && unreadList.length > 1 && (
           <>
             <span className="fixed inset-0 z-30" onClick={() => setSendersOpen(false)} />
