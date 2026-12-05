@@ -31,6 +31,7 @@ const KIND_LABEL: Record<string, string> = {
   quote: "💬 Words of wisdom (proverbs & quotes)",
   mystery: "🕵️ Mystery member (name tomorrow)", riddle: "🧩 Riddle of the day", treasure: "🗝️ Hidden treasure word",
   unknown: "🌌 Unsolved mysteries", mysterybox: "📦 Mystery box countdown",
+  bengal: "📜 History of Bengal (Bangla + English)",
 };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 

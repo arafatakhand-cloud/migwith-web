@@ -30,6 +30,7 @@ export const SYS_THEMES: Record<string, string> = {
   treasure: "linear-gradient(150deg,#7C4A12,#3B2208)",
   cosmos: "radial-gradient(130% 100% at 20% 0%,#312E81,#0B0B1F 65%)",
   box: "linear-gradient(150deg,#9D174D,#4C1D95)",
+  heritage: "linear-gradient(150deg,#9A3412,#7C2D12 45%,#14532D)",
 };
 
 export function SysTag() {
