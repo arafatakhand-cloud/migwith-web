@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
-import { chatHref } from "../../lib/privateChat";
+import { chatHref, lastSeenLabel, useUnreadBySender } from "../../lib/privateChat";
 import { useFriendRequests, type FriendRequest } from "../../lib/friends";
 import { PageShell } from "../_components/PageShell";
 import { BackButton } from "../_components/BackButton";
@@ -15,7 +15,33 @@ import { freshBeat, useLiveOnline } from "../../lib/liveOnline";
 
 // Same three tabs as the app's FriendsPage: My Friends / Requests / Find Friends.
 
-type Info = { level: number; online: boolean };
+type Info = { level: number; online: boolean; photo: string; lastMs: number };
+
+function photoOf(d: Record<string, unknown>): string {
+  for (const k of ["photoUrl", "profilePic", "avatarUrl", "imageUrl"]) {
+    const v = String(d[k] || "").trim();
+    if (v) return v;
+  }
+  return "";
+}
+const msOf = (v: unknown): number => {
+  const t = v as { toMillis?: () => number } | number | undefined;
+  return typeof t === "number" ? t : typeof t?.toMillis === "function" ? t.toMillis() : 0;
+};
+const letterOf = (name: string) => {
+  const c = name.trim().charAt(0).toUpperCase();
+  return c >= "A" && c <= "Z" ? c : "#";
+};
+// ★ favourites live in this browser only (like the app keeps them on the phone)
+const FAV_KEY = (u: string) => `mig_friend_favs_${u.toLowerCase()}`;
+function readFavs(u: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAV_KEY(u)) || "[]");
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 const profileHref = (u: string) => `/profile/${encodeURIComponent(u)}`;
 
@@ -29,13 +55,25 @@ const avatarColorFor = (name: string) => {
   return AVATAR_COLORS[sum % AVATAR_COLORS.length];
 };
 
-function Avatar({ name }: { name: string }) {
+function Avatar({ name, photo, online }: { name: string; photo?: string; online?: boolean }) {
   return (
-    <div
-      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full font-bold text-white"
-      style={{ backgroundColor: avatarColorFor(name) }}
-    >
-      {name.slice(0, 1).toUpperCase()}
+    <div className="relative h-[42px] w-[42px] shrink-0">
+      <div
+        className="flex h-full w-full items-center justify-center overflow-hidden rounded-full font-bold text-white"
+        style={{ backgroundColor: photo ? "#E0E8F4" : avatarColorFor(name) }}
+      >
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="" className="h-full w-full object-cover" />
+        ) : (
+          name.slice(0, 1).toUpperCase()
+        )}
+      </div>
+      {online !== undefined && (
+        <span
+          className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${online ? "bg-[#22C55E]" : "bg-[#C3CBD8]"}`}
+        />
+      )}
     </div>
   );
 }
@@ -52,7 +90,11 @@ export default function FriendsPage() {
 
   const [tab, setTab] = useState<"FRIENDS" | "REQUESTS" | "FIND">("FRIENDS");
   const [reqTab, setReqTab] = useState<"INCOMING" | "SENT">("INCOMING");
-  const [friendFilter, setFriendFilter] = useState<"ALL" | "ONLINE" | "OFFLINE">("ONLINE");
+  // 👥 A–Z list (miglife picked D): "ALL", "★" or one letter
+  const [letter, setLetter] = useState("ALL");
+  const [friendQuery, setFriendQuery] = useState("");
+  const [favs, setFavs] = useState<string[]>([]);
+  const unreadBy = useUnreadBySender(username);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [info, setInfo] = useState<Record<string, Info>>({});
   const [search, setSearch] = useState("");
@@ -64,6 +106,17 @@ export default function FriendsPage() {
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
+  useEffect(() => {
+    if (username) setFavs(readFavs(username));
+  }, [username]);
+  const toggleFav = (name: string) => {
+    const k = name.toLowerCase();
+    const next = favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k];
+    setFavs(next);
+    try {
+      localStorage.setItem(FAV_KEY(username), JSON.stringify(next));
+    } catch {}
+  };
 
   // Level and online status for my friends (Firestore "in" takes 30 at a time).
   const friendsKey = fr.friends.join("|");
@@ -80,6 +133,8 @@ export default function FriendsPage() {
               level: Number(d.get("level") || 1),
               // A fresh heartbeat, like the app (presenceStatus alone stayed ONLINE forever).
               online: isOnlineNow(d.data()),
+              photo: photoOf(d.data()),
+              lastMs: msOf(d.get("lastActiveAt")),
             };
           })
         );
@@ -148,12 +203,26 @@ export default function FriendsPage() {
     );
   }
 
+  const unreadOf = (name: string) =>
+    Object.entries(unreadBy).reduce((n, [k, v]) => (k.toLowerCase() === name.toLowerCase() ? n + v : n), 0);
   const friendRows = fr.friends
-    .map((name) => ({ name, ...(info[name.toLowerCase()] || { level: 1, online: false }) }))
-    .map((f) => (!f.online && freshBeat(liveAt[f.name.toLowerCase()] || 0) ? { ...f, online: true } : f));
+    .map((name) => ({ name, ...(info[name.toLowerCase()] || { level: 1, online: false, photo: "", lastMs: 0 }) }))
+    .map((f) => {
+      const live = liveAt[f.name.toLowerCase()] || 0;
+      return !f.online && freshBeat(live) ? { ...f, online: true, lastMs: Math.max(f.lastMs, live) } : { ...f, lastMs: Math.max(f.lastMs, live) };
+    })
+    .map((f) => ({ ...f, unread: unreadOf(f.name) }))
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  type Row = (typeof friendRows)[number];
   const online = friendRows.filter((f) => f.online);
-  const shownFriends =
-    friendFilter === "ONLINE" ? online : friendFilter === "OFFLINE" ? friendRows.filter((f) => !f.online) : friendRows;
+  const q = friendQuery.trim().toLowerCase();
+  const shownFriends = friendRows.filter((f) => !q || f.name.toLowerCase().includes(q));
+  const favRows = shownFriends.filter((f) => favs.includes(f.name.toLowerCase()));
+  const newRows = shownFriends.filter((f) => f.unread > 0).sort((a, b) => b.unread - a.unread);
+  const letters = Array.from(new Set(friendRows.map((f) => letterOf(f.name)))).sort();
+  const groups = letters
+    .map((l) => [l, shownFriends.filter((f) => letterOf(f.name) === l)] as const)
+    .filter(([, list]) => list.length > 0);
 
   const tabBtn = (id: typeof tab, label: string) => (
     <button
@@ -232,95 +301,155 @@ export default function FriendsPage() {
 
         {tab === "FRIENDS" && (
           <>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              {(
-                [
-                  ["ONLINE", "Online", online.length, "#32A852"],
-                  ["OFFLINE", "Offline", fr.friends.length - online.length, "#E9A625"],
-                  ["ALL", "Total", fr.friends.length, "#7B1FB8"],
-                ] as const
-              ).map(([id, label, n, color]) => (
+            {/* 👥 2026-12-05 (miglife picked D): every friend in one place, A–Z,
+                ★ favourites on top; tap a friend or "💬 Chat" → the inbox opens. */}
+            <p className="mt-4 text-xs font-bold text-[#5B6B85]">
+              👥 {fr.friends.length} Friends · 🟢 {online.length} Online
+            </p>
+            <input
+              value={friendQuery}
+              onChange={(e) => setFriendQuery(e.target.value)}
+              placeholder="🔍 Search friends…"
+              className="fr-solid mt-2 w-full rounded-xl border border-[#DCE3EE] bg-white px-3 py-2.5 text-sm text-[#0B1F3A] outline-none focus:border-[#2563EB]"
+            />
+            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {["ALL", "★", ...letters].map((l) => (
                 <button
-                  key={id}
+                  key={l}
                   type="button"
-                  onClick={() => setFriendFilter(id)}
-                  className="rounded-[14px] py-3 text-center transition"
-                  style={{
-                    border: `${friendFilter === id ? 2 : 1}px solid ${color}`,
-                    backgroundColor: `${color}${friendFilter === id ? "33" : "1A"}`,
-                  }}
+                  onClick={() => setLetter(l)}
+                  className={`shrink-0 rounded-[7px] px-2.5 py-1 text-xs font-extrabold ${
+                    letter === l ? "bg-[#2563EB] text-white" : "bg-[#2563EB1F] text-[#2563EB]"
+                  }`}
                 >
-                  <div className="text-xl font-black" style={{ color }}>
-                    {n}
-                  </div>
-                  <div className="text-xs font-bold" style={{ color }}>
-                    {label}
-                  </div>
+                  {l === "ALL" ? "All" : l}
                 </button>
               ))}
             </div>
 
-            {/* Total is only a count (like the app): no list under it */}
-            {friendFilter !== "ALL" && (
-            <ul className="mt-3 grid gap-2 md:grid-cols-2">
-              {shownFriends.length === 0 && (
-                <li className="py-10 text-center text-sm text-[#6B7A99]">
-                  {fr.friends.length === 0
-                    ? "No friends yet. Add friends from the Find Friends tab."
-                    : friendFilter === "ONLINE"
-                      ? "No friends online right now."
-                      : "No offline friends."}
-                </li>
-              )}
-              {shownFriends.map((f) => (
-                // the open ⋮ menu's card is lifted above the cards below it (it showed behind the next card)
-                <li key={f.name} className={`relative ${menuFor === f.name ? "z-40" : "z-0"} ${CARD}`}>
-                  <Avatar name={f.name} />
-                  {/* tap the name → private chat (like the app) */}
-                  <Link href={chatHref(f.name)} className="min-w-0 flex-1">
-                    <p className="truncate font-bold text-[#0B1F3A]">{f.name}</p>
-                    <p className="text-xs text-[#2F6ABD]">Lv.{f.level}</p>
-                  </Link>
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${f.online ? "bg-[#32A852]" : "bg-[#8A93AC]"}`} />
-                  <span className={`text-xs ${f.online ? "text-[#32A852]" : "text-[#6B7A99]"}`}>{f.online ? "Online" : "Offline"}</span>
-                  <button
-                    type="button"
-                    aria-label="More"
-                    onClick={() => setMenuFor(menuFor === f.name ? null : f.name)}
-                    className="rounded-md px-1.5 text-xl font-bold leading-none text-[#6B7A99] hover:bg-[#EEF3FA]"
-                  >
-                    ⋮
-                  </button>
-                  {menuFor === f.name && (
+            {fr.friends.length === 0 && (
+              <p className="py-10 text-center text-sm text-[#6B7A99]">No friends yet. Add friends from the Find Friends tab.</p>
+            )}
+
+            {(() => {
+              const sec = (title: string) => (
+                <p key={"t" + title} className="mb-1.5 ml-1 mt-3 text-[11px] font-extrabold tracking-wide text-[#5B6B85]">
+                  {title}
+                </p>
+              );
+              const row = (f: Row, k: string) => {
+                const fav = favs.includes(f.name.toLowerCase());
+                const mk = k + f.name;
+                return (
+                  <li key={mk} className={`relative ${menuFor === mk ? "z-40" : "z-0"} fr-solid flex items-center gap-2.5 rounded-[14px] bg-white px-2.5 py-2 shadow-sm`}>
+                    <Link href={profileHref(f.name)} aria-label="Profile">
+                      <Avatar name={f.name} photo={f.photo} online={f.online} />
+                    </Link>
+                    <Link href={chatHref(f.name)} className="min-w-0 flex-1" data-notranslate>
+                      <p className="truncate text-[14.5px] font-extrabold text-[#16264A]">
+                        {f.name}
+                        {fav && <span className="text-[#F59E0B]"> ★</span>}
+                      </p>
+                      <p className="truncate text-xs text-[#6B7A90]">
+                        {f.online ? "🟢 Online" : lastSeenLabel(f.lastMs).replace(" ago", "")} · Lv {f.level}
+                      </p>
+                    </Link>
+                    <Link
+                      href={chatHref(f.name)}
+                      className="flex shrink-0 items-center gap-1 rounded-[10px] bg-[#2563EB] px-2.5 py-1.5 text-xs font-extrabold text-white active:scale-[0.97]"
+                    >
+                      💬 Chat
+                      {f.unread > 0 && (
+                        <span className="rounded-lg bg-[#E5484D] px-1.5 text-[10px]">{f.unread > 99 ? "99+" : f.unread}</span>
+                      )}
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label="More"
+                      onClick={() => setMenuFor(menuFor === mk ? null : mk)}
+                      className="rounded-md px-1.5 text-xl font-bold leading-none text-[#6B7A99] hover:bg-[#EEF3FA]"
+                    >
+                      ⋮
+                    </button>
+                    {menuFor === mk && (
+                      <>
+                        <div className="fixed inset-0 z-20" onClick={() => setMenuFor(null)} />
+                        <div className="fr-solid absolute right-2 top-12 z-30 w-52 overflow-hidden rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuFor(null);
+                              toggleFav(f.name);
+                            }}
+                            className="block w-full px-4 py-2.5 text-left text-sm text-[#0B1F3A] hover:bg-[#F2F6FC]"
+                          >
+                            {fav ? "☆ Remove from favourites" : "★ Add to favourites"}
+                          </button>
+                          <Link
+                            href={profileHref(f.name)}
+                            className="block px-4 py-2.5 text-sm text-[#0B1F3A] hover:bg-[#F2F6FC]"
+                            onClick={() => setMenuFor(null)}
+                          >
+                            👤 View profile
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={busy.has(f.name.toLowerCase())}
+                            onClick={() => {
+                              setMenuFor(null);
+                              if (confirm(`Remove ${f.name} from your friends?`))
+                                act(f.name.toLowerCase(), () => fr.remove(f.name), `${f.name} removed from friends.`);
+                            }}
+                            className="block w-full px-4 py-2.5 text-left text-sm text-[#E5484D] hover:bg-[#FFF1F1] disabled:opacity-40"
+                          >
+                            💔 Remove friend
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                );
+              };
+              const list = (rows: Row[], k: string) => <ul key={"u" + k} className="grid gap-1.5 md:grid-cols-2">{rows.map((f) => row(f, k))}</ul>;
+              if (fr.friends.length === 0) return null;
+              if (letter === "★")
+                return (
+                  <>
+                    {sec("★ FAVOURITES")}
+                    {favRows.length === 0 ? <p className="text-sm text-[#6B7A99]">Tap ⋮ on a friend → ★ Add to favourites</p> : list(favRows, "f")}
+                  </>
+                );
+              if (letter !== "ALL")
+                return (
+                  <>
+                    {sec(letter)}
+                    {list(shownFriends.filter((f) => letterOf(f.name) === letter), "l")}
+                  </>
+                );
+              return (
+                <>
+                  {!q && newRows.length > 0 && (
                     <>
-                      <div className="fixed inset-0 z-20" onClick={() => setMenuFor(null)} />
-                      <div className="fr-solid absolute right-2 top-12 z-30 w-44 overflow-hidden rounded-xl bg-white py-1 shadow-xl ring-1 ring-black/5">
-                        <Link
-                          href={profileHref(f.name)}
-                          className="block px-4 py-2.5 text-sm text-[#0B1F3A] hover:bg-[#F2F6FC]"
-                          onClick={() => setMenuFor(null)}
-                        >
-                          View profile
-                        </Link>
-                        <button
-                          type="button"
-                          disabled={busy.has(f.name.toLowerCase())}
-                          onClick={() => {
-                            setMenuFor(null);
-                            if (confirm(`Remove ${f.name} from your friends?`))
-                              act(f.name.toLowerCase(), () => fr.remove(f.name), `${f.name} removed from friends.`);
-                          }}
-                          className="block w-full px-4 py-2.5 text-left text-sm text-[#E5484D] hover:bg-[#FFF1F1] disabled:opacity-40"
-                        >
-                          Remove friend
-                        </button>
-                      </div>
+                      {sec("✉ NEW MESSAGES")}
+                      {list(newRows, "n")}
                     </>
                   )}
-                </li>
-              ))}
-            </ul>
-            )}
+                  {favRows.length > 0 && (
+                    <>
+                      {sec("★ FAVOURITES")}
+                      {list(favRows, "f")}
+                    </>
+                  )}
+                  {groups.map(([l, rows]) => (
+                    <div key={"g" + l}>
+                      {sec(l)}
+                      {list([...rows], "g")}
+                    </div>
+                  ))}
+                  {shownFriends.length === 0 && <p className="py-6 text-center text-sm text-[#6B7A99]">No friends match your search.</p>}
+                </>
+              );
+            })()}
           </>
         )}
 
