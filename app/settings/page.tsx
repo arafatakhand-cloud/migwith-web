@@ -1,6 +1,6 @@
 "use client";
 
-import { StaffMfaDialog } from "../_components/StaffMfa";
+import { StaffMfaDialog, staffMfaRowWanted } from "../_components/StaffMfa";
 import { emojiSoundsOn, setEmojiSounds } from "../_components/AnimatedEmoji";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -137,6 +137,14 @@ export default function SettingsPage() {
   const [message, setMessage] = useState("");
   const [lang, setL] = useState<Lang>("en");
   const [dialog, setDialog] = useState<"" | "blocked" | "gate" | "password" | "question" | "help" | "feedback" | "about" | "mfa">("");
+  // 🔑 only staff / admin / founders (or someone who already has it on) see the 2-step row
+  const [mfaRow, setMfaRow] = useState(false);
+  useEffect(() => {
+    if (!uid) return;
+    let live = true;
+    staffMfaRowWanted().then((v) => { if (live) setMfaRow(v); });
+    return () => { live = false; };
+  }, [uid]);
 
   useEffect(() => setL(getLang()), []);
 
@@ -256,7 +264,7 @@ export default function SettingsPage() {
               <Row icon="❓" tint="#7B1FB8" title="Security question" subtitle="Needed to change your password or PIN" onClick={() => setDialog("question")} />
               <Row icon="🔐" tint="#D4A017" title="Change password" subtitle="Update your login password" onClick={() => setDialog("gate")} />
               <Row icon="🛡️" tint="#12AFC7" title="Security PIN" subtitle="For coin transfers" href="/security" />
-              <Row icon="🔑" tint="#16A34A" title="2-step verification" subtitle="A code from an authenticator app (needed for staff)" onClick={() => setDialog("mfa")} />
+              {mfaRow && <Row icon="🔑" tint="#16A34A" title="2-step verification" subtitle="A code from an authenticator app (needed for staff)" onClick={() => setDialog("mfa")} />}
             </Group>
             {dialog === "mfa" && <StaffMfaDialog onClose={() => setDialog("")} />}
             <EmojiSoundsGroup />

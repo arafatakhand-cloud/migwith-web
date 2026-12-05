@@ -55,6 +55,17 @@ function Sheet({ title, children, onClose }: { title: string; children: React.Re
 }
 
 /** Settings › Security › 2-step verification. */
+/** Settings shows the 2-step row only to staff / admin / founders, or to someone who already
+ *  turned it on (so they can turn it off). Everyone else never sees it. */
+export async function staffMfaRowWanted(): Promise<boolean> {
+  try {
+    const st = (await call({ action: "status" })).data || {};
+    return st.required === true || st.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
 export function StaffMfaDialog({ onClose }: { onClose: () => void }) {
   const [st, setSt] = useState<Status | null>(null);
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
