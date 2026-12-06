@@ -1,0 +1,97 @@
+--- a/RoomPage.kt
++++ b/RoomPage.kt
+@@ -1956,13 +1956,13 @@
+                 Gold                    // Owner (migwith only) = Gold — same shade used everywhere
+ 
+             "admin", "administrator", "superadmin" ->
+-                Color(0xFFFFBF00)       // Admin = Amber #FFBF00 (miglife)
++                Color(0xFFF39C12)       // Admin = orange-amber #F39C12 (miglife)
+ 
+             "staff" ->
+                 Color(0xFF25A60D)       // Staff = deep green (the neon one is hard to read on white; same as web)
+ 
+             "mentor" ->
+-                Color(0xFFFF1744)       // Mentor = Red
++                Color(0xFFCC0000)       // Mentor = deep red #CC0000 (miglife)
+ 
+             "merchant" ->
+                 Color(0xFF9C27B0)       // Merchant = Purple
+@@ -2001,13 +2001,26 @@
+     var roomUserLuckyUntil by remember { mutableStateOf<Map<String, Long>>(RoomProfileCache.luckyUntil.toMap()) }
+     // Same name colour the chat line uses — so a reply quote / reply bar shows
+     // the person in their own colour (green, red, shop colour…), not a random one.
++    // 🎨 Private room names (like the web): Owner dark amber, Super Mod darker yellow, Mod yellow.
++    // Null for everyone else (and in public rooms).
++    fun privateRoomRoleColorOf(key: String): Color? {
++        if (!roomIsUserRoom) return null
++        return when {
++            roomOwnerName.isNotBlank() && key == roomOwnerName.trim().lowercase(Locale.getDefault()) -> Color(0xFFB45309)
++            key in roomSuperMods -> Color(0xFFD49B00)
++            key in roomModerators -> Color(0xFFFFBF00)
++            else -> null
++        }
++    }
+     // 🍀 Lucky pink is only for the person's own lucky lines (see luckyPinkAt); quotes, reply bars and
+     // other name colours keep the person's own colour, so an old line is never shown pink.
+     fun chatNameColorOf(name: String, ignoreLucky: Boolean = true): Color {
+         val key = name.trim().lowercase(Locale.getDefault())
+         val role = roomUserRoles[key].orEmpty()
++        val privateColor = privateRoomRoleColorOf(key)
+         return when {
+             !ignoreLucky && (roomUserLuckyUntil[key] ?: 0L) > System.currentTimeMillis() -> luckyColorFor(key)
++            privateColor != null -> privateColor
+             isMainFounderName(name) ||
+                     role in setOf("owner", "ceo", "executive", "executive_board") ->
+                 roomUserShopColors[key] ?: roomRoleColor("user")
+@@ -4781,6 +4794,11 @@
+     fun kickUser(targetUsername: String) {
+         if (!isRoomAdmin && !isRoomMod) return
+         if (targetUsername.isBlank()) return
++        // 🛡 private room: admin / staff can't kick its Owner, Super Mods or Mods (the rules too)
++        if (roomIsUserRoom && privateTargetProtected(targetUsername)) {
++            appendLocalChatMessage("$roomName: You cannot kick ${targetUsername.trim()}.")
++            return
++        }
+         findUserByName(targetUsername)
+             .addOnSuccessListener { targetDoc ->
+                 if (targetDoc == null) {
+@@ -4837,8 +4855,10 @@
+         return targetName.trim().equals(username, ignoreCase = true) ||
+                 targetName.trim().equals(roomOwnerName, ignoreCase = true) ||
+                 appRole in setOf("admin", "administrator", "superadmin", "staff", "owner", "ceo") ||
+-                (key in roomSuperMods && !(isThisRoomOwner || isRoomAdmin)) ||
+-                (key in roomModerators && !canManagePrivateRoom)
++                // 🛡 admin / staff can't kick, ban or remove the room's Super Mods and Mods:
++                // only the room's Owner (Super Mods) and the Owner / a Super Mod (Mods)
++                (key in roomSuperMods && !isThisRoomOwner) ||
++                (key in roomModerators && !(isThisRoomOwner || isPrivateSuperMod))
+     }
+ 
+     // Finds a person by name: from the room's presence list when they are here, otherwise
+@@ -8482,9 +8502,11 @@
+                                     // color, even if they also own Color Shop colors. Everyone
+                                     // else shows the color of the last Color Shop color selected.
+                                     val senderNameKey = msgFirstWord.lowercase(Locale.getDefault())
++                                    val privateSenderColor = privateRoomRoleColorOf(senderNameKey)
+                                     val senderRoleColor = when {
+                                         luckyPinkAt(senderNameKey, index) ->
+                                             luckyColorFor(senderNameKey)
++                                        privateSenderColor != null -> privateSenderColor
+                                         // migwith and founders look like everyone else (no gold
+                                         // "owner" colour) — a founder is only visible to themself.
+                                         isMainFounderName(msgFirstWord) ||
+@@ -11151,11 +11173,9 @@
+                         .distinct().joinToString(" ")
+                 },
+                 badgeImageFor = { emoji -> BADGE_EMOJI_TO_ROLE_KEY[emoji]?.let { badgeImageUrls[it] } },
+-                colorFor = { name ->
+-                    if (roomOwnerName.isNotBlank() && name.equals(roomOwnerName, true)) Color(0xFFE0388A)
+-                    else if (isMainFounderName(name)) Gold
+-                    else roomRoleColor(roomUserRoles[name.lowercase(Locale.getDefault())].orEmpty())
+-                },
++                // "Currently in this room": each name in its role colour (Admin, Staff, Owner,
++                // Super Mod, Mod, Mentor… and the Color Shop colour), same as the chat line
++                colorFor = { name -> chatNameColorOf(name) },
+                 onDismiss = { showParticipantsPage = false },
+                 onProfile = { name ->
+                     showParticipantsPage = false
