@@ -166,6 +166,25 @@ service cloud.firestore {
         && get(m).data.kickedAt > request.time - duration.value(30, "m");
     }
 
+    // 🛡 In a PRIVATE room the app's admin / staff can't kick, ban, mute or remove the
+    // room's Owner, Super Mods or Mods. Only the room's Owner may touch a Super Mod, and
+    // a Super Mod may touch a Mod. (name = lowercase target; room = the room id)
+    function appStaffBlockedHere(room, name) {
+      let d = /databases/$(database)/documents/rooms/$(room);
+      let rd = exists(d) ? get(d).data : {};
+      let isUserRoom = rd.get("category", "") == "user"
+        && rd.get("privacy", "Private") != "Public";
+      let owner = rd.get("ownerName", "").lower();
+      let supers = rd.get("superMods", []);
+      let mods = rd.get("moderators", []);
+      let isOwnerCaller = rd.get("ownerUid", "") == request.auth.uid;
+      let isSuperCaller = currentUsername().lower() in supers;
+      return isUserRoom
+        && name != ""
+        && !isOwnerCaller
+        && (name == owner || name in supers || (name in mods && !isSuperCaller));
+    }
+
     function isRoomModerator() {
       return isHiddenFounder() || userExists()
         && (
@@ -1550,7 +1569,7 @@ service cloud.firestore {
           (request.auth.uid == userId
             && !(resource.data.get("parkedUntil", 0) is int
                  && resource.data.get("parkedUntil", 0) > request.time.toMillis()))
-          || isRoomModerator()
+          || (isRoomModerator() && !appStaffBlockedHere(roomId, resource.data.get("username", "").lower()))
           // 👢🚫 the room's own Owner / Super Mods / Mods (they can kick and ban)
           || presenceRoomStaff(roomId)
           // a person this room just kicked or banned: their spot may be cleared
@@ -1935,8 +1954,9 @@ service cloud.firestore {
 
         allow read: if signedIn();
 
-        allow create, update: if isRoomModerator() && founderTargetOk();
-        allow delete: if isRoomModerator();
+        allow create, update: if isRoomModerator() && founderTargetOk()
+          && !appStaffBlockedHere(roomId, username.lower());
+        allow delete: if isRoomModerator() && !appStaffBlockedHere(roomId, username.lower());
 
         // Kick a member of a private room.
         allow create: if signedIn()

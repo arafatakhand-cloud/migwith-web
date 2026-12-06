@@ -239,12 +239,14 @@ async function isProtected(ctx: ModContext, name: string): Promise<boolean> {
       (perms.isPublicMod && room.moderators.includes(k))
     );
   }
+  // 🛡 A private room's Owner, Super Mods and Mods can't be kicked / banned by the app's
+  // admin or staff: only the room's Owner (any of them), a Super Mod (the Mods) may.
   return (
     isMainFounderName(k) ||
     k === key(room.ownerName) ||
     STAFF_ROLES.has(appRole) ||
-    (room.superMods.includes(k) && !(perms.isThisRoomOwner || perms.isRoomAdmin)) ||
-    (room.moderators.includes(k) && !perms.canManagePrivate)
+    (room.superMods.includes(k) && !perms.isThisRoomOwner) ||
+    (room.moderators.includes(k) && !(perms.isThisRoomOwner || perms.isPrivateSuperMod))
   );
 }
 
