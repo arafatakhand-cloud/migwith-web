@@ -1576,10 +1576,44 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     )
   );
   // 🎨 a private room's Owner, Super Mods and Mods have their own name colour (chat and the people list)
+  // 🕒 Role history from this room's own moderation lines ("X is now a moderator of…",
+  // "X is no longer a moderator of…"), so an old line keeps the colour the person had
+  // when it was written (e.g. Mod before a /dmod, normal after it).
+  const roleEvents = useMemo(() => {
+    const out = new Map<string, { t: number; before: "none" | "mod" | "super"; after: "none" | "mod" | "super" }[]>();
+    for (const m of messages) {
+      if (m.type !== "moderation" || !m.createdAtMs) continue;
+      const hit = /^(.+?) is (now|no longer) a (super )?moderator/i.exec(m.text || "");
+      if (!hit) continue;
+      const k = hit[1].trim().toLowerCase();
+      const kind = hit[3] ? "super" : "mod";
+      const now = hit[2].toLowerCase() === "now";
+      const list = out.get(k) ?? [];
+      list.push({ t: m.createdAtMs, before: now ? "none" : kind, after: now ? kind : "none" });
+      out.set(k, list);
+    }
+    out.forEach((list) => list.sort((a, b) => a.t - b.t));
+    return out;
+  }, [messages]);
+  /** The role a person had in this room at a moment, from the lines; null = no line to tell. */
+  const roleAtMs = (k: string, atMs: number): "none" | "mod" | "super" | null => {
+    const list = roleEvents.get(k);
+    if (!list || list.length === 0) return null;
+    let last: (typeof list)[number] | undefined;
+    for (const e of list) if (e.t <= atMs) last = e;
+    if (last) return last.after;
+    return list[0].before; // before the first line: the role it had just before that line
+  };
   const roomRoleColor = (name: string, atMs?: number): string => {
     const k = String(name || "").trim().toLowerCase();
     if (roomInfo.ownerUid) {
       if (roomInfo.ownerName && k === roomInfo.ownerName.toLowerCase()) return "#B45309";
+      const past = atMs !== undefined ? roleAtMs(k, atMs) : null;
+      if (past !== null) {
+        if (past === "super") return "#D49B00"; // Super Mod = a darker yellow than Mod
+        if (past === "mod") return "#FFBF00"; // Mod = yellow, same as aayush
+        return colorOf(name, atMs);
+      }
       if (roomInfo.superMods?.includes(k)) return "#D49B00"; // Super Mod = a darker yellow than Mod
       if (roomInfo.moderators?.includes(k)) return "#FFBF00"; // Mod = yellow, same as aayush
     }
