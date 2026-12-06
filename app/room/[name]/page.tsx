@@ -3222,7 +3222,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   <li key={u.uid} className="relative">
                     <div className="flex items-center gap-2 px-3.5 py-[9px]">
                       <span className="flex min-w-0 flex-1 items-center gap-0.5">
-                        <span className="min-w-0 truncate text-[13.5px]" style={{ color: "#1E293B" }}>
+                        <span className="min-w-0 truncate text-[13.5px]" style={{ color: inkOnWhite(roomRoleColor(u.username)) }}>
                           {u.username}
                         </span>
                         {/* 🪙 G3 badges: role coins (A / S / MT / CR / M / EB) + Style Studio badges, like the app */}
