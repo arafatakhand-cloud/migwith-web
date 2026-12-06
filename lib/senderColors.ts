@@ -63,6 +63,17 @@ type Profile = { role: string; shopColor: string | null; luckyUntil: number; sup
 
 // Shared by every room, so switching rooms shows the right colours at once.
 const cache = new Map<string, Profile>();
+// 🕒 Role history per name (role_history/{name}/events): when each role started / ended.
+type RoleEvent = { t: number; role: string; prev: string };
+const roleHist = new Map<string, RoleEvent[]>();
+/** The role a name had at a moment (its line time); null = no history to tell. */
+function roleAtMs(name: string, atMs: number): string | null {
+  const list = roleHist.get(name);
+  if (!list || list.length === 0) return null;
+  let last: RoleEvent | undefined;
+  for (const e of list) if (e.t <= atMs) last = e;
+  return last ? last.role : list[0].prev;
+}
 
 // Also kept on this device, so after a reload (e.g. a language switch) every
 // name has its right colour AT ONCE — no blue first. Refreshed by the lookups.
@@ -251,6 +262,24 @@ export function useSenderColors(names: string[], hot: string[] = []): (name: str
       .slice(0, 200);
     if (missing.length === 0) return;
     missing.forEach((n) => asked.current.add(n.toLowerCase()));
+    // 🕒 role history for these names (a few events each; read once per refresh)
+    missing.forEach((n) => {
+      const k = n.toLowerCase();
+      getDocs(collection(db, "role_history", k, "events"))
+        .then((snap) => {
+          const list: RoleEvent[] = snap.docs
+            .map((d) => ({
+              t: Number(d.get("at")?.toMillis?.() || 0),
+              role: String(d.get("role") || "user"),
+              prev: String(d.get("prevRole") || "user"),
+            }))
+            .filter((e) => e.t > 0)
+            .sort((a, b) => a.t - b.t);
+          roleHist.set(k, list);
+          setTick((t) => t + 1);
+        })
+        .catch(() => {});
+    });
     let cancelled = false;
     let failed = false;
     let retry: ReturnType<typeof setTimeout> | null = null;
@@ -306,7 +335,9 @@ export function useSenderColors(names: string[], hot: string[] = []): (name: str
   /** atMs: when the chat line was written (keeps the pre-Lucky colour on older lines). */
   return (name: string, atMs?: number) => {
     const k = name.trim().toLowerCase();
-    return colorFor(k, cache.get(k), atMs);
+    const p = cache.get(k);
+    const past = atMs !== undefined ? roleAtMs(k, atMs) : null;
+    return colorFor(k, p && past ? { ...p, role: past } : p, atMs);
   };
 }
 

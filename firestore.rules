@@ -1821,6 +1821,13 @@ service cloud.firestore {
     // ROOM MODERATION
     // =========================================================
 
+    // 🕒 Role history (written only by the server, when a member's role changes).
+    // Everyone signed in may read it, so old chat lines keep the colour they had.
+    match /role_history/{name}/events/{eventId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /room_moderation/{roomId} {
 
       allow read: if signedIn();
