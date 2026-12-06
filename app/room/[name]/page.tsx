@@ -1575,6 +1575,16 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       [shown]
     )
   );
+  // 🎨 a private room's Owner, Super Mods and Mods have their own name colour (chat and the people list)
+  const roomRoleColor = (name: string, atMs?: number): string => {
+    const k = String(name || "").trim().toLowerCase();
+    if (roomInfo.ownerUid) {
+      if (roomInfo.ownerName && k === roomInfo.ownerName.toLowerCase()) return "#B45309";
+      if (roomInfo.superMods?.includes(k)) return "#7C3AED";
+      if (roomInfo.moderators?.includes(k)) return "#15803D";
+    }
+    return colorOf(name, atMs);
+  };
 
   // People in the room: fresh presence, and (like the app) a "has left" wins
   // unless a newer "has entered" came after it, or the person really kept being
@@ -2699,6 +2709,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   roomName={roomName}
                   gameRoom={gameRoom}
                   colorOf={colorOf}
+                  roomRoleColor={roomRoleColor}
                   badgeImages={badgeImages}
                   fontPx={px}
                   gift={giftByName.get(m.giftName.toLowerCase()) || null}
@@ -3211,7 +3222,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   <li key={u.uid} className="relative">
                     <div className="flex items-center gap-2 px-3.5 py-[9px]">
                       <span className="flex min-w-0 flex-1 items-center gap-0.5">
-                        <span className="min-w-0 truncate text-[13.5px]" style={{ color: owner ? "#E0388A" : inkOnWhite(colorOf(u.username)) }}>
+                        <span className="min-w-0 truncate text-[13.5px]" style={{ color: owner ? "#B45309" : inkOnWhite(roomRoleColor(u.username)) }}>
                           {u.username}
                         </span>
                         {/* 🪙 G3 badges: role coins (A / S / MT / CR / M / EB) + Style Studio badges, like the app */}
@@ -3348,7 +3359,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                         if (c) kickUser(c, u.username);
                       }}
                       className="block w-full py-3 text-center text-[14px]"
-                      style={{ color: inkOnWhite(colorOf(u.username)) }}
+                      style={{ color: inkOnWhite(roomRoleColor(u.username)) }}
                     >
                       {u.username}
                     </button>
@@ -3794,6 +3805,7 @@ function MessageRow({
   roomName,
   gameRoom,
   colorOf,
+  roomRoleColor,
   badgeImages,
   fontPx,
   gift,
@@ -3819,6 +3831,7 @@ function MessageRow({
   /** Game rooms: everything on the left, full-width plain lines, no swipe reply. */
   gameRoom: boolean;
   colorOf: (name: string, atMs?: number) => string;
+  roomRoleColor: (name: string, atMs?: number) => string;
   /** Badge emoji -> uploaded picture, for the enter/left lines. */
   badgeImages: Record<string, string>;
   /** Room text size in px (Settings → Chat). */
@@ -4314,8 +4327,8 @@ function MessageRow({
           {rightSide && !ownWraps && ownNameShown && m.type !== "image" && m.type !== "voice" && stampFront}
           {(!rightSide && (!mine || classic) || (!isRoomLine && special.has(senderName))) && senderName && (
             <span
-              className={`mr-1 font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && colorOf(senderName, m.createdAtMs).toUpperCase() === "#FFBF00" ? "admin-edge" : ""}`}
-              style={isRoomLine ? { color: ROOM_ORANGE } : ({ "--name-dark": colorOf(senderName, m.createdAtMs), "--name-light": inkOnWhite(colorOf(senderName, m.createdAtMs)) } as React.CSSProperties)}
+              className={`mr-1 font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && roomRoleColor(senderName, m.createdAtMs).toUpperCase() === "#FFBF00" ? "admin-edge" : ""}`}
+              style={isRoomLine ? { color: ROOM_ORANGE } : ({ "--name-dark": roomRoleColor(senderName, m.createdAtMs), "--name-light": inkOnWhite(roomRoleColor(senderName, m.createdAtMs)) } as React.CSSProperties)}
               onClick={isRoomLine || m.local ? undefined : () => onMention(senderName)}
             >
               {!isRoomLine && special.has(senderName) ? (
