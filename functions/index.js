@@ -22448,6 +22448,61 @@ exports.cleanupBannedRooms = functionsV1
   });
 
 // =============================================================================
+// PRIVATE ROOM ALERTS (miglife): the room's owner gets an alert (and a phone push)
+// when a moderator sets the announcement, or a Super Mod / moderator makes a Mod.
+// "Your room's moderator life has set the announcement to <room> Chat room."
+// "Your room's super moderator life has made mental a moderator of the <room> Chat room."
+// The owner's own actions give no alert. Each event alerts once (docId = eventId).
+// =============================================================================
+exports.onPrivateRoomStaffAlert = functionsV1.firestore
+  .document("rooms/{roomId}")
+  .onUpdate(async (change, context) => {
+    const before = change.before.data() || {};
+    const after = change.after.data() || {};
+    if (after.category !== "user" || after.privacy === "Public") return null;
+    const roomName = context.params.roomId;
+    const ownerName = String(after.ownerName || "").trim();
+    if (!ownerName) return null;
+    const ownerKey = ownerName.toLowerCase();
+    const roleOf = (name) => {
+      const k = String(name || "").trim().toLowerCase();
+      if (!k) return "";
+      if (k === ownerKey) return "owner";
+      if ((after.superMods || []).includes(k)) return "super moderator";
+      if ((after.moderators || []).includes(k)) return "moderator";
+      return "administrator";
+    };
+    const tell = async (docId, message, by) => {
+      await alertUser(ownerName, message, "moderation", { roomName, fromUsername: by }, docId);
+      try {
+        const owner = await findUserDocByUsername(ownerName);
+        const token = owner ? await fcmTokenOf(owner.id, owner) : null;
+        if (token) await getMessaging().send({ token, data: { type: "moderation", title: "🛡 Moderation", body: message }, android: { priority: "high" } });
+      } catch (e) {
+        console.warn("room staff alert push failed", e && e.message);
+      }
+    };
+
+    // 📢 announcement set (not cleared) by someone other than the owner
+    const annNow = String(after.announcement || "").trim();
+    const annPrev = String(before.announcement || "").trim();
+    const annBy = String(after.announcementBy || "").trim();
+    if (annNow && annNow !== annPrev && annBy && roleOf(annBy) !== "owner") {
+      await tell(`${context.eventId}_ann`, `Your room's ${roleOf(annBy)} ${annBy} has set the announcement to ${roomName} Chat room.`, annBy);
+    }
+
+    // 👤 new moderators, made by someone other than the owner
+    const by = String(after.updatedBy || "").trim();
+    const newMods = (after.moderators || []).filter((m) => !(before.moderators || []).includes(m));
+    if (newMods.length && by && roleOf(by) !== "owner") {
+      for (let i = 0; i < newMods.length; i++) {
+        await tell(`${context.eventId}_mod_${i}`, `Your room's ${roleOf(by)} ${by} has made ${newMods[i]} a moderator of the ${roomName} Chat room.`, by);
+      }
+    }
+    return null;
+  });
+
+// =============================================================================
 // WEB PUSH (migwith.vercel.app)
 // registerWebPushToken, unregisterWebPushToken, webPushOnAlert, webPushOnPrivateMessage
 // =============================================================================
