@@ -42,11 +42,11 @@ function roleColor(role: string): string {
     case "admin":
     case "administrator":
     case "superadmin":
-      return "#FFBF00";
+      return "#F39C12"; // Admin = orange-amber (owner's screenshot)
     case "staff":
       return "#25A60D"; // Staff = deep green, same as the app (the neon one was hard to read);
     case "mentor":
-      return "#FF1744";
+      return "#CC0000"; // Mentor = deep red (owner's screenshot)
     case "merchant":
       return "#9C27B0";
     case "elite":

@@ -1580,7 +1580,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     const k = String(name || "").trim().toLowerCase();
     if (roomInfo.ownerUid) {
       if (roomInfo.ownerName && k === roomInfo.ownerName.toLowerCase()) return "#B45309";
-      if (roomInfo.superMods?.includes(k)) return "#0E7490";
+      if (roomInfo.superMods?.includes(k)) return "#D49B00"; // Super Mod = a darker yellow than Mod
       if (roomInfo.moderators?.includes(k)) return "#FFBF00"; // Mod = yellow, same as aayush
     }
     return colorOf(name, atMs);
@@ -4327,7 +4327,7 @@ function MessageRow({
           {rightSide && !ownWraps && ownNameShown && m.type !== "image" && m.type !== "voice" && stampFront}
           {(!rightSide && (!mine || classic) || (!isRoomLine && special.has(senderName))) && senderName && (
             <span
-              className={`mr-1 font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && roomRoleColor(senderName, m.createdAtMs).toUpperCase() === "#FFBF00" ? "admin-edge" : ""}`}
+              className={`mr-1 font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && roomRoleColor(senderName, m.createdAtMs).toUpperCase() === "#F39C12" ? "admin-edge" : ""}`}
               style={isRoomLine ? { color: ROOM_ORANGE } : ({ "--name-dark": roomRoleColor(senderName, m.createdAtMs), "--name-light": inkOnWhite(roomRoleColor(senderName, m.createdAtMs)) } as React.CSSProperties)}
               onClick={isRoomLine || m.local ? undefined : () => onMention(senderName)}
             >
