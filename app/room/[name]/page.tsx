@@ -1581,7 +1581,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     if (roomInfo.ownerUid) {
       if (roomInfo.ownerName && k === roomInfo.ownerName.toLowerCase()) return "#B45309";
       if (roomInfo.superMods?.includes(k)) return "#0E7490";
-      if (roomInfo.moderators?.includes(k)) return "#7C3AED";
+      if (roomInfo.moderators?.includes(k)) return "#FFBF00"; // Mod = yellow, same as aayush
     }
     return colorOf(name, atMs);
   };
