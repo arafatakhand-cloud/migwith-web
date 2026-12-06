@@ -1580,8 +1580,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     const k = String(name || "").trim().toLowerCase();
     if (roomInfo.ownerUid) {
       if (roomInfo.ownerName && k === roomInfo.ownerName.toLowerCase()) return "#B45309";
-      if (roomInfo.superMods?.includes(k)) return "#7C3AED";
-      if (roomInfo.moderators?.includes(k)) return "#15803D";
+      if (roomInfo.superMods?.includes(k)) return "#0E7490";
+      if (roomInfo.moderators?.includes(k)) return "#7C3AED";
     }
     return colorOf(name, atMs);
   };
