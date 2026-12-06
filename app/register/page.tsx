@@ -397,7 +397,7 @@ export default function RegisterPage() {
             </div>
             <Field
               icon="🔑"
-              label="PASSWORD (AT LEAST 6)"
+              label="PASSWORD (AT LEAST 8, LETTERS + NUMBERS)"
               right={
                 <button type="button" onClick={() => setShowPw((v) => !v)} aria-label="Show password" className="rounded-full p-2 text-lg">
                   {showPw ? "🙈" : "👁"}
