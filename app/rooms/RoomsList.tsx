@@ -431,6 +431,39 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
     </>
   );
 
+  // 🔎 Search (like the app's search page): one flat list of matching rooms, live as
+  // you type — name, the room's welcome text, and "people/max" on the right.
+  const searchResults = q
+    ? Array.from(new Set([...publicSection, ...privateSection, ...gameSection, ...favorites, ...recent, ...myRooms.map((r) => r.name)]))
+        .filter(matches)
+        .sort((a, b) => {
+          const starts = (n: string) => (n.toLowerCase().startsWith(q) ? 1 : 0);
+          return starts(b) - starts(a) || live(b) - live(a) || a.localeCompare(b);
+        })
+    : [];
+  const searchList = q ? (
+    <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_2px_8px_rgba(0,0,0,.08)]">
+      {searchResults.length === 0 ? (
+        <p className="px-4 py-6 text-center text-sm text-[#6B7A99]">No rooms found.</p>
+      ) : (
+        searchResults.map((n) => (
+          <Link
+            key={n}
+            href={roomHref(n)}
+            onClick={(e) => openRoomFromList(e, n)}
+            className="flex items-center gap-3 border-b border-[#E6EBF3] px-4 py-3 last:border-0"
+          >
+            <span className="min-w-0 flex-1">
+              <span data-notranslate className="block truncate text-[15px] font-bold text-[#0B2A5B]">{n}</span>
+              <span className="block truncate text-[12px] text-[#6B7A99]">{byName.get(n)?.description || subtitle(n)}</span>
+            </span>
+            <span className="shrink-0 text-[13px] font-bold text-[#6B7A99]">{live(n)}/{roomMax(n)}</span>
+          </Link>
+        ))
+      )}
+    </div>
+  ) : null;
+
   // 📟 CLASSIC style: search + Create + refresh, then plain ▼/► folders with
   // "Room (4/30)" lines. Favorites, Recent and Public start open. Each folder
   // (except Favorites) shows only its 5 busiest rooms; Search finds the rest.
@@ -473,7 +506,8 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
               className="h-9 w-9 shrink-0 rounded border border-[#B9C4D2] bg-white text-base font-bold text-[#4A5F7E]"
             />
           </div>
-          {sections.map(([key, title, allRooms]) => {
+          {searchList}
+          {!q && sections.map(([key, title, allRooms]) => {
             const isOpen = !!q || (key in classicOpen ? classicOpen[key] : true);
             const limited = !full && !q && allRooms.length > 5; // full: the /rooms page shows every room, no ⌄ cut // ⭐ Favorite rooms too: top 5, the rest under ⌄
             const expanded = !!showAll[key];
@@ -621,7 +655,8 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
           />
         </div>
 
-        {shownSections.map(([key, title, allRooms]) => {
+        {searchList}
+        {!q && shownSections.map(([key, title, allRooms]) => {
           const isOpen = !!q || (key in modernOpen ? modernOpen[key] : key === "fav" || key === "recent" || key === "public" || key === "game" || key === "hot");
           const limited = !full && !q && allRooms.length > 5; // full: the /rooms page shows every room, no ⌄ cut // ⭐ Favorite rooms too: top 5, the rest under ⌄
           const expanded = !!showAll[key];
