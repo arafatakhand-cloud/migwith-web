@@ -369,6 +369,9 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const [muted, setMuted] = useState(false);
   const [silenced, setSilenced] = useState(false);
   const [locked, setLocked] = useState(false);
+  // 🔓 "This room is unlocked. Everyone can enter now." — shown once after an unlock while I am here (like the app)
+  const [justUnlocked, setJustUnlocked] = useState(false);
+  const lockSeenRef = useRef<boolean | null>(null);
   // 📢 the announcement as it was when I came in (like the reference app): it is pinned
   // under "Currently in this room" for this visit; a change while I'm here only shows
   // as a pink line in the chat.
@@ -949,7 +952,12 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       doc(db, "room_moderation", roomName),
       (snap) => {
         setSilenced(snap.get("silenced") === true);
-        setLocked(snap.get("locked") === true);
+        const nowLocked = snap.get("locked") === true;
+        // a change while I am here: locked → unlocked shows the green note
+        if (!snap.metadata.fromCache && lockSeenRef.current === true && !nowLocked) setJustUnlocked(true);
+        if (nowLocked) setJustUnlocked(false);
+        lockSeenRef.current = nowLocked;
+        setLocked(nowLocked);
         if (!snap.metadata.fromCache && snap.get("locked") !== true) insideBeforeLockRef.current = true;
         setAnnouncement((a) => (a === null ? String(snap.get("announcement") || "").trim() : a));
         setModLoaded(true);
@@ -2660,9 +2668,14 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                 <p className={`whitespace-pre-wrap ${infoBox} px-3.5 py-2.5 text-[15px] leading-[22px]`}>
                   {roomDescription}
                 </p>
+                {justUnlocked && !locked && (
+                  <p className="rounded-xl border border-[#1E7A45] bg-[#0F3D24] px-3.5 py-2.5 text-[13px] font-bold text-[#7EE2A8]">
+                    🔓 This room is unlocked. Everyone can enter now.
+                  </p>
+                )}
                 {locked && (
                   <p className="rounded-xl border border-[#D85A30] bg-[#4A1B0C] px-3.5 py-2.5 text-[13px] font-bold text-[#F0997B]">
-                    🔒 This room is locked. Only admins/mods can enter until it&apos;s unlocked.
+                    🔒 This room is locked. Only the room&apos;s owner and mods can enter until it&apos;s unlocked.
                   </p>
                 )}
                 <div className={`${infoBox} px-3.5 py-2.5 text-[16px] leading-[21px]`}>
@@ -2677,11 +2690,15 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                     description={roomDescription}
                     people={roomUsers.map((u) => brandMiglife(u.username))}
                     locked={
-                      locked && (
+                      locked ? (
                         <p className="rounded-xl border border-[#D85A30] bg-[#4A1B0C] px-3.5 py-2.5 text-[13px] font-bold text-[#F0997B]">
-                          🔒 This room is locked. Only admins/mods can enter until it&apos;s unlocked.
+                          🔒 This room is locked. Only the room&apos;s owner and mods can enter until it&apos;s unlocked.
                         </p>
-                      )
+                      ) : justUnlocked ? (
+                        <p className="rounded-xl border border-[#1E7A45] bg-[#0F3D24] px-3.5 py-2.5 text-[13px] font-bold text-[#7EE2A8]">
+                          🔓 This room is unlocked. Everyone can enter now.
+                        </p>
+                      ) : undefined
                     }
                   />
                 )}
