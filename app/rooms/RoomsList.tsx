@@ -29,6 +29,7 @@ import {
   LUXURY_BOT_REMOVED_ROOM,
 } from "../../lib/rooms";
 import { useRoomPrefs } from "../../lib/roomPrefs";
+import { roomLockedForMe } from "../../lib/roomLockGate";
 import { PageShell } from "../_components/PageShell";
 import { isMainFounderName } from "../../lib/founder";
 import { LUXURY_BET_ROOM, useLuxuryBetAccess } from "../_components/LuxuryBet";
@@ -103,6 +104,14 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
   const [counts, setCounts] = useState<Record<string, number>>(roomsMemory.counts);
   const [maxes, setMaxes] = useState<Record<string, number>>(roomsMemory.maxes);
   const [refreshKey, setRefreshKey] = useState(0);
+  // 🔒 "Chat room X is locked!" popup (the room stays closed for this person)
+  const [lockedPopup, setLockedPopup] = useState("");
+  const openRoomFromList = async (e: React.MouseEvent<HTMLAnchorElement>, name: string) => {
+    if (!user) return;
+    e.preventDefault();
+    if (await roomLockedForMe(name, user.uid, username)) setLockedPopup(name);
+    else router.push(roomHref(name));
+  };
   // 📂 folded / open is kept while the site is open (it reset to "all open" after every tab change)
   const [classicOpen, setClassicOpen] = useState<Record<string, boolean>>(roomFolds.classic);
   const [modernOpen, setModernOpen] = useState<Record<string, boolean>>(roomFolds.modern);
@@ -491,7 +500,7 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
                       const fav = favorites.includes(name);
                       return (
                         <div key={name} className="relative flex items-center after:absolute after:bottom-0 after:left-8 after:right-0 after:h-px after:bg-[#D5DCE6]">
-                          <Link href={roomHref(name)} className="flex min-w-0 flex-1 items-center py-2.5 pl-3">
+                          <Link href={roomHref(name)} onClick={(e) => openRoomFromList(e, name)} className="flex min-w-0 flex-1 items-center py-2.5 pl-3">
                             <span className="relative h-4 w-4 shrink-0">
                               <span className="flex h-4 w-4 items-center justify-center rounded-[3px] bg-gradient-to-b from-[#FF9D2E] to-[#F07A00] text-[9px] font-bold text-white">
                                 #
@@ -657,7 +666,7 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
                           className="room-row mb-1 flex items-center rounded-[16px] border py-2 pl-2.5 pr-1"
                           style={{ background: "var(--chip-surface, #FFFFFF)", borderColor: "var(--card-line, #E3E8F2)" }}
                         >
-                          <Link href={roomHref(name)} className="flex min-w-0 flex-1 items-center">
+                          <Link href={roomHref(name)} onClick={(e) => openRoomFromList(e, name)} className="flex min-w-0 flex-1 items-center">
                             {/* 🎨 flat: no letter tile before the room name (miglife) */}
                             <span className="ml-1 min-w-0 flex-1">
                               <span data-notranslate className="block truncate text-[14.5px] font-bold text-[#0B2A5B]">
@@ -711,6 +720,16 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
           );
         })}
       </section>
+      {lockedPopup && (
+        <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/40 p-5" onClick={() => setLockedPopup("")}>
+          <div className="w-full max-w-[320px] rounded-[22px] bg-white p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FFF1E6] text-2xl">🔒</div>
+            <div className="mt-3 text-[17px] font-black text-[#0B2A5B]">Chat Room</div>
+            <div className="mt-1.5 text-[14px] text-[#4B5C78]" data-notranslate>Chat room {lockedPopup} is locked!</div>
+            <button type="button" onClick={() => setLockedPopup("")} className="mt-5 w-full rounded-[14px] bg-[#2F6BFF] py-2.5 text-[15px] font-extrabold text-white">OK</button>
+          </div>
+        </div>
+      )}
       {createDialog}
     </PageShellOrFragment>
   );
