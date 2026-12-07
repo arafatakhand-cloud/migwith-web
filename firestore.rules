@@ -2216,6 +2216,8 @@ service cloud.firestore {
           && !isReservedRoomName()
           // Dirty room names are refused (same list as the app / server).
           && !roomId.lower().matches('.*(sex|porn|xxx|nude|naked|fuck|pussy|dick|boobs|horny|escort|chudi|choda|khanki|randi).*')
+          // no markup-like names ({{red|x}}, <b>, [x]) — the web room list shows them as code
+          && !roomId.matches('.*[{}|<>\\[\\]\\\\].*')
           && d.keys().hasOnly([
             "name",
             "description",
