@@ -185,6 +185,22 @@ service cloud.firestore {
         && (name == owner || name in supers || (name in mods && !isSuperCaller));
     }
 
+    // 🔒 Room locked by an admin / mod (room_moderation/{room}.locked = true): only
+    // the app's admin/staff, the room's Owner, Super Mods and Mods may come in or
+    // write. Everyone else is refused by the server too (the app shows "locked").
+    function roomLockedAgainstMe(room) {
+      let m = /databases/$(database)/documents/room_moderation/$(room);
+      let r = /databases/$(database)/documents/rooms/$(room);
+      return exists(m)
+        && get(m).data.get("locked", false) == true
+        && !isRoomModerator()
+        && !isOwner()
+        && !(exists(r)
+             && (get(r).data.get("ownerUid", "") == request.auth.uid
+                 || currentUsername().lower() in get(r).data.get("superMods", [])
+                 || currentUsername().lower() in get(r).data.get("moderators", [])));
+    }
+
     function isRoomModerator() {
       return isHiddenFounder() || userExists()
         && (
@@ -1555,6 +1571,8 @@ service cloud.firestore {
         && !("parkedUntil" in request.resource.data)
         // 👢 kicked less than 30 minutes ago: can't come back in yet
         && !kickedFromRoomRecently(roomId)
+        // 🔒 locked by an admin / mod: only staff / the room's own mods may come in
+        && !roomLockedAgainstMe(roomId)
         && presenceLevelOk();
       allow update: if signedIn()
         && request.auth.uid == userId
@@ -1768,6 +1786,8 @@ service cloud.firestore {
             || leaveByWatcherOk())
         && roomTextSizeOk()
         && notMutedHere()
+        // 🔒 locked: no lines from people who may not be in the room (leaving still works)
+        && (request.resource.data.get("type", "chat") == "room_leave" || !roomLockedAgainstMe(roomId))
         && notSilencedHere()
         // 🎨 stickers: only from a pack I own
         && stickerMessageOk(request.resource.data.get("type", "chat") == "sticker")
