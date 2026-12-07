@@ -754,10 +754,17 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const perms = useMemo(
     () => {
       const p = roomPerms(roomInfo, user?.uid || "", profile?.username || "", profile?.role || "", founder.isHiddenFounder);
-      // Only the Share Permissions table decides who may share (pictures / voice).
+      // Pictures / voice: the Share Permissions table decides who may share, and the room's
+      // "Image or audio share" switch (room info) must be on — p.canShareMedia already holds
+      // room.allowMedia (or app staff / room moderators, who bypass it).
       // 🛡 (2026-11) a private room's owner, Super Mods and mods may always share pictures and
       // voice in that room — no Share Permission needed (videos still follow the table)
-      return { ...p, canShareMedia: picAllowed || p.canModeratePrivate, canShareVoice: voiceAllowed || p.canModeratePrivate };
+      const roomMediaOpen = p.canShareMedia;
+      return {
+        ...p,
+        canShareMedia: (picAllowed && roomMediaOpen) || p.canModeratePrivate,
+        canShareVoice: (voiceAllowed && roomMediaOpen) || p.canModeratePrivate,
+      };
     },
     [roomInfo, user, profile, founder.isHiddenFounder, picAllowed, voiceAllowed]
   );
