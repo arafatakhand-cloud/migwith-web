@@ -1487,7 +1487,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       // 🔒 MIG Royale's "Fair round — cards were locked before betting." line is hidden (miglife asked)
       if (m.text.includes("Fair round — cards were locked before betting")) return false;
       // 🎁 Gift Shower lines hidden (⋮ menu → Hide Gift Showers); the gift still goes
-      if (hideGiftShower && m.type !== "room_entry" && m.type !== "room_leave" && isGiftShowerLine(m.text)) return false;
+      // (only OTHER people's showers: a shower I sent myself always shows)
+      if (hideGiftShower && m.type !== "room_entry" && m.type !== "room_leave" && isGiftShowerLine(m.text) && !(m.senderUid === myUid || (m.sender || "").trim().toLowerCase() === myName)) return false;
       // 🚫 MIG Royale's "Bet rejected…" lines show as a toast over the box, not in the chat
       if (roomName === ROYALE_ROOM && m.text.startsWith("MIG Royale Bot: Bet rejected")) return false;
       // 📣 MIG Royale's "X has N coins on the table — …" bet lines are shown in the box's live ticker instead
