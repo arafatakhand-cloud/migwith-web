@@ -258,14 +258,22 @@ export function useSenderColors(names: string[], hot: string[] = []): (name: str
     refreshAll.current = false;
     const missing = key
       .split("|")
-      .filter((n) => n && (all || !fresh.has(n.toLowerCase())) && !asked.current.has(n.toLowerCase()))
+      // a Firestore document id can't contain "/" or be empty: such a "name" (e.g. "/whois abc")
+      // would crash the page when its path is built, so skip it
+      .filter((n) => n && !n.includes("/") && n.trim() === n && (all || !fresh.has(n.toLowerCase())) && !asked.current.has(n.toLowerCase()))
       .slice(0, 200);
     if (missing.length === 0) return;
     missing.forEach((n) => asked.current.add(n.toLowerCase()));
     // 🕒 role history for these names (a few events each; read once per refresh)
     missing.forEach((n) => {
       const k = n.toLowerCase();
-      getDocs(collection(db, "role_history", k, "events"))
+      let ref;
+      try {
+        ref = collection(db, "role_history", k, "events");
+      } catch {
+        return; // a bad name must never take the whole page down
+      }
+      getDocs(ref)
         .then((snap) => {
           const list: RoleEvent[] = snap.docs
             .map((d) => ({
