@@ -1578,6 +1578,8 @@ service cloud.firestore {
         && request.auth.uid == userId
         && request.resource.data.get("username", "").lower() == currentUsername().lower()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["parkedUntil"])
+        // 🔒 a locked room takes no new heartbeat from a normal user (their old spot is cleared)
+        && !roomLockedAgainstMe(roomId)
         && presenceLevelOk();
 
       allow delete: if signedIn()
