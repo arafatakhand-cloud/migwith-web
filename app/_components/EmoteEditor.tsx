@@ -156,6 +156,9 @@ export const EmoteEditor = forwardRef<EmoteEditorHandle, Props>(function EmoteEd
   imageRef.current = onImage;
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+  // ✏️ while a word is being typed (Bengali / keyboard composition) the box is not rebuilt,
+  // so the word can be edited and the caret stays where the person put it
+  const composingRef = useRef(false);
 
   // 🖼 keyboard GIFs / stickers ("can't send images in this app" before): Chrome hands
   // them over as a beforeinput with the picture, or drops an <img> straight into the
@@ -223,7 +226,7 @@ export const EmoteEditor = forwardRef<EmoteEditorHandle, Props>(function EmoteEd
   // the value changed from outside (a mention, an inserted emote, a draft loaded)
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el) return;
+    if (!el || composingRef.current) return;
     if (toCodes(el) !== value) {
       render(el, value);
       // ⌨️ rebuilding the box loses the caret, and the phone then puts it at the
@@ -245,8 +248,21 @@ export const EmoteEditor = forwardRef<EmoteEditorHandle, Props>(function EmoteEd
       aria-multiline="true"
       contentEditable={!disabled}
       suppressContentEditableWarning
+      // no spell / auto-correct underline: its "Add to dictionary" popup covered the text
+      // and stopped the caret from being put inside a word
+      spellCheck={false}
+      autoCorrect="off"
+      autoCapitalize="off"
       data-placeholder={placeholder}
       className={`emote-editor ${className ?? ""}`}
+      onCompositionStart={() => {
+        composingRef.current = true;
+      }}
+      onCompositionEnd={(e) => {
+        composingRef.current = false;
+        onChange(toCodes(e.currentTarget));
+        report();
+      }}
       onInput={(e) => {
         onChange(toCodes(e.currentTarget));
         report();
