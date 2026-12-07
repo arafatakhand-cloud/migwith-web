@@ -222,8 +222,9 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
     if (room.includes("/") || room === "." || room === ".." || (room.startsWith("__") && room.endsWith("__")))
       return setCreateError("That room name isn't allowed. Please use letters, numbers or spaces.");
     if (isBannedRoomName(room)) return setCreateError("This room name isn't allowed. Please choose a clean name.");
-    // no markup-like names ({{red|Bandhu}}, <b>, [x]) — they show as code in the room list and header
-    if (/[{}|<>\[\]\\]/.test(room)) return setCreateError("Room name can't use { } | < > [ ] or \\. Please use plain letters.");
+    // only letters, or one letter then digits (Bandhu, a1234) — same rule as the rules file
+    if (!/^(\p{L}{5,15}|\p{L}\d{4,14})$/u.test(room))
+      return setCreateError("Room name: only letters, or one letter followed by digits only (e.g. Bandhu or a1234).");
     const all = [...OFFICIAL_COUNTRY_ROOMS, ...OFFICIAL_GAME_ROOMS, LUXURY_BET_ROOM, ...userRooms.map((r) => r.name)];
     if (all.some((n) => n.toLowerCase() === room.toLowerCase())) return setCreateError("This room already exists.");
 
