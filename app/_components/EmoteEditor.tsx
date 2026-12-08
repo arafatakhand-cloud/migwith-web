@@ -226,7 +226,15 @@ export const EmoteEditor = forwardRef<EmoteEditorHandle, Props>(function EmoteEd
   // the value changed from outside (a mention, an inserted emote, a draft loaded)
   useLayoutEffect(() => {
     const el = box.current;
-    if (!el || composingRef.current) return;
+    if (!el) return;
+    // 📤 a sent message clears the box (value ""). A phone keyboard can still be "composing"
+    // a Bengali word at that moment: the box must clear anyway, or the sent text stays there.
+    if (value === "" && el.textContent) {
+      composingRef.current = false;
+      render(el, "");
+      return;
+    }
+    if (composingRef.current) return;
     if (toCodes(el) !== value) {
       render(el, value);
       // ⌨️ rebuilding the box loses the caret, and the phone then puts it at the
