@@ -500,20 +500,21 @@ export function TopBar() {
   // ✨ MODERN: a blue → violet bar (the Home profile card's colours), a round
   // ☰ button, and white icons with the open tab as a white pill, its name blue.
   // 🎨 Modern Light / Dark: one flat brand blue (same as the app's top bar)
+  // 🍑 2026-12-08 (like the app): the Peach light bar is orange, the open tab's name green
   const colors: PillColors = {
     pillTop: "#FFFFFF",
     pillBottom: "#FFFFFF",
-    pillText: "#2F55C8",
+    pillText: "#1E6E54",
     idleIcon: "#FFFFFF",
-    idleTile: "#2B4BC0",
-    activeIcon: "#2F55C8",
+    idleTile: "#C85A10",
+    activeIcon: "#1E6E54",
   };
   return (
     <>
       <div className="topbar-6d-wrap">
       <div
         className="topbar-6d flex items-center px-2 py-1.5 sm:px-4"
-        style={{ background: "#3358D4" }}
+        style={{ background: "linear-gradient(90deg,#F2711C,#B94F0B)" }}
       >
         <button
           type="button"
