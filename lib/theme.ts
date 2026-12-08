@@ -7,6 +7,9 @@ import { useEffect, useState } from "react";
 // own light / dark setting). Kept in this browser; <html data-theme> is set
 // before the page shows (see app/layout.tsx).
 
+// 🍑 2026-12-08 (like the app's PEACH_EVERYWHERE): Light is Peach. "modern_light" = the old blue.
+export const LIGHT_THEME = "peach_light";
+
 export type ThemeMode = "light" | "dark" | "auto";
 const KEY = "migwith.themeMode";
 const EVENT = "migwith-theme-mode";
@@ -27,9 +30,9 @@ const systemDark = () =>
 export function applyThemeMode(mode: ThemeMode) {
   // ☀️ a page that always shows Light (the Feed) keeps Light while it is open
   const dark = document.documentElement.dataset.forceLight !== "1" && (mode === "dark" || (mode === "auto" && systemDark()));
-  document.documentElement.dataset.theme = dark ? "dark_night" : "modern_light";
+  document.documentElement.dataset.theme = dark ? "dark_night" : LIGHT_THEME;
   // ⚫ the browser bar follows: black in Dark
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#18191B" : "#0B1A33");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#18191B" : "#B94F0B");
 }
 
 export function setThemeMode(mode: ThemeMode) {

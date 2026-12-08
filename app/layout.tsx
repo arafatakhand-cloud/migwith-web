@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // The phone's top status bar on every page: the blue header colour (iPhone Safari
   // and Android Chrome tint their bar with this).
-  themeColor: "#0B1A33",
+  themeColor: "#B94F0B",
   // 🌙 the browser must not repaint miGlife dark on its own (Chrome "Auto dark mode",
   // Samsung Internet dark mode …) — every phone showed different colours. miGlife has
   // its own themes (Dark Night …).
@@ -54,7 +54,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning data-theme="modern_light">
+    <html lang="en" suppressHydrationWarning data-theme="peach_light">
       <body className="antialiased">
         {/* 📱 Every phone shows the page the same: it is laid out 412px wide (a
             normal phone) and the phone scales that to its own screen, so a small
@@ -74,7 +74,7 @@ export default function RootLayout({
         {/* The font chosen in Settings › Appearance, applied before the page shows. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{localStorage.removeItem("migwith.font");localStorage.removeItem("migwith.uiStyle");var m=localStorage.getItem("migwith.themeMode");if(m!=="light"&&m!=="dark"&&m!=="auto")m=localStorage.getItem("migwith.theme")==="dark_night"?"dark":"auto";var q=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");if(/^\\/feed(\\/|$)/.test(location.pathname))document.documentElement.dataset.forceLight="1";var ap=function(){var x=localStorage.getItem("migwith.themeMode")||m;var d=document.documentElement.dataset.forceLight!=="1"&&(x==="dark"||(x!=="light"&&q&&q.matches));document.documentElement.dataset.theme=d?"dark_night":"modern_light";var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute("content",d?"#18191B":"#0B1A33")};ap();if(q&&q.addEventListener)q.addEventListener("change",ap)}catch(e){}`,
+            __html: `try{localStorage.removeItem("migwith.font");localStorage.removeItem("migwith.uiStyle");var m=localStorage.getItem("migwith.themeMode");if(m!=="light"&&m!=="dark"&&m!=="auto")m=localStorage.getItem("migwith.theme")==="dark_night"?"dark":"auto";var q=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");if(/^\\/feed(\\/|$)/.test(location.pathname))document.documentElement.dataset.forceLight="1";var ap=function(){var x=localStorage.getItem("migwith.themeMode")||m;var d=document.documentElement.dataset.forceLight!=="1"&&(x==="dark"||(x!=="light"&&q&&q.matches));document.documentElement.dataset.theme=d?"dark_night":"peach_light";var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute("content",d?"#18191B":"#B94F0B")};ap();if(q&&q.addEventListener)q.addEventListener("change",ap)}catch(e){}`,
           }}
         />
         <script dangerouslySetInnerHTML={{ __html: BOOT_SPLASH_SCRIPT }} />

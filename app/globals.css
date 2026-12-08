@@ -1880,7 +1880,7 @@ html[data-theme="dark_night"] :is(.divide-\[\#EEF2F8\], .divide-\[\#EEF2F6\], .d
 
 /* 🌙 Modern Dark: pages whose light colours are written inline (miglife's video 2026-11-24) */
 html[data-theme="dark_night"] { --ink-strong: #E4E6EB; }
-html[data-theme="modern_light"] { --chip-surface: #FFFFFF; }
+html[data-theme="modern_light"], html[data-theme="peach_light"] { --chip-surface: #FFFFFF; }
 html[data-theme="dark_night"] .wl-page { background: #18191B !important; }
 html[data-theme="dark_night"] .wl-hero { background: linear-gradient(135deg, #22305A, #121212 60%) !important; border-color: #262626 !important; box-shadow: none !important; }
 html[data-theme="dark_night"] .wl-hero > svg { opacity: .25; }
@@ -1900,7 +1900,7 @@ html[data-theme="dark_night"] .ric-card .text-\[\#0E9F8E\] { color: #5EEAD4 !imp
 html[data-theme="dark_night"] .ric-card .bg-\[\#E0F6F2\] { background: #10241F !important; }
 html[data-theme="dark_night"] .room-announce { background: #2A1A1F !important; }
 html[data-theme="dark_night"] .room-announce :is(p, a) { color: #F8D7DD !important; }
-html[data-theme="modern_light"] .ric-card { box-shadow: none !important; border-color: #E3E8F2 !important; }
+html[data-theme="modern_light"] .ric-card, html[data-theme="peach_light"] .ric-card { box-shadow: none !important; border-color: #E3E8F2 !important; }
 
 /* ⚫ Modern Dark = flat black (miglife 2026-11-24): black page, #121212 cards, no blue
    tint, no 3D lips, a black top bar */
@@ -1973,3 +1973,21 @@ html[data-theme="dark_night"] :is(main[data-shell], [data-shell-copy]):has([data
 @keyframes reply-card-in { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 1; } }
 .reply-card { animation: reply-card-in .22s ease-out; }
 html[data-theme="dark_night"] .reply-card { background: #242528 !important; }
+
+/* 🍑 2026-12-08 login design H (like the app): peach fields, the "mig" pill, the "life" friends */
+.login-page .peach-field { background: #FFF7F0; border: 1.5px solid #F6DCC6; transition: border-color .15s, box-shadow .15s; }
+.login-page .peach-field:focus-within { border-color: #F2711C; box-shadow: 0 0 0 4px rgba(242,113,28,.16); }
+.login-page .peach-field input::placeholder { color: #9A7258; font-weight: 400; }
+.login-page .peach-icon { color: #9A5F35; }
+.login-page .peach-field:focus-within .peach-icon { color: #F2711C; }
+@keyframes login-shake { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-10px) } 40% { transform: translateX(10px) } 60% { transform: translateX(-8px) } 80% { transform: translateX(8px) } }
+.login-shake { animation: login-shake .35s ease; }
+@keyframes login-pill-drop { 0% { transform: translateY(-260px) } 55% { transform: translateY(14px) } 75% { transform: translateY(-6px) } 100% { transform: translateY(0) } }
+.login-pill-drop { animation: login-pill-drop .9s cubic-bezier(.3,.7,.4,1) both; }
+@keyframes login-badge-spin { from { transform: scale(0) rotate(-180deg) } 70% { transform: scale(1.12) rotate(10deg) } to { transform: scale(1) rotate(0) } }
+.login-badge-spin { animation: login-badge-spin .55s cubic-bezier(.3,.7,.4,1) .65s both; }
+@keyframes login-peek { from { transform: translateY(100%) } 70% { transform: translateY(-6%) } to { transform: translateY(0) } }
+.login-peek { animation: login-peek .5s cubic-bezier(.3,.7,.4,1) both; }
+@keyframes login-blink { 0%,92%,97%,100% { transform: scaleY(1) } 94.5% { transform: scaleY(.15) } }
+.login-blink { animation: login-blink 4s linear infinite; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .login-pill-drop,.login-badge-spin,.login-peek,.login-blink,.login-shake { animation: none } }
