@@ -17,6 +17,8 @@ import { useSwitchedSession } from "../../lib/switchAccount";
 import { markOfflineForLogout } from "../../lib/heartbeat";
 import { useIsClassic } from "../../lib/uiStyle";
 import { brandMiglife } from "../../lib/brand";
+import { QDivider, QGroup, QHeader, QRow, QSectionLabel, qColors, useDarkTheme, type QItem } from "./SideMenuQ";
+import { returnToMiglife } from "../../lib/switchAccount";
 
 // 🎨 Each menu row's own colour (like the Community page's cards).
 const MENU_COLORS: Record<string, string> = {
@@ -47,6 +49,7 @@ export function MenuPanel() {
   const founder = useFounderPerms();
   const switched = useSwitchedSession();
   const classic = useIsClassic();
+  const dark = useDarkTheme();
 
   useEffect(() => {
     if (!uid) return;
@@ -195,101 +198,72 @@ export function MenuPanel() {
     );
   }
 
+  // 📱 2026-12-08 design Q (Peach) / R (Dark), like the app's WebStyleSideMenu.kt:
+  // Daily Spin and Play Zone now live inside Discover.
+  const is = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const main: QItem[] = [
+    { href: "/", label: "Lobby", color: "#2563EB", active: is("/") },
+    { href: "/profile/me", label: "Profile", color: "#F2711C", active: is("/profile/me") },
+    { href: "/wallet", label: "Wallet", color: "#F5B300", active: is("/wallet"), trailing: coinsText },
+    { href: "/friends", label: "Friends", color: "#10B981", active: is("/friends"), badge: badges.messages + badges.requests },
+    { href: "/explore", label: "Discover", color: "#EC4899", active: is("/explore") },
+    { href: "/merchant", label: "miGlife Partner", color: "#10B981", active: is("/merchant") },
+  ];
+  const news: QItem[] = [
+    { href: "/announcements", label: "Announcements", color: "#3B82F6", active: is("/announcements") },
+    { href: "/leaderboard", label: "Leader Board", color: "#F5B300", active: is("/leaderboard") },
+    ...(founder.isAnyFounder && !switched ? [{ href: "/secret", label: "miGlife secret", color: "#6366F1", active: is("/secret") }] : []),
+  ];
+  const account: QItem[] = [
+    { href: "/settings", label: "Settings", color: "#64748B", active: is("/settings") },
+    ...(founder.isMigwith || switched ? [{ href: "/switch-account", label: "Switch Account", color: "#0EA5E9", active: is("/switch-account") }] : []),
+    ...(switched ? [{ href: "#return", label: "Return to founder", color: "#0EA5E9", onClick: () => { returnToMiglife(); } }] : []),
+  ];
   return (
-    <>
-    {/* Profile card */}
-    <div className="shrink-0 rounded-3xl border-2 border-[#D4AF37] bg-gradient-to-br from-[#2F6FD6] to-[#174EA6] p-4 text-white shadow-lg">
-      <div className="flex items-center gap-3">
-        <div className="relative h-14 w-14 shrink-0">
-          <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-2xl border-2 border-[#D4AF37] bg-[#0B2A5B] text-2xl font-black">
-            {me?.photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={me.photo} alt="" className="h-full w-full object-cover" />
-            ) : (
-              username.slice(0, 1).toUpperCase()
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={openPresencePopup}
-            aria-label="Presence status"
-            className={`absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full border-2 border-[#174EA6] ${
-              me?.online === false ? "bg-white/50" : "bg-emerald-400"
-            }`}
-          />
-        </div>
-        <div className="min-w-0">
-          <p data-notranslate className="truncate text-xl font-black">
-            {username}
-          </p>
-          <p className="text-sm font-bold text-yellow-200">
-            ⭐ Level {me?.level ?? "…"} ·{" "}
-            <button type="button" onClick={openPresencePopup} className="underline-offset-2 hover:underline">
-              {me?.online === false ? "Away" : "Active"}
+    <div className="-m-3 min-h-full" style={{ background: qColors(dark).page }}>
+      <QHeader name={username} photo={me?.photo || ""} level={me?.level ?? 1} xp={me?.xp ?? 0} presence={me?.presence || "ONLINE"} onPresence={openPresencePopup} />
+      <div className="flex flex-col gap-1.5 p-3">
+        <QGroup>
+          {main.map((it, i) => (
+            <div key={it.href}>{i > 0 && <QDivider />}<QRow item={it} /></div>
+          ))}
+        </QGroup>
+        <QSectionLabel text="NEWS & RANKING" />
+        <QGroup>
+          {news.map((it, i) => (
+            <div key={it.href}>{i > 0 && <QDivider />}<QRow item={it} /></div>
+          ))}
+        </QGroup>
+        <QSectionLabel text="ACCOUNT & SETTINGS" />
+        <QGroup>
+          {account.map((it) => (
+            <div key={it.href}><QRow item={it} /><QDivider /></div>
+          ))}
+          <QRow item={{ href: FACEBOOK_GROUP_URL, label: "Facebook group", color: "#1877F2", trailing: "Join" }} />
+        </QGroup>
+        <InstallMenuButton />
+        <div className="mt-1.5">
+          <QGroup>
+            <button type="button" onClick={logout} className="w-full text-left">
+              <QRowStatic label="Log out" color="#EF4444" />
             </button>
-          </p>
+          </QGroup>
         </div>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Link href="/level" className="rounded-2xl border border-white/25 bg-white/10 py-2 text-center">
-          <p className="font-black">{me ? me.xp.toLocaleString() : "…"}</p>
-          <p className="text-[11px] text-white/80">XP</p>
-        </Link>
-        <Link href="/wallet" className="rounded-2xl border border-white/25 bg-white/10 py-2 text-center">
-          <p className="font-black text-cyan-200">
-            {me
-              ? me.coins >= 1_000_000
-                ? `${(Math.floor(me.coins / 10_000) / 100).toFixed(2)}M`
-                : me.coins >= 1000
-                  ? `${(me.coins / 1000).toFixed(1)}K`
-                  : me.coins
-              : "…"}
-          </p>
-          <p className="text-[11px] text-white/80">Coins</p>
-        </Link>
+        <div className="pb-1.5 pt-2.5 text-center">
+          <p className="text-[12px] font-extrabold" style={{ color: qColors(dark).headerTop }}>miGlife</p>
+          <p className="text-[10px]" style={{ color: qColors(dark).muted }}>Web · web.miglife.app</p>
+        </div>
       </div>
     </div>
+  );
+}
 
-    {/* shrink-0: in the drawer (a flex column that scrolls) the list must keep its full height — with
-        overflow-hidden it used to be squeezed and Settings at the bottom was cut off */}
-    <ul className="mt-3 shrink-0 divide-y divide-[#EEF2F8] overflow-hidden rounded-[18px] border border-[#E3E8F2] bg-white">
-      {links.map(([href, icon, label, n]) => {
-        const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
-        return (
-          <li key={href}>
-            {/* 🎨 the Community page's card: white → own colour, colour icon tile, › chip */}
-            <Link
-              href={href}
-              onClick={href === "#spin" ? (e) => (e.preventDefault(), openDailySpin()) : undefined}
-              // 🎨 flat list row (Modern Light / Dark): no 3D / 6D layers
-              className={`flex items-center gap-3 px-3 py-2.5 text-sm text-[#0B2A5B] transition hover:bg-[#F6F8FC] ${active ? "bg-[#EEF2FF] font-extrabold" : "font-bold"}`}
-            >
-              {/* 🎨 no icon before the name (miglife) */}
-              <span className="min-w-0 flex-1 pl-1">{label}</span>
-              {n > 0 && (
-                <span className="rounded-full bg-rose-500 px-2 text-[11px] font-bold leading-5 text-white">
-                  {badgeText(n)}
-                </span>
-              )}
-              <span className="shrink-0 text-xl leading-none text-[#A9B4C2]">›</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-
-    <InstallMenuButton />
-    <FacebookGroupButton />
-    {/* 🚪 Logout: deliberately quiet — small grey text at the very bottom (like the app) */}
-    <button
-      type="button"
-      onClick={logout}
-      className="mx-auto mt-[18px] flex items-center gap-1.5 rounded-full border border-[#C9D6E8] bg-white/70 px-5 py-2 text-[13px] font-semibold text-[#5A6B82] hover:bg-white"
-    >
-      ↪ Log out
-    </button>
-    <p className="mt-1 text-center text-[10px] text-[#35507E]">MIGlife Web</p>
-    </>
+/** the Log out row: red label, no arrow (it is a button, not a link) */
+function QRowStatic({ label, color }: { label: string; color: string }) {
+  return (
+    <span className="pointer-events-none block">
+      <QRow item={{ href: "#x", label, color }} labelColor="#EF4444" chevron={false} />
+    </span>
   );
 }
 
@@ -298,7 +272,7 @@ export function DesktopSidebar() {
   const { user } = useSession();
   if (!user) return null;
   return (
-    <aside className="sticky top-[53px] hidden h-[calc(100vh-53px)] w-72 shrink-0 overflow-y-auto border-r border-[#BFD7F2] bg-white p-3 text-[#0B2A5B] lg:flex lg:flex-col">
+    <aside className="sticky top-[53px] hidden h-[calc(100vh-53px)] w-72 shrink-0 overflow-y-auto border-r border-[#F6DCC6] p-3 text-[#0B2A5B] lg:flex lg:flex-col" style={{ background: "#FFFAF5" }}>
       <MenuPanel />
     </aside>
   );
