@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PageTitle, PastelCard } from "../_components/LightCards";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { useIsClassic } from "../../lib/uiStyle";
+import { DiscoverPeach } from "../_components/DiscoverPeach";
 
 // Discover (modern): ☀️ the Community page's light look — tabs, then
 // ANNOUNCEMENTS / SHOP / EVENTS / COMMUNITY as pastel cards. Classic keeps its rows.
@@ -34,6 +35,10 @@ const ITEMS: Item[] = [
   { icon: "✨", title: "Entry Effects", subtitle: "Everyone sees it when you enter a room · 30 days", color: "#FF6F00", tint: "#F3E8FF", href: "/entry-effects", tab: "shop" },
   { icon: "🎵", title: "Music Library", subtitle: "A tune plays on your profile · 30 days", color: "#8B4DFF", tint: "#EDE6FF", href: "/profile-songs", tab: "shop" },
   { icon: "🏪", title: "miGlife Partner", subtitle: "Become or manage a Merchant", color: "#7B3FC7", tint: "#E6F0FC", href: "/merchant", tab: "community" },
+  // 🧭 2026-12-08: Daily Spin and Play Zone moved here from the menu; Verification & VIP is new
+  { icon: "🎲", title: "Daily Spin", subtitle: "Spin every day", color: "#A855F7", tint: "#F3E8FF", href: "#spin", tab: "events" },
+  { icon: "🎮", title: "Play Zone", subtitle: "Ludo, Lowcard & more", color: "#E53935", tint: "#FFE6E6", href: "/games", tab: "events" },
+  { icon: "✔️", title: "Verification & VIP", subtitle: "Ask for the blue tick or VIP", color: "#1D9BF0", tint: "#E6F4FE", href: "/verify-vip", tab: "community" },
 ];
 const TABS: [Tab | "all", string][] = [
   ["all", "All"],
@@ -68,6 +73,14 @@ export default function ExplorePage() {
             </div>
           )}
         </section>
+      </PageShell>
+    );
+  }
+  // 🍑 2026-12-08: the app's Peach Discover (numbers, PLAY / CONTESTS cards, icon grids)
+  if (ready) {
+    return (
+      <PageShell light>
+        <DiscoverPeach items={items.map((i) => ({ title: i.title, subtitle: i.subtitle, href: i.href || "#", icon: i.icon }))} />
       </PageShell>
     );
   }
