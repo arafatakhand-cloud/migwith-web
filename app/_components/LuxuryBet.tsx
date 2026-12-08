@@ -126,6 +126,8 @@ export function useLuxuryBet(
   const [lastBet, setLastBet] = useState<{ character: string; amount: number } | null>(null);
   const lastTick = useRef(0);
   const lastBetSentAt = useRef(0);
+  // the round in which "500,000 reached" was already said (like the app)
+  const limitTold = useRef(0);
   const [doubling, setDoubling] = useState(false);
   const doublingRef = useRef(false);
   const doubleDoneAt = useRef(0);
@@ -208,20 +210,41 @@ export function useLuxuryBet(
   };
 
   const bet = (character: string, amount: number, typedTries = 0) => {
+    // 🙈 2026-12-08 (like the app, miglife: "hide Betting is closed / Max 500,000"): a TAP
+    // on a tile never writes these lines any more — it simply does nothing. Only a typed
+    // "!b" command still gets the reason.
+    const typed = typedTries > 0;
     if (!running || phase !== "BETTING" || secondsLeft <= 0) {
-      noteRef.current(`${LB_BOT}: Betting is closed. Type !start to start a new round.`);
+      if (typed) noteRef.current(`${LB_BOT}: Betting is closed. Type !start to start a new round.`);
       return;
     }
     if (amount < 100 || amount > 12000) {
       noteRef.current(`${LB_BOT}: Bet amount must be 100-12000 coins.`);
       return;
     }
-    // Fast taps are dropped silently (the server takes one bet per ~0.8 s).
+    // ⚡ 2026-12-08: ONE double-tap = ONE bid of EXACTLY the chosen amount, at most
+    // 500,000 a round: a bid that would go over it is not placed (a typed one says so once).
+    const already = Object.values(myBets).reduce((a, b) => a + (Number(b) || 0), 0);
+    if (already + amount > 500_000) {
+      if (typed && limitTold.current !== round) {
+        limitTold.current = round;
+        const left = Math.max(0, 500_000 - already);
+        noteRef.current(
+          left >= 100
+            ? `${LB_BOT}: Max 500,000 coins per round — only ${left.toLocaleString("en-US")} left. Choose a smaller amount.`
+            : `${LB_BOT}: Max 500,000 coins per round reached. Wait for the next round.`
+        );
+      }
+      return;
+    }
+    // One bid a second (the server takes one per 1 s per player): a tap made while a bid
+    // is on its way, or within 1.05 s of the last, is skipped — never kept waiting, so the
+    // tile only shows coins that are really placed.
     // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
     const t = Date.now();
-    if (inFlight > 0 || doublingRef.current || t - lastBetSentAt.current < 850) {
+    if (inFlight > 0 || doublingRef.current || t - lastBetSentAt.current < 1050) {
       if (typedTries > 0) {
-        const wait = Math.max(300, 900 - (t - lastBetSentAt.current));
+        const wait = Math.max(300, 1100 - (t - lastBetSentAt.current));
         setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
       }
       return;
