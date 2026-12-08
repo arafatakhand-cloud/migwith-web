@@ -218,3 +218,21 @@ export function DIcon({ name, size = 20 }: { name: string; size?: number }) {
     </svg>
   );
 }
+
+/** 🍑 the Peach page header: a round back button, the title and a small line (like DiscoverPeachHeader) */
+export function PeachHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  const router = useRouter();
+  const c = colors(useDarkTheme());
+  return (
+    <div className="flex items-center gap-3 px-4 pb-[18px] pt-4" style={{ background: c.top, borderRadius: "0 0 28px 28px" }}>
+      <button type="button" onClick={() => router.back()} aria-label="Back" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full pb-1 text-[28px] font-bold shadow-[0_1px_3px_rgba(0,0,0,.15)]" style={{ background: c.card, color: c.ink }}>
+        ‹
+      </button>
+      <div className="min-w-0">
+        <p className="truncate text-[24px] font-black" style={{ color: c.ink }}>{title}</p>
+        {subtitle && <p className="truncate text-[12.5px] font-medium" style={{ color: c.muted }}>{subtitle}</p>}
+      </div>
+    </div>
+  );
+}
+export const peachColors = colors;

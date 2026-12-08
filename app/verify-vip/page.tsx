@@ -1,0 +1,215 @@
+"use client";
+
+// ✔👑 Verification & VIP (like the app's VerifyVip.kt, miglife 2026-12-09) — from Discover →
+// COMMUNITY. A user asks for the blue tick or VIP (30 days, free); miglife (or a founder with
+// the "verified" / "vip" permission) approves or rejects at the bottom of the same page.
+// Everything goes through the callable "verifyVipRequest".
+
+import { useCallback, useEffect, useState } from "react";
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../../lib/firebase";
+import { useRequireLogin } from "../../lib/useRequireLogin";
+import { PageShell } from "../_components/PageShell";
+import { PeachHeader, peachColors } from "../_components/DiscoverPeach";
+import { useDarkTheme } from "../_components/SideMenuQ";
+
+type Req = { id: string; username: string; type: string; status: string; reason: string; createdAtMs: number };
+const call = httpsCallable<Record<string, unknown>, Record<string, unknown>>(functions, "verifyVipRequest");
+const rows = (raw: unknown): Req[] =>
+  (Array.isArray(raw) ? raw : []).map((m: Record<string, unknown>) => ({
+    id: String(m.id || ""), username: String(m.username || ""), type: String(m.type || ""),
+    status: String(m.status || ""), reason: String(m.reason || ""), createdAtMs: Number(m.createdAtMs || 0),
+  }));
+const when = (ms: number) =>
+  ms > 0 ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", " ·") : "";
+const typeLabel = (t: string) => (t === "vip" ? "VIP" : "Verification");
+const errText = (e: unknown) => (e as { message?: string })?.message || "Something went wrong. Try again.";
+
+const BLUE = "#1D9BF0", ORANGE = "#F2711C", GREEN = "#0F8A55", GREEN_BG = "#E7F8EF", RED = "#D32F2F", RED_BG = "#FDECEC", PENDING_BG = "#FFF1E4", LABEL = "#8A5A38";
+
+export default function VerifyVipPage() {
+  const ready = useRequireLogin();
+  const c = peachColors(useDarkTheme());
+  const [loading, setLoading] = useState(true);
+  const [verified, setVerified] = useState(false);
+  const [vipUntil, setVipUntil] = useState(0);
+  const [mine, setMine] = useState<Req[]>([]);
+  const [canReview, setCanReview] = useState(false);
+  const [pending, setPending] = useState<Req[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+
+  const reload = useCallback(async () => {
+    let review = false;
+    try {
+      const r = (await call({ action: "mine" })).data || {};
+      setVerified(r.verified === true);
+      setVipUntil(Number(r.vipUntil || 0));
+      setMine(rows(r.requests));
+      review = r.canReview === true;
+      setCanReview(review);
+    } catch (e) {
+      setMsg({ text: errText(e), error: true });
+    }
+    if (review) {
+      try {
+        setPending(rows((await call({ action: "list" })).data?.requests));
+      } catch {
+        /* the list stays as it was */
+      }
+    }
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    if (ready) reload();
+  }, [ready, reload]);
+
+  const apply = async (type: string) => {
+    if (busy) return;
+    setBusy(type);
+    setMsg(null);
+    try {
+      await call({ action: "apply", type });
+      setMsg({ text: "Request sent. miGlife will review it soon.", error: false });
+    } catch (e) {
+      setMsg({ text: errText(e), error: true });
+    }
+    await reload();
+    setBusy(null);
+  };
+  const review = async (r: Req, approve: boolean) => {
+    if (busy) return;
+    setBusy(r.id);
+    setMsg(null);
+    try {
+      await call({ action: approve ? "approve" : "reject", id: r.id });
+      setMsg({ text: approve ? `✅ ${r.username} · ${typeLabel(r.type)} approved` : `${r.username} · ${typeLabel(r.type)} rejected`, error: false });
+    } catch (e) {
+      setMsg({ text: errText(e), error: true });
+    }
+    await reload();
+    setBusy(null);
+  };
+
+  const pendingVerified = mine.some((r) => r.type === "verified" && r.status === "pending");
+  const pendingVip = mine.some((r) => r.type === "vip" && r.status === "pending");
+  const vipOn = vipUntil > Date.now();
+
+  type Btn = { kind: "main"; text: string; color: string; working: boolean; onClick: () => void } | { kind: "plain" | "done"; text: string };
+  const vBtn: Btn = loading
+    ? { kind: "plain", text: "Loading…" }
+    : verified
+      ? { kind: "done", text: "✔ You are verified" }
+      : pendingVerified
+        ? { kind: "plain", text: "⏳ Request pending review" }
+        : { kind: "main", text: "✔ Apply for verification", color: BLUE, working: busy === "verified", onClick: () => apply("verified") };
+  const pBtn: Btn = loading
+    ? { kind: "plain", text: "Loading…" }
+    : pendingVip
+      ? { kind: "plain", text: "⏳ Request pending review" }
+      : vipOn
+        ? { kind: "main", text: `👑 VIP until ${when(vipUntil).split(" ·")[0]} · ask for more`, color: ORANGE, working: busy === "vip", onClick: () => apply("vip") }
+        : { kind: "main", text: "👑 Request VIP", color: ORANGE, working: busy === "vip", onClick: () => apply("vip") };
+
+  const Card = ({ seal, title, text, btn }: { seal: React.ReactNode; title: string; text: string; btn: Btn }) => (
+    <div className="mx-4 mt-3.5 rounded-[20px] p-4" style={{ background: c.card, boxShadow: c.shadow }}>
+      <div className="flex gap-3.5">
+        <span className="h-[50px] w-[50px] shrink-0">{seal}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[17px] font-extrabold" style={{ color: c.ink }}>{title}</p>
+          <p className="mt-1 text-[13px]" style={{ color: c.muted }}>{text}</p>
+        </div>
+      </div>
+      <div className="mt-3.5">
+        {btn.kind === "main" ? (
+          <button type="button" disabled={btn.working} onClick={btn.onClick} className="rounded-3xl px-[18px] py-[11px] text-[14.5px] font-bold text-white" style={{ background: btn.color }}>
+            {btn.working ? "Sending…" : btn.text}
+          </button>
+        ) : (
+          <span className="inline-block rounded-3xl px-[18px] py-[11px] text-[14.5px] font-bold" style={btn.kind === "done" ? { background: GREEN_BG, color: GREEN } : { background: PENDING_BG, color: LABEL }}>
+            {btn.text}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+  const Section = ({ text }: { text: string }) => (
+    <p className="pb-2 pl-[18px] pt-[22px] text-[13px] font-bold tracking-[1.5px]" style={{ color: LABEL }}>{text}</p>
+  );
+  const Chip = ({ status }: { status: string }) => {
+    const [fg, bg] = status === "approved" ? [GREEN, GREEN_BG] : status === "rejected" ? [RED, RED_BG] : [LABEL, PENDING_BG];
+    return <span className="rounded-xl px-2.5 py-1 text-[12px] font-bold" style={{ color: fg, background: bg }}>{status}</span>;
+  };
+
+  return (
+    <PageShell light>
+      <div className="min-h-dvh pb-6" style={{ background: c.bg }}>
+        <PeachHeader title="Verification & VIP" subtitle="miGlife reviews every request" />
+        <div className="mx-auto max-w-2xl">
+          <Card seal={<Seal color={BLUE} check />} title="Profile verification" text="Get the blue tick next to your name across the app." btn={vBtn} />
+          <Card seal={<Seal color={ORANGE} />} title="VIP membership" text="Request VIP. On approval you get the VIP name for 30 days." btn={pBtn} />
+          {msg && <p className="px-5 pt-3 text-[13px] font-semibold" style={{ color: msg.error ? RED : GREEN }}>{msg.text}</p>}
+
+          {mine.length > 0 && (
+            <>
+              <Section text="YOUR REQUESTS" />
+              <div className="mx-4 divide-y rounded-[18px]" style={{ background: c.card, boxShadow: c.shadow, borderColor: "#FBEADC" }}>
+                {mine.map((r) => (
+                  <div key={r.id} className="flex items-center gap-2 px-3.5 py-[11px]">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[14.5px] font-bold" style={{ color: c.ink }}>{typeLabel(r.type)}</p>
+                      <p className="line-clamp-2 text-[11.5px]" style={{ color: LABEL }}>{when(r.createdAtMs)}{r.reason ? ` · ${r.reason}` : ""}</p>
+                    </div>
+                    <Chip status={r.status} />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {canReview && (
+            <>
+              <Section text={`👑 FOUNDER · PENDING (${pending.length})`} />
+              <div className="mx-4 rounded-[18px] py-0.5" style={{ background: "#FFF6EE", border: "1.5px solid #F2C39E" }}>
+                {pending.length === 0 && <p className="p-3.5 text-[13px]" style={{ color: "#6E4122" }}>No requests waiting.</p>}
+                {pending.map((r, i) => (
+                  <div key={r.id} className="flex items-center gap-1.5 px-3 py-2.5" style={i > 0 ? { borderTop: "1px solid #FBEADC" } : undefined}>
+                    <div className="min-w-0 flex-1">
+                      <p data-notranslate className="truncate text-[14.5px] font-bold" style={{ color: "#2B1406" }}>{r.username}</p>
+                      <p className="truncate text-[11.5px]" style={{ color: LABEL }}>{typeLabel(r.type)} · {when(r.createdAtMs)}</p>
+                    </div>
+                    <button type="button" disabled={!!busy} onClick={() => review(r, true)} className="rounded-[14px] px-[11px] py-[7px] text-[12.5px] font-bold text-white disabled:opacity-50" style={{ background: "#10B981" }}>
+                      Approve
+                    </button>
+                    <button type="button" disabled={!!busy} onClick={() => review(r, false)} className="rounded-[14px] px-[11px] py-[7px] text-[12.5px] font-bold disabled:opacity-50" style={{ background: RED_BG, color: RED }}>
+                      Reject
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </PageShell>
+  );
+}
+
+/** a scalloped seal: blue with a white tick, or orange with "VIP" */
+function Seal({ color, check }: { color: string; check?: boolean }) {
+  const pts = Array.from({ length: 24 }, (_, i) => {
+    const a = (Math.PI * 2 * i) / 24 - Math.PI / 2;
+    const r = i % 2 === 0 ? 24 : 24 * 0.84;
+    return `${24 + r * Math.cos(a)},${24 + r * Math.sin(a)}`;
+  }).join(" ");
+  return (
+    <svg viewBox="0 0 48 48" className="h-full w-full" aria-hidden>
+      <polygon points={pts} fill={color} />
+      {check ? (
+        <path d="M15 24.5 L21 30.5 L33 18.5" fill="none" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <text x="24" y="29.5" textAnchor="middle" fontSize="15" fontWeight="900" fill="#2B1406">VIP</text>
+      )}
+    </svg>
+  );
+}
