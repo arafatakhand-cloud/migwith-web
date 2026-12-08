@@ -398,9 +398,6 @@ html[data-theme="peach_light"] .text-\[\#9DC4FF\]{color:#ffca9d}
 html[data-theme="peach_light"] .border-\[\#14183A\]\/20{border-color:rgb(48 35 17 / 0.2)}
 html[data-theme="peach_light"] .border-\[\#C9D6E8\]{border-color:#e8d7c9}
 html[data-theme="peach_light"] .bg-\[\#E3EEFB\]{background-color:#fbede3}
-html[data-theme="peach_light"] .from-\[\#2F6FD6\]{--tw-gradient-from:#d57b2c}
-html[data-theme="peach_light"] .to-\[\#174EA6\]{--tw-gradient-to:#a05616}
-html[data-theme="peach_light"] .border-\[\#174EA6\]{border-color:#a05616}
 html[data-theme="peach_light"] .active\:bg-\[\#EEF3FB\]:active{background-color:#fbf4ee}
 html[data-theme="peach_light"] .border-\[\#E5ECF6\]{border-color:#f6ede5}
 html[data-theme="peach_light"] .ring-\[\#2F80ED\]{--tw-ring-color:#ea7414}
@@ -427,6 +424,7 @@ html[data-theme="peach_light"] .bg-\[\#EEF1F8\]{background-color:#f8f3ee}
 html[data-theme="peach_light"] .border-\[\#3D63D8\]{border-color:#c27927}
 html[data-theme="peach_light"] .text-\[\#14182A\]{color:#2b2114}
 html[data-theme="peach_light"] .from-\[\#2F80ED\]{--tw-gradient-from:#ea7414}
+html[data-theme="peach_light"] .to-\[\#174EA6\]{--tw-gradient-to:#a05616}
 html[data-theme="peach_light"] .from-\[\#F4F0FF\]{--tw-gradient-from:#fffbf0}
 html[data-theme="peach_light"] .to-\[\#E9E2FF\]{--tw-gradient-to:#fff8e2}
 html[data-theme="peach_light"] .from-\[\#6A4BD8\]{--tw-gradient-from:#9e7e22}
@@ -522,14 +520,6 @@ html[data-theme="peach_light"] .bg-\[\#2A365A\]{background-color:#5b442b}
 html[data-theme="peach_light"] .text-\[\#B9C5DF\]{color:#dfccb9}
 html[data-theme="peach_light"] .border-\[\#D7DCE6\]{border-color:#e6ded7}
 html[data-theme="peach_light"] .text-\[\#13203B\]{color:#3d2814}
-html[data-theme="peach_light"] .from-\[\#6CCFF6\]{--tw-gradient-from:#f6986c}
-html[data-theme="peach_light"] .via-\[\#36B1EC\]{--tw-gradient-via:#f08d5c}
-html[data-theme="peach_light"] .to-\[\#1A8FD6\]{--tw-gradient-to:#e77536}
-html[data-theme="peach_light"] .focus-within\:border-\[\#2563EB\]:focus-within{border-color:#d37313}
-html[data-theme="peach_light"] .focus-within\:ring-\[\#2563EB\]\/15:focus-within{--tw-ring-color:rgb(211 115 19 / 0.15)}
-html[data-theme="peach_light"] .placeholder\:text-\[\#8494B2\]::placeholder{color:#b29a84}
-html[data-theme="peach_light"] .from-\[\#24508C\]{--tw-gradient-from:#965826}
-html[data-theme="peach_light"] .to-\[\#14325C\]{--tw-gradient-to:#623815}
 html[data-theme="peach_light"] .border-\[\#DCE6F7\]{border-color:#f7e9dc}
 html[data-theme="peach_light"] .from-\[\#F1F7FF\]{--tw-gradient-from:#fff7f1}
 html[data-theme="peach_light"] .border-\[\#E3EAF6\]{border-color:#f6ece3}
@@ -562,8 +552,6 @@ html[data-theme="peach_light"] .text-\[\#7F8FB0\]{color:#ab9077}
 html[data-theme="peach_light"] .text-\[\#0E8FA5\]{color:#ef6e43}
 html[data-theme="peach_light"] .border-\[\#E3EAF5\]{border-color:#f5ebe3}
 html[data-theme="peach_light"] .focus-within\:border-\[\#2F6ABD\]:focus-within{border-color:#c67431}
-html[data-theme="peach_light"] .from-\[\#1E63D6\]{--tw-gradient-from:#ca6e1c}
-html[data-theme="peach_light"] .via-\[\#6A5BEA\]{--tw-gradient-via:#eabd5b}
 html[data-theme="peach_light"] .bg-\[\#F1EAFF\]{background-color:#fffbea}
 html[data-theme="peach_light"] .bg-\[\#DCE6F5\]{background-color:#f5e7dc}
 html[data-theme="peach_light"] .bg-\[\#EEF3F8\]{background-color:#f8f2ee}
@@ -683,6 +671,7 @@ html[data-theme="peach_light"] .bg-\[\#D4DDEB\]{background-color:#ebdfd4}
 html[data-theme="peach_light"] .text-\[\#5B4FC7\]{color:#997831}
 html[data-theme="peach_light"] .to-\[\#0F1B3D\]{--tw-gradient-to:#37230e}
 html[data-theme="peach_light"] .focus\:border-\[\#2F6ABD\]:focus{border-color:#c67431}
+html[data-theme="peach_light"] .from-\[\#2F6FD6\]{--tw-gradient-from:#d57b2c}
 html[data-theme="peach_light"] .bg-\[\#70B6FF\]{background-color:#ffac70}
 html[data-theme="peach_light"] .bg-\[\#16325C\]{background-color:#603917}
 html[data-theme="peach_light"] .bg-\[\#E5EDF8\]{background-color:#f8eee5}
@@ -1127,6 +1116,7 @@ html[data-theme="dark_night"] .text-\[\#2E7D32\]{color:#8fd693}
 html[data-theme="dark_night"] .bg-\[\#E3EEFB\]{background-color:#1a1a1a}
 html[data-theme="dark_night"] .text-\[\#5A6B82\]{color:#b1bbc9}
 html[data-theme="dark_night"] .hover\:bg-\[\#F4F6F9\]:hover{background-color:#161616}
+html[data-theme="dark_night"] .border-\[\#F6DCC6\]{border-color:#2e241c}
 html[data-theme="dark_night"] .bg-\[\#FBE9E3\]{background-color:#241915}
 html[data-theme="dark_night"] .active\:bg-\[\#EEF3FB\]:active{background-color:#171717}
 html[data-theme="dark_night"] .border-\[\#E5ECF6\]{border-color:#1b1b1b}
@@ -2451,9 +2441,6 @@ html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .border-\[
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .bg-\[\#3D2E1A\],html[data-ui="classic"]:not([data-theme="dark_night"]) .bg-\[\#3D2E1A\].classic-light{background-color:#eef0f3}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .bg-\[\#FFE36A\],html[data-ui="classic"]:not([data-theme="dark_night"]) .bg-\[\#FFE36A\].classic-light{background-color:#F07A00}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .text-\[\#8A8F9A\],html[data-ui="classic"]:not([data-theme="dark_night"]) .text-\[\#8A8F9A\].classic-light{color:#6B7788}
-html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .placeholder\:text-\[\#8494B2\]::placeholder,html[data-ui="classic"]:not([data-theme="dark_night"]) .placeholder\:text-\[\#8494B2\].classic-light{color:#6B7788}
-html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .from-\[\#24508C\],html[data-ui="classic"]:not([data-theme="dark_night"]) .from-\[\#24508C\].classic-light{--tw-gradient-from:#e1e4ea}
-html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .to-\[\#14325C\],html[data-ui="classic"]:not([data-theme="dark_night"]) .to-\[\#14325C\].classic-light{--tw-gradient-to:#eaedf0}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .border-\[\#FF6FB1\]\/60,html[data-ui="classic"]:not([data-theme="dark_night"]) .border-\[\#FF6FB1\]\/60.classic-light{border-color:rgb(240 122 0 / 0.6)}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .to-\[\#FFF6DC\],html[data-ui="classic"]:not([data-theme="dark_night"]) .to-\[\#FFF6DC\].classic-light{--tw-gradient-to:#F07A00}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .border-\[\#FF6FB1\],html[data-ui="classic"]:not([data-theme="dark_night"]) .border-\[\#FF6FB1\].classic-light{border-color:#F07A00}
@@ -2491,8 +2478,6 @@ html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .text-\[\#
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .border-\[\#F5B7B1\],html[data-ui="classic"]:not([data-theme="dark_night"]) .border-\[\#F5B7B1\].classic-light{border-color:#F07A00}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .text-\[\#9B2C2C\],html[data-ui="classic"]:not([data-theme="dark_night"]) .text-\[\#9B2C2C\].classic-light{color:#F07A00}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .to-\[\#15803D\],html[data-ui="classic"]:not([data-theme="dark_night"]) .to-\[\#15803D\].classic-light{--tw-gradient-to:#e5e8ed}
-html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .via-\[\#6A5BEA\],html[data-ui="classic"]:not([data-theme="dark_night"]) .via-\[\#6A5BEA\].classic-light{--tw-gradient-via:#2F6ABD}
-html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .to-\[\#B04BD6\],html[data-ui="classic"]:not([data-theme="dark_night"]) .to-\[\#B04BD6\].classic-light{--tw-gradient-to:#2F6ABD}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .to-\[\#E9A92E\],html[data-ui="classic"]:not([data-theme="dark_night"]) .to-\[\#E9A92E\].classic-light{--tw-gradient-to:#F07A00}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .from-\[\#3A3A3A\],html[data-ui="classic"]:not([data-theme="dark_night"]) .from-\[\#3A3A3A\].classic-light{--tw-gradient-from:#e9ecf0}
 html[data-ui="classic"]:not([data-theme="dark_night"]) .classic-light .to-\[\#1C1C1C\],html[data-ui="classic"]:not([data-theme="dark_night"]) .to-\[\#1C1C1C\].classic-light{--tw-gradient-to:#f2f4f6}
