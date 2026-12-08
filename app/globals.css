@@ -1808,6 +1808,11 @@ html[data-theme="dark_night"] .lb-glass {
 .gift-tile-sm { margin: 0 0.2em 0.3em; padding: 0.1em; border-radius: 0.45em; box-shadow: 0 2px 0 #c9d6ea, 0 3px 0 #b3c3dc, 0 4px 0 #9fb2cf, 0 6px 6px rgba(0, 0, 0, 0.18); }
 .gift-tile-sm img { width: 1.6em !important; height: 1.6em !important; border-radius: 0.35em; }
 .gift-tile-sm .gift-tile-emo { font-size: 1.15em; }
+/* 🎁 2026-12-08 (like the app, miglife): only the gift / feel picture in the line — no
+   white tile, no layers behind it (the white box stood out on the dark chat) */
+.gift-tile.gift-tile-sm { margin: 0 0.15em; padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
+.gift-tile.gift-tile-sm img { width: 1.7em !important; height: 1.7em !important; border-radius: 0; object-fit: contain; }
+.gift-tile.gift-tile-sm .gift-tile-emo { font-size: 1.3em; width: auto; height: auto; }
 
 /* 💻 Hacker Breach entry effect (EntryEffects.tsx → HackerBreachShow) */
 .hkx { font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }

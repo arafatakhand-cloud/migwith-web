@@ -3801,7 +3801,7 @@ function giftLine(text: string, giftIcon: string, giftImage: string, fontPx: num
       seg.split(giftIcon).forEach((piece, i) => {
         if (i > 0)
           out.push(
-            // 🎁 A (miglife): the gift on a small white 6D tile that fits inside the line (the big one covered the next line)
+            // 🎁 2026-12-08 (like the app): only the gift picture, no white tile behind it (globals.css)
             <span key={`g${k++}`} className="gift-tile gift-tile-sm">
               {giftImage ? (
                 <GiftImg src={giftImage} fallback={<span className="gift-tile-emo">{giftIcon}</span>} className="h-[2.4em] w-[2.4em] object-contain" />
