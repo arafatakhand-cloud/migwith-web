@@ -896,6 +896,10 @@ service cloud.firestore {
             "verified",
             "verifiedAt",
             "verifiedBy",
+            // 👑 Top 3 VIP badge: only verifyVipRequest (Cloud Function) writes these
+            "vipBadgeUntil",
+            "vipBadgeAt",
+            "vipBadgeBy",
             // 🔒 Profile lock: changed only by setProfileLock (it also keeps
             // the profile_locks marker the private-chat rule reads)
             "profileLocked",

@@ -173,7 +173,7 @@ export default function VerifyVipPage() {
         <div className="mx-auto max-w-2xl">
           {points && <PointsCard p={points} showRules={showRules} onToggle={() => setShowRules((v) => !v)} card={c.card} shadow={c.shadow} ink={c.ink} />}
           <Card seal={<Seal color={BLUE} check />} title="Profile verification" text="Get the blue tick next to your name across the app." btn={vBtn} />
-          <Card seal={<Seal color={ORANGE} />} title="VIP membership" text="Request VIP. On approval you get the VIP name for 30 days." btn={pBtn} />
+          <Card seal={<Seal color={ORANGE} />} title="VIP membership" text="For this month's Top 3 in coins spent. On approval the purple 👑 VIP badge shows next to your name for 30 days." btn={pBtn} />
           {msg && <p className="px-5 pt-3 text-[13px] font-semibold" style={{ color: msg.error ? RED : GREEN }}>{msg.text}</p>}
 
           {mine.length > 0 && (
