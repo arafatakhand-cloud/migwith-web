@@ -688,6 +688,7 @@ html[data-theme="glass"] :is(main[data-shell], [data-shell-copy]) .bg-white:not(
 }
 /* the butterfly pictures and pages' own light backgrounds give way to the sky */
 html[data-theme="glass"] .rooms-butterfly,
+html[data-theme="glass"] .rooms-bg,
 html[data-theme="glass"] .lobby-butterfly {
   display: none;
 }
@@ -1999,3 +2000,8 @@ html[data-theme="dark_night"] .reply-card { background: #242528 !important; }
 @keyframes login-blink { 0%,92%,97%,100% { transform: scaleY(1) } 94.5% { transform: scaleY(.15) } }
 .login-blink { animation: login-blink 4s linear infinite; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: reduce) { .login-pill-drop,.login-badge-spin,.login-peek,.login-blink,.login-shake { animation: none } }
+
+/* 🌙 the Rooms page's soft peach background (inline colours are not re-themed): dark page in Dark mode */
+html[data-theme="dark_night"] .rooms-bg {
+  background: #18191B !important;
+}

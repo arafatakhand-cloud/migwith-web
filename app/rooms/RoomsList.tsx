@@ -625,15 +625,11 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
   const shownSections: [string, string, string[]][] = hot.length > 0 && !q ? [...sections, ["hot", "Hot now", hot]] : sections;
   return (
     <PageShellOrFragment embedded={embedded}>
-      {/* 🦋 the Lobby's butterfly picture, very faint, behind the room list (standalone page only) */}
+      {/* 🍑 2026-12-09 (miglife): a plain soft peach page like the app (the butterfly picture is gone) */}
       {!embedded && <div
         aria-hidden
-        className="rooms-butterfly pointer-events-none fixed inset-0 z-0"
-        style={{
-          backgroundImage: "linear-gradient(rgba(255,255,255,.86), rgba(255,255,255,.86)), url(/lobby-bg.webp)",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
+        className="rooms-bg pointer-events-none fixed inset-0 z-0"
+        style={{ background: "linear-gradient(180deg, #FFFDFB 0%, #FFF5EE 55%, #FDE9DA 100%)" }}
       />}
       <section className="relative z-[1] mx-auto min-h-[calc(100dvh-64px)] max-w-2xl space-y-2.5 px-3 pb-6 pt-2.5 lg:max-w-4xl">
         {/* search + create + refresh */}
