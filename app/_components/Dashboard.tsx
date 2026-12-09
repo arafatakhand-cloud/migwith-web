@@ -6,7 +6,7 @@ import Link from "next/link";
 import { collection, doc, getDocs, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { useFriendRequests } from "../../lib/friends";
-import { chatHref } from "../../lib/privateChat";
+import { chatHref, useUnreadChats } from "../../lib/privateChat";
 import { OFFICIAL_COUNTRY_ROOMS, badgeForLevel, badgeNameForLevel, roomHref } from "../../lib/rooms";
 import { useLevelBadgeImages } from "../../lib/badgeImages";
 import { useSession } from "./AppSession";
@@ -428,7 +428,7 @@ export function Dashboard() {
           The chat rooms moved to their own page (Rooms tab, /rooms). */}
       {!classic && (
         <div className="relative z-[1] mx-auto mt-1 max-w-2xl">
-          <LobbyFriends online={online} offline={offline} unreadOf={unreadOf} />
+          <LobbyFriends username={username} online={online} offline={offline} unreadOf={unreadOf} />
         </div>
       )}
       {/* Modern: status editor (tap the status in the hero card) */}
@@ -694,10 +694,21 @@ function StatusEditor({ value, onChange, onCancel, onSave }: { value: string; on
 
 // 👥 The Lobby's friend list (miglife picked A, 2026-12-09)
 const LF_INK = "#2B1406", LF_MUTE = "#8A5A38";
-function LobbyFriends({ online, offline, unreadOf }: { online: Friend[]; offline: Friend[]; unreadOf: (n: string) => number }) {
+function LobbyFriends({ username, online: onlineRaw, offline: offlineRaw, unreadOf }: { username: string; online: Friend[]; offline: Friend[]; unreadOf: (n: string) => number }) {
+  // 💬 2026-12-09 (miglife): whoever just sent me a message jumps to the top of
+  // their list (newest first), with the message shown under the name
+  const unreadChats = useUnreadChats(username);
+  const newest = (name: string) => unreadChats.find((u) => u.from.toLowerCase() === name.toLowerCase());
+  const byNewest = (list: Friend[]) =>
+    [...list].sort((a, b) => (newest(b.name)?.lastMs ?? -1) - (newest(a.name)?.lastMs ?? -1));
+  const online = byNewest(onlineRaw);
+  const offline = byNewest(offlineRaw);
   const Row = ({ f, first }: { f: Friend; first: boolean }) => {
     const unread = unreadOf(f.name);
-    const line = f.online
+    const msg = newest(f.name);
+    const line = msg && msg.last
+      ? `💬 ${msg.last}`
+      : f.online
       ? f.status || "Online"
       : [f.status, f.lastMs ? `seen ${agoText(f.lastMs)}` : ""].filter(Boolean).join(" · ") || "Offline";
     return (
@@ -712,7 +723,7 @@ function LobbyFriends({ online, offline, unreadOf }: { online: Friend[]; offline
           <p className="truncate text-[15px] font-bold" style={{ color: LF_INK }} data-notranslate>
             {f.name} <span className="text-[11px] font-bold" style={{ color: LF_MUTE }}>Lv {f.level}</span>
           </p>
-          <p className="truncate text-[12.5px]" style={{ color: LF_MUTE }}>{line}</p>
+          <p className={`truncate text-[12.5px] ${msg ? "font-bold" : ""}`} style={{ color: msg ? "#C2560C" : LF_MUTE }}>{line}</p>
         </Link>
         <Link href={chatHref(f.name)} className="relative shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold" style={{ background: "#FFF1E4", color: "#C2560C" }}>
           💬 Chat
