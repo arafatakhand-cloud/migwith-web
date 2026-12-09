@@ -1865,7 +1865,7 @@ html[data-theme="dark_night"] .lb-glass {
 html[data-theme] .topbar-6d .btn-6d.glass-shine { box-shadow: none !important; }
 .topbar-6d .pill-6d { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
 header[data-topbar]:has(.topbar-6d-wrap) {
-  background: #3358D4;
+  background: linear-gradient(90deg, #F2711C, #B94F0B);
   border-bottom: 0;
   box-shadow: none;
 }
