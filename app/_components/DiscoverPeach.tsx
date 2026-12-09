@@ -10,9 +10,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../../lib/firebase";
-import { loadSeason } from "../../lib/season";
-import { loadMissions } from "../../lib/missions";
+import { auth, db, functions } from "../../lib/firebase";
+import { httpsCallable } from "firebase/functions";
 import { openDailySpin } from "./DailySpinPopup";
 import { useDarkTheme } from "./SideMenuQ";
 
@@ -20,9 +19,10 @@ export type DItem = { title: string; subtitle: string; href: string; icon: strin
 
 const PLAY = ["Daily Spin", "Play Zone"];
 const CONTESTS = ["Luxury Festival", "Gift Contest", "Ludo Contest", "Game Contest", "Lucky User"];
-const PROGRESS = ["Season Pass", "Daily Missions", "Leader Board"];
+// 2026-12-09: Season Pass and Daily Missions removed (miglife)
+const PROGRESS = ["Leader Board", "Verification & VIP"];
 const SHOP = ["Gift Gallery", "VIP Subscription", "Style Studio", "Entry Effects", "Music Library", "Sticker Store", "FeelMig", "SoundMig", "Supporters Badge"];
-const COMMUNITY = ["Announcements", "Feed", "Community", "Verification & VIP", "miGlife Partner"];
+const COMMUNITY = ["Announcements", "Feed", "Community", "miGlife Partner"];
 const LIVE = new Set(["Luxury Festival", "Gift Contest", "Ludo Contest", "Game Contest", "Lucky User"]);
 const TILE: Record<string, string> = {
   "Daily Spin": "#A855F7", "Play Zone": "#E53935", "Luxury Festival": "#E3A21A", "Gift Contest": "#D62F2F",
@@ -54,16 +54,18 @@ export function DiscoverPeach({ items }: { items: DItem[] }) {
   const dark = useDarkTheme();
   const c = colors(dark);
   const [coins, setCoins] = useState<string | null>(null);
-  const [season, setSeason] = useState<string | null>(null);
-  const [missions, setMissions] = useState<string | null>(null);
+  // 🏆 this month's points and rank (the Top 3 race) instead of Season / Missions
+  const [points, setPoints] = useState<string | null>(null);
+  const [rank, setRank] = useState<string | null>(null);
   useEffect(() => {
     const uid = auth.currentUser?.uid;
     if (uid) getDoc(doc(db, "users", uid)).then((s) => setCoins(fmtCoins(Number(s.get("balance") || 0)))).catch(() => {});
-    loadSeason().then((d) => setSeason(`Lv ${d?.me?.level ?? 0}`)).catch(() => {});
-    loadMissions()
-      .then((d) => {
-        const list = (d as { missions?: { progress: number; target: number }[] })?.missions || [];
-        setMissions(`${list.filter((m) => m.progress >= m.target).length}/${list.length}`);
+    httpsCallable<Record<string, unknown>, { points?: { points?: number; ptsRank?: number; staff?: boolean } }>(functions, "verifyVipRequest")({ action: "mine" })
+      .then((r) => {
+        const p = r.data?.points;
+        if (!p) return;
+        setPoints(fmtCoins(Number(p.points || 0)));
+        setRank(p.staff ? "—" : p.ptsRank ? `#${p.ptsRank}` : "—");
       })
       .catch(() => {});
   }, []);
@@ -80,12 +82,12 @@ export function DiscoverPeach({ items }: { items: DItem[] }) {
       <div className="mx-auto max-w-2xl">
         <div className="flex gap-2 px-4 pt-3">
           <Stat c={c} label="Coins" value={coins} href="/wallet" />
-          <Stat c={c} label="Season" value={season} href="/season" />
-          <Stat c={c} label="Missions" value={missions} href="/missions" />
+          <Stat c={c} label="Points" value={points} href="/verify-vip" />
+          <Stat c={c} label="Rank" value={rank} href="/verify-vip" />
         </div>
         <CardGrid c={c} title="PLAY" items={pick(PLAY)} />
         <CardGrid c={c} title="CONTESTS" items={pick(CONTESTS)} />
-        <IconGrid c={c} title="PROGRESS" items={pick(PROGRESS)} cols={3} />
+        <IconGrid c={c} title="PROGRESS" items={pick(PROGRESS)} cols={2} />
         <IconGrid c={c} title="SHOP" items={pick(SHOP)} cols={4} />
         <IconGrid c={c} title="COMMUNITY" items={pick(COMMUNITY)} cols={4} />
         <IconGrid c={c} title="MORE" items={items.filter((i) => !used.has(i.title))} cols={4} />
