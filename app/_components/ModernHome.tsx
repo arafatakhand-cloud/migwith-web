@@ -280,7 +280,8 @@ export function ModernHomeTop({
       >
         <RoundStat href="/mail" glyph="mail" unread={unreadEmails} label="Email" ring="#60A5FA" ink="#2563EB" />
         <RoundStat href="/alerts" glyph="bell" unread={unreadAlerts} label="Alerts" ring="#FDBA74" ink="#EA580C" />
-        <RoundStat href="/friends" glyph="users" unread={0} label={`${friends.length} Friends`} ring="#C4B5FD" ink="#7C3AED" />
+        {/* (miglife: like the demo — the friend count sits in the red badge on Friends) */}
+        <RoundStat href="/friends" glyph="users" unread={friends.length} label="Friends" ring="#C4B5FD" ink="#7C3AED" />
         {/* (💬 Chat tile removed 2026-12-05 by miglife — the "💬 New:" row below shows who wrote) */}
         {sendersOpen && unreadList.length > 1 && (
           <>
