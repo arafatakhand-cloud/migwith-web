@@ -16,7 +16,6 @@ import { isOnlineNow } from "../../lib/heartbeat";
 import { freshBeat, useLiveOnline } from "../../lib/liveOnline";
 import { useIsClassic } from "../../lib/uiStyle";
 import { ModernHomeTop } from "./ModernHome";
-import { RoomsList } from "../rooms/RoomsList";
 import { totalXpForLevel } from "../../lib/level";
 import { activeSupporterTeam, type SupporterTeam } from "../../lib/supporterTeams";
 import { SupporterJersey } from "./SupporterBadge";
@@ -35,7 +34,20 @@ type Friend = {
   level: number;
   country: string;
   status: string;
+  /** last heartbeat (ms), for "seen 12m ago" */
+  lastMs?: number;
 };
+
+// "12m" · "3h" · "Yesterday" · "4 Dec"
+function agoText(ms: number): string {
+  if (!ms) return "";
+  const m = Math.max(1, Math.round((Date.now() - ms) / 60000));
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  if (h < 48) return "yesterday";
+  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
 
 function photoOf(d: Record<string, unknown>): string {
   for (const k of ["photoUrl", "profilePic", "avatarUrl", "imageUrl"]) {
@@ -138,6 +150,7 @@ export function Dashboard() {
               level: Number(x.level || 1),
               country: String(x.country || ""),
               status: String(x.statusMessage || "").trim(),
+              lastMs: typeof x.lastActiveAt?.toMillis === "function" ? x.lastActiveAt.toMillis() : 0,
             };
           })
         );
@@ -410,10 +423,12 @@ export function Dashboard() {
           }}
         />
       )}
-      {/* 🏠 Lobby + Chat rooms on one page: the room list sits under the Lobby header */}
+      {/* 👥 2026-12-09 (miglife picked A): the Lobby shows the friend list — Online and
+          Offline, each friend with level, what they are doing and a Chat button.
+          The chat rooms moved to their own page (Rooms tab, /rooms). */}
       {!classic && (
-        <div className="relative z-[1] mx-auto mt-2 max-w-2xl px-1">
-          <RoomsList embedded />
+        <div className="relative z-[1] mx-auto mt-1 max-w-2xl">
+          <LobbyFriends online={online} offline={offline} unreadOf={unreadOf} />
         </div>
       )}
       {/* Modern: status editor (tap the status in the hero card) */}
@@ -673,6 +688,63 @@ function StatusEditor({ value, onChange, onCancel, onSave }: { value: string; on
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// 👥 The Lobby's friend list (miglife picked A, 2026-12-09)
+const LF_INK = "#2B1406", LF_MUTE = "#8A5A38";
+function LobbyFriends({ online, offline, unreadOf }: { online: Friend[]; offline: Friend[]; unreadOf: (n: string) => number }) {
+  const Row = ({ f, first }: { f: Friend; first: boolean }) => {
+    const unread = unreadOf(f.name);
+    const line = f.online
+      ? f.status || "Online"
+      : [f.status, f.lastMs ? `seen ${agoText(f.lastMs)}` : ""].filter(Boolean).join(" · ") || "Offline";
+    return (
+      <div className="flex items-center gap-3 px-3 py-2.5" style={{ borderTop: first ? "" : "1px solid #F6E3D3" }}>
+        <Link href={`/profile/${encodeURIComponent(f.name)}`} className="relative shrink-0" aria-label={f.name}>
+          <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-[17px] font-black text-white" style={{ background: "#F2711C", opacity: f.online ? 1 : 0.6 }}>
+            {f.photo ? <img src={f.photo} alt="" className="h-full w-full object-cover" /> : f.name.slice(0, 1).toUpperCase()}
+          </span>
+          <i className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-white" style={{ background: f.online ? "#22C55E" : "#B8A99A" }} />
+        </Link>
+        <Link href={chatHref(f.name)} className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-bold" style={{ color: LF_INK }} data-notranslate>
+            {f.name} <span className="text-[11px] font-bold" style={{ color: LF_MUTE }}>Lv {f.level}</span>
+          </p>
+          <p className="truncate text-[12.5px]" style={{ color: LF_MUTE }}>{line}</p>
+        </Link>
+        <Link href={chatHref(f.name)} className="relative shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold" style={{ background: "#FFF1E4", color: "#C2560C" }}>
+          💬 Chat
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E53935] px-1 text-[10.5px] font-black text-white">{unread}</span>
+          )}
+        </Link>
+      </div>
+    );
+  };
+  const Section = ({ title, list }: { title: string; list: Friend[] }) =>
+    list.length ? (
+      <>
+        <p className="px-4 pb-1.5 pt-3 text-[12.5px] font-black tracking-wider" style={{ color: LF_MUTE }}>{title} · {list.length}</p>
+        <div className="mx-3 overflow-hidden rounded-[18px] bg-white shadow-[0_2px_8px_-3px_rgba(200,112,48,.35)]">
+          {list.map((f, i) => <Row key={f.name} f={f} first={i === 0} />)}
+        </div>
+      </>
+    ) : null;
+  if (!online.length && !offline.length) {
+    return (
+      <div className="mx-3 mt-3 rounded-[18px] bg-white p-5 text-center shadow-[0_2px_8px_-3px_rgba(200,112,48,.35)]">
+        <p className="text-[15px] font-bold" style={{ color: LF_INK }}>No friends yet</p>
+        <Link href="/friends" className="mt-3 inline-block rounded-full px-4 py-2 text-[13px] font-bold text-white" style={{ background: "#F2711C" }}>👥 Find friends</Link>
+      </div>
+    );
+  }
+  return (
+    <div className="pb-4">
+      <Section title="🟢 ONLINE" list={online} />
+      <Section title="⚪ OFFLINE" list={offline} />
+      <Link href="/friends" className="mx-3 mt-3 block rounded-[14px] py-2.5 text-center text-[13.5px] font-bold" style={{ background: "#FFF1E4", color: "#8A5A38" }}>👥 Manage friends · requests · find</Link>
     </div>
   );
 }

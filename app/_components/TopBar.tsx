@@ -448,6 +448,8 @@ export function TopBar() {
   const pillTabs = (roomsLabel: string): PillTabItem[] => [
     ...(uid ? [{ key: "feed", glyph: "news" as const, label: "Feed", selected: onFeed, href: "/feed" }] : []),
     { key: "home", glyph: "friends", label: "Lobby", selected: onHome, href: "/" },
+    // 💬 2026-12-09 (miglife): the chat rooms have their own page now (no longer under the Lobby)
+    ...(uid ? [{ key: "rooms", glyph: "chat" as const, label: "Rooms", selected: onRooms, href: "/rooms" }] : []),
     ...(title ? [{ key: "page", glyph: "list" as const, label: title, selected: true }] : []),
     ...openRooms.map((r) => ({
       key: `r_${r}`,
