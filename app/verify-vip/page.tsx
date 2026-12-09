@@ -19,7 +19,11 @@ type Points = {
   month: string; points: number; activeDays: number; coinsSpent: number; today: number;
   bySource: Record<string, number>; activeMap: Record<string, boolean>;
   verified: Gate; vip: Gate; rules: Record<string, string>;
+  // 🏆 Top 3 (Admin, Staff and Founder are not ranked)
+  staff?: boolean; ptsRank?: number; coinRank?: number; ptsThird?: number; coinsThird?: number;
+  topPoints?: Top[]; topCoins?: Top[];
 };
+type Top = { rank: number; username: string; value: number; unit: string };
 type Req = { id: string; username: string; type: string; status: string; reason: string; createdAtMs: number };
 const call = httpsCallable<Record<string, unknown>, Record<string, unknown>>(functions, "verifyVipRequest");
 const rows = (raw: unknown): Req[] =>
@@ -106,9 +110,10 @@ export default function VerifyVipPage() {
   const pendingVip = mine.some((r) => r.type === "vip" && r.status === "pending");
   const vipOn = vipUntil > Date.now();
   const gateLeft = (g?: Gate) => {
-    const p = g?.checks.find((c) => c.key === "pts");
-    const left = (p?.need || 0) - (p?.have || 0);
-    return left > 0 ? `🔒 ${left.toLocaleString("en-US")} points to go` : "🔒 Finish the list above";
+    if (points?.staff) return "🔒 Not for Admin, Staff or Founder";
+    const r = g?.checks.find((c) => c.key === "rank");
+    if (r && !r.ok) return r.have > 0 ? `🔒 You are #${r.have} · Top 3 can apply` : "🔒 Only this month's Top 3 can apply";
+    return "🔒 Finish the list above";
   };
 
   type Btn = { kind: "main"; text: string; color: string; working: boolean; onClick: () => void } | { kind: "plain" | "done"; text: string };
@@ -237,16 +242,43 @@ function Seal({ color, check }: { color: string; check?: boolean }) {
 
 /** 🏅 A: a ring to the blue tick and every condition ✓ / ✗ · B: "How do I earn points?" */
 function PointsCard({ p, showRules, onToggle, card, shadow, ink }: { p: Points; showRules: boolean; onToggle: () => void; card: string; shadow: string; ink: string }) {
-  const vNeed = Math.max(1, p.verified.checks.find((c) => c.key === "pts")?.need || 1);
-  const pNeed = Math.max(1, p.vip.checks.find((c) => c.key === "pts")?.need || 1);
-  const frac = Math.min(1, p.points / vNeed);
+  // 🏆 the ring and the bar run to the 3rd place (full once you are in the Top 3)
+  const ptsRank = p.ptsRank || 0, coinRank = p.coinRank || 0;
+  const vNeed = Math.max(1, p.ptsThird || 0);
+  const pNeed = Math.max(1, p.coinsThird || 0);
+  const inTop = (r: number) => r >= 1 && r <= 3;
+  const frac = inTop(ptsRank) ? 1 : Math.min(1, p.points / vNeed);
+  const Top3 = ({ title, list }: { title: string; list?: Top[] }) => (
+    <div className="mt-2">
+      <p className="text-[12.5px] font-bold" style={{ color: LABEL }}>{title}</p>
+      {!list || list.length === 0 ? (
+        <p className="py-1 text-[12px]" style={{ color: "#6E4122" }}>Nobody yet this month</p>
+      ) : (
+        list.map((t) => (
+          <div key={t.rank} className="flex items-center gap-2 py-[3px] text-[13px]">
+            <span>{t.rank === 1 ? "🥇" : t.rank === 2 ? "🥈" : "🥉"}</span>
+            <span className="min-w-0 flex-1 truncate font-bold" style={{ color: ink }}>{t.username}</span>
+            <span className="whitespace-nowrap text-[12px] font-bold" style={{ color: "#6E4122" }}>
+              {t.value.toLocaleString("en-US")} {t.unit === "coins" ? "coins" : "pts"}
+            </span>
+          </div>
+        ))
+      )}
+    </div>
+  );
   const R = 46, C = 2 * Math.PI * R;
   const Row = ({ c }: { c: Check }) => (
     <div className="flex items-center gap-2 py-1 text-[12.5px]">
       <span className="font-black" style={{ color: c.ok ? GREEN : RED }}>{c.ok ? "✓" : "✗"}</span>
       <span className="min-w-0 flex-1" style={{ color: ink }}>{c.label}</span>
       <span className="whitespace-nowrap font-bold" style={{ color: c.ok ? GREEN : "#6E4122" }}>
-        {c.key === "photo" || c.key === "clean" ? (c.ok ? "done" : "not yet") : `${c.have.toLocaleString("en-US")} / ${c.need.toLocaleString("en-US")}`}
+        {c.key === "photo" || c.key === "clean"
+          ? (c.ok ? "done" : "not yet")
+          : c.key === "rank"
+            ? (c.have > 0 ? `#${c.have}` : "—")
+            : c.key === "staff"
+              ? "—"
+              : `${c.have.toLocaleString("en-US")} / ${c.need.toLocaleString("en-US")}`}
       </span>
     </div>
   );
@@ -261,16 +293,23 @@ function PointsCard({ p, showRules, onToggle, card, shadow, ink }: { p: Points; 
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-[22px] font-black" style={{ color: ink }}>{p.points.toLocaleString("en-US")}</span>
-          <span className="text-[11px]" style={{ color: "#6E4122" }}>/ {vNeed.toLocaleString("en-US")} pts</span>
+          <span className="text-[11px]" style={{ color: "#6E4122" }}>
+            {p.staff ? "not ranked" : inTop(ptsRank) ? `pts · #${ptsRank} 🏆` : ptsRank > 0 ? `pts · #${ptsRank}` : "pts"}
+          </span>
         </div>
       </div>
       <p className="mt-1.5 text-center text-[11.5px]" style={{ color: LABEL }}>{p.month} · today +{p.today} · resets on the 1st</p>
+      <Top3 title="🏆 Top 3 · points (✔ blue tick)" list={p.topPoints} />
       <p className="mt-2.5 text-[14.5px] font-extrabold" style={{ color: ink }}>✔ Blue tick needs</p>
       {p.verified.checks.map((c) => <Row key={c.key} c={c} />)}
+      <Top3 title="👑 Top 3 · coins spent (VIP)" list={p.topCoins} />
       <p className="mt-2.5 text-[14.5px] font-extrabold" style={{ color: ink }}>👑 VIP needs</p>
       <div className="mt-1.5 h-2.5 overflow-hidden rounded-md" style={{ background: "#F6E3D3" }}>
-        <div className="h-full rounded-md" style={{ width: `${Math.min(100, (p.points / pNeed) * 100)}%`, background: ORANGE }} />
+        <div className="h-full rounded-md" style={{ width: `${inTop(coinRank) ? 100 : Math.min(100, (p.coinsSpent / pNeed) * 100)}%`, background: ORANGE }} />
       </div>
+      <p className="mt-1 text-[11.5px]" style={{ color: "#6E4122" }}>
+        You spent {p.coinsSpent.toLocaleString("en-US")} coins this month{coinRank > 0 ? ` · #${coinRank}` : ""}
+      </p>
       {p.vip.checks.map((c) => <Row key={c.key} c={c} />)}
       <button type="button" onClick={onToggle} className="mt-2.5 w-full rounded-[14px] py-2.5 text-[13.5px] font-bold" style={{ background: PENDING_BG, color: LABEL }}>
         {showRules ? "▲ Hide" : "❓ How do I earn points?"}
