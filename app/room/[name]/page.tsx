@@ -2266,7 +2266,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       }
       const line = {
         // the quote keeps only the replied line: an older "↩ name: …" quote line is dropped, so replies never nest
-        text: `${profile.username}: ${replyTo ? `↩ ${replyTo.sender}: ${replyTo.snippet.replace(/^↩ [^\n]*\n/, "")}\n` : ""}${clean}`,
+        text: `${profile.username}: ${replyTo ? `↩ ${replyTo.sender}: ${replyTo.snippet.replace(/^↩ [^\n]*\n/, "").replace(/\s+/g, " ").trim()}\n` : ""}${clean}`,
         sender: profile.username,
         senderUid: user.uid,
         type: "chat",

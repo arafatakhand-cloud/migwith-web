@@ -335,7 +335,7 @@ export default function PrivateChatPage() {
       setGiftOpen(true);
       return;
     }
-    const finalText = reply ? `↩ ${reply.snippet}\n${clean}` : clean;
+    const finalText = reply ? `↩ ${reply.snippet.replace(/\s+/g, " ").trim()}\n${clean}` : clean;
     setText("");
     setReply(null);
     setError("");
@@ -454,7 +454,9 @@ export default function PrivateChatPage() {
 
   const startReply = (label: string, body: string) => {
     if (!body.trim()) return;
-    setReply({ label, snippet: body.length > 60 ? body.slice(0, 60) + "…" : body });
+    // one line: a multi-line message used to spill into the reply's body
+    const flat = body.replace(/\s+/g, " ").trim();
+    setReply({ label, snippet: flat.length > 60 ? flat.slice(0, 60) + "…" : flat });
     inputRef.current?.focus();
   };
 
