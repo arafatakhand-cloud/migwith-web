@@ -273,12 +273,14 @@ export function ModernHomeTop({
       {/* 🎨 6D C2 (miglife): all four in ONE raised white card, slim cells — a
           colour 6D icon tile on the left, the number + name on the right, thin
           lines between them. Same as the app (HomeStatCell6D). */}
+      {/* ⭕ 2026-12-09 (miglife picked C): three round icon buttons, the name under them,
+          a red number on Email / Alerts only when something is new (same as the app) */}
       <div
-        className="mh-stats6d relative mx-2.5 mb-2 flex items-stretch gap-2 px-0.5 py-1"
+        className="mh-stats6d relative mx-2.5 mb-2 flex items-start justify-around px-0.5 pt-2"
       >
-        <StatCell6D href="/mail" glyph="mail" value={unreadEmails} label="Email" top="#5AB2FF" bottom="#2F6FE0" lip="#1A48A8" highlight={unreadEmails > 0} />
-        <StatCell6D href="/alerts" glyph="bell" value={unreadAlerts} label="Alerts" top="#FFD15C" bottom="#F59E0B" lip="#B86E00" highlight={unreadAlerts > 0} />
-        <StatCell6D href="/friends" glyph="users" value={friends.length} label="Friends" top="#C3A8FF" bottom="#7C4DEB" lip="#4F25B0" />
+        <RoundStat href="/mail" glyph="mail" unread={unreadEmails} label="Email" ring="#60A5FA" ink="#2563EB" />
+        <RoundStat href="/alerts" glyph="bell" unread={unreadAlerts} label="Alerts" ring="#FDBA74" ink="#EA580C" />
+        <RoundStat href="/friends" glyph="users" unread={0} label={`${friends.length} Friends`} ring="#C4B5FD" ink="#7C3AED" />
         {/* (💬 Chat tile removed 2026-12-05 by miglife — the "💬 New:" row below shows who wrote) */}
         {sendersOpen && unreadList.length > 1 && (
           <>
@@ -341,5 +343,26 @@ export function ModernHomeTop({
           buttons were removed — the tabs above already open them.) */}
 
     </div>
+  );
+}
+
+
+// ⭕ Lobby round stat button (miglife picked C, 2026-12-09)
+function RoundStat({ href, glyph, unread, label, ring, ink }: { href: string; glyph: "mail" | "bell" | "users"; unread: number; label: string; ring: string; ink: string }) {
+  const sw = { fill: "none", stroke: ink, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <Link href={href} className="flex flex-col items-center px-1.5">
+      <span className="lobby-round-stat relative flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-[0_2px_8px_-3px_rgba(200,112,48,.35)]" style={{ border: `2px solid ${ring}` }}>
+        <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden>
+          {glyph === "mail" && (<><rect x="3" y="5" width="18" height="14" rx="3" {...sw} /><path d="M4 7l8 6 8-6" {...sw} /></>)}
+          {glyph === "bell" && (<><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" {...sw} /><path d="M10 20a2 2 0 0 0 4 0" {...sw} /></>)}
+          {glyph === "users" && (<><circle cx="9" cy="8" r="3.2" {...sw} /><path d="M3 19c.8-3.4 3.2-5 6-5s5.2 1.6 6 5" {...sw} /><circle cx="17" cy="9" r="2.5" {...sw} /><path d="M16 14c2.6 0 4.4 1.4 5 4" {...sw} /></>)}
+        </svg>
+        {unread > 0 && (
+          <span className="absolute -right-1 -top-1 rounded-full border-2 border-white bg-[#E53935] px-[5px] text-[10px] font-black leading-[15px] text-white">{unread > 99 ? "99+" : unread}</span>
+        )}
+      </span>
+      <span className="lobby-round-label mt-1 whitespace-nowrap text-[12px] font-extrabold">{label}</span>
+    </Link>
   );
 }
