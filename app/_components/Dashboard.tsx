@@ -755,7 +755,7 @@ function LobbyFriends({ username, online: onlineRaw, offline: offlineRaw, unread
     <div className="pb-4">
       <Section title="🟢 ONLINE" list={online} />
       <Section title="⚪ OFFLINE" list={offline} />
-      <Link href="/friends" className="mx-3 mt-3 block rounded-[14px] py-2.5 text-center text-[13.5px] font-bold" style={{ background: "#FFF1E4", color: "#8A5A38" }}>👥 Manage friends · requests · find</Link>
+      <Link href="/friends" className="mx-3 mt-3 block rounded-[14px] py-2.5 text-center text-[13.5px] font-bold" style={{ background: "#FFF1E4", color: "#8A5A38" }}>👥 Friend requests · Find friends</Link>
     </div>
   );
 }

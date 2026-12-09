@@ -88,7 +88,8 @@ export default function FriendsPage() {
   // 🟢 friends' heartbeats from miGlife's server (liveOnline), on top of Firestore's
   const liveAt = useLiveOnline(fr.friends);
 
-  const [tab, setTab] = useState<"FRIENDS" | "REQUESTS" | "FIND">("FRIENDS");
+  // 2026-12-09 (miglife): "My Friends" removed — the friend list lives in the Lobby now
+  const [tab, setTab] = useState<"FRIENDS" | "REQUESTS" | "FIND">("REQUESTS");
   const [reqTab, setReqTab] = useState<"INCOMING" | "SENT">("INCOMING");
   // 👥 A–Z list (miglife picked D): "ALL", "★" or one letter
   const [letter, setLetter] = useState("ALL");
@@ -292,7 +293,6 @@ export default function FriendsPage() {
       <section className="mx-auto max-w-2xl px-3 py-4 sm:px-6 lg:max-w-4xl">
 
         <div className="flex gap-2">
-          {tabBtn("FRIENDS", "My Friends")}
           {tabBtn("REQUESTS", fr.incoming.length > 0 ? `Requests (${fr.incoming.length})` : "Requests")}
           {tabBtn("FIND", "Find Friends")}
         </div>
