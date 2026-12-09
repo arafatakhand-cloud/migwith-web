@@ -13,6 +13,13 @@ import { PageShell } from "../_components/PageShell";
 import { PeachHeader, peachColors } from "../_components/DiscoverPeach";
 import { useDarkTheme } from "../_components/SideMenuQ";
 
+type Check = { key: string; label: string; have: number; need: number; ok: boolean };
+type Gate = { ok: boolean; checks: Check[] };
+type Points = {
+  month: string; points: number; activeDays: number; coinsSpent: number; today: number;
+  bySource: Record<string, number>; activeMap: Record<string, boolean>;
+  verified: Gate; vip: Gate; rules: Record<string, string>;
+};
 type Req = { id: string; username: string; type: string; status: string; reason: string; createdAtMs: number };
 const call = httpsCallable<Record<string, unknown>, Record<string, unknown>>(functions, "verifyVipRequest");
 const rows = (raw: unknown): Req[] =>
@@ -38,6 +45,9 @@ export default function VerifyVipPage() {
   const [pending, setPending] = useState<Req[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
+  // 🏅 2026-12-09: this month's points (server) and what each request still needs
+  const [points, setPoints] = useState<Points | null>(null);
+  const [showRules, setShowRules] = useState(false);
 
   const reload = useCallback(async () => {
     let review = false;
@@ -47,6 +57,7 @@ export default function VerifyVipPage() {
       setVipUntil(Number(r.vipUntil || 0));
       setMine(rows(r.requests));
       review = r.canReview === true;
+      setPoints((r.points as Points) || null);
       setCanReview(review);
     } catch (e) {
       setMsg({ text: errText(e), error: true });
@@ -94,6 +105,11 @@ export default function VerifyVipPage() {
   const pendingVerified = mine.some((r) => r.type === "verified" && r.status === "pending");
   const pendingVip = mine.some((r) => r.type === "vip" && r.status === "pending");
   const vipOn = vipUntil > Date.now();
+  const gateLeft = (g?: Gate) => {
+    const p = g?.checks.find((c) => c.key === "pts");
+    const left = (p?.need || 0) - (p?.have || 0);
+    return left > 0 ? `🔒 ${left.toLocaleString("en-US")} points to go` : "🔒 Finish the list above";
+  };
 
   type Btn = { kind: "main"; text: string; color: string; working: boolean; onClick: () => void } | { kind: "plain" | "done"; text: string };
   const vBtn: Btn = loading
@@ -102,12 +118,16 @@ export default function VerifyVipPage() {
       ? { kind: "done", text: "✔ You are verified" }
       : pendingVerified
         ? { kind: "plain", text: "⏳ Request pending review" }
-        : { kind: "main", text: "✔ Apply for verification", color: BLUE, working: busy === "verified", onClick: () => apply("verified") };
+        : points && !points.verified.ok
+          ? { kind: "plain", text: gateLeft(points.verified) }
+          : { kind: "main", text: "✔ Apply for verification", color: BLUE, working: busy === "verified", onClick: () => apply("verified") };
   const pBtn: Btn = loading
     ? { kind: "plain", text: "Loading…" }
     : pendingVip
       ? { kind: "plain", text: "⏳ Request pending review" }
-      : vipOn
+      : points && !points.vip.ok
+        ? { kind: "plain", text: gateLeft(points.vip) }
+        : vipOn
         ? { kind: "main", text: `👑 VIP until ${when(vipUntil).split(" ·")[0]} · ask for more`, color: ORANGE, working: busy === "vip", onClick: () => apply("vip") }
         : { kind: "main", text: "👑 Request VIP", color: ORANGE, working: busy === "vip", onClick: () => apply("vip") };
 
@@ -146,6 +166,7 @@ export default function VerifyVipPage() {
       <div className="min-h-dvh pb-6" style={{ background: c.bg }}>
         <PeachHeader title="Verification & VIP" subtitle="miGlife reviews every request" />
         <div className="mx-auto max-w-2xl">
+          {points && <PointsCard p={points} showRules={showRules} onToggle={() => setShowRules((v) => !v)} card={c.card} shadow={c.shadow} ink={c.ink} />}
           <Card seal={<Seal color={BLUE} check />} title="Profile verification" text="Get the blue tick next to your name across the app." btn={vBtn} />
           <Card seal={<Seal color={ORANGE} />} title="VIP membership" text="Request VIP. On approval you get the VIP name for 30 days." btn={pBtn} />
           {msg && <p className="px-5 pt-3 text-[13px] font-semibold" style={{ color: msg.error ? RED : GREEN }}>{msg.text}</p>}
@@ -211,5 +232,68 @@ function Seal({ color, check }: { color: string; check?: boolean }) {
         <text x="24" y="29.5" textAnchor="middle" fontSize="15" fontWeight="900" fill="#2B1406">VIP</text>
       )}
     </svg>
+  );
+}
+
+/** 🏅 A: a ring to the blue tick and every condition ✓ / ✗ · B: "How do I earn points?" */
+function PointsCard({ p, showRules, onToggle, card, shadow, ink }: { p: Points; showRules: boolean; onToggle: () => void; card: string; shadow: string; ink: string }) {
+  const vNeed = Math.max(1, p.verified.checks.find((c) => c.key === "pts")?.need || 1);
+  const pNeed = Math.max(1, p.vip.checks.find((c) => c.key === "pts")?.need || 1);
+  const frac = Math.min(1, p.points / vNeed);
+  const R = 46, C = 2 * Math.PI * R;
+  const Row = ({ c }: { c: Check }) => (
+    <div className="flex items-center gap-2 py-1 text-[12.5px]">
+      <span className="font-black" style={{ color: c.ok ? GREEN : RED }}>{c.ok ? "✓" : "✗"}</span>
+      <span className="min-w-0 flex-1" style={{ color: ink }}>{c.label}</span>
+      <span className="whitespace-nowrap font-bold" style={{ color: c.ok ? GREEN : "#6E4122" }}>
+        {c.key === "photo" || c.key === "clean" ? (c.ok ? "done" : "not yet") : `${c.have.toLocaleString("en-US")} / ${c.need.toLocaleString("en-US")}`}
+      </span>
+    </div>
+  );
+  const now = new Date(Date.now() + 6 * 3600_000);
+  const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  return (
+    <div className="mx-4 mt-3.5 rounded-[20px] p-4" style={{ background: card, boxShadow: shadow }}>
+      <div className="relative mx-auto h-[120px] w-[120px]">
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden>
+          <circle cx="60" cy="60" r={R} fill="none" stroke="#F6E3D3" strokeWidth="14" />
+          <circle cx="60" cy="60" r={R} fill="none" stroke={BLUE} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${C * frac} ${C}`} />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-[22px] font-black" style={{ color: ink }}>{p.points.toLocaleString("en-US")}</span>
+          <span className="text-[11px]" style={{ color: "#6E4122" }}>/ {vNeed.toLocaleString("en-US")} pts</span>
+        </div>
+      </div>
+      <p className="mt-1.5 text-center text-[11.5px]" style={{ color: LABEL }}>{p.month} · today +{p.today} · resets on the 1st</p>
+      <p className="mt-2.5 text-[14.5px] font-extrabold" style={{ color: ink }}>✔ Blue tick needs</p>
+      {p.verified.checks.map((c) => <Row key={c.key} c={c} />)}
+      <p className="mt-2.5 text-[14.5px] font-extrabold" style={{ color: ink }}>👑 VIP needs</p>
+      <div className="mt-1.5 h-2.5 overflow-hidden rounded-md" style={{ background: "#F6E3D3" }}>
+        <div className="h-full rounded-md" style={{ width: `${Math.min(100, (p.points / pNeed) * 100)}%`, background: ORANGE }} />
+      </div>
+      {p.vip.checks.map((c) => <Row key={c.key} c={c} />)}
+      <button type="button" onClick={onToggle} className="mt-2.5 w-full rounded-[14px] py-2.5 text-[13.5px] font-bold" style={{ background: PENDING_BG, color: LABEL }}>
+        {showRules ? "▲ Hide" : "❓ How do I earn points?"}
+      </button>
+      {showRules && (
+        <div className="mt-2">
+          {["chat", "min", "gift", "game", "active", "penalty", "max"].map((k) =>
+            p.rules[k] ? (
+              <p key={k} className={`py-[3px] text-[12.5px] ${k === "max" ? "font-bold" : ""}`} style={{ color: k === "penalty" ? RED : ink }}>{p.rules[k]}</p>
+            ) : null
+          )}
+          <p className="mt-1.5 text-[11.5px]" style={{ color: "#6E4122" }}>
+            This month: 💬 {p.bySource.chat || 0} · ⏱ {p.bySource.min || 0} · 🎁 {p.bySource.gift || 0} · 🎮 {p.bySource.game || 0} · 🔥 {p.bySource.active || 0}
+            {(p.bySource.penalty || 0) < 0 ? ` · ${p.bySource.penalty}` : ""}
+          </p>
+          <p className="mt-2 text-[13.5px] font-bold" style={{ color: ink }}>🔥 Active days · {p.activeDays}</p>
+          <div className="mt-1.5 grid grid-cols-10 gap-1">
+            {Array.from({ length: days }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => (
+              <span key={d} className="h-4 rounded" style={{ background: p.activeMap[d] ? ORANGE : "#F6E3D3" }} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
