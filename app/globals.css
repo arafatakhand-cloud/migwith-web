@@ -2005,3 +2005,9 @@ html[data-theme="dark_night"] .reply-card { background: #242528 !important; }
 html[data-theme="dark_night"] .rooms-bg {
   background: #18191B !important;
 }
+
+/* ⭕ Lobby round stat buttons (2026-12-09): white circle, dark in Dark mode */
+.lobby-round-stat { background: #FFFFFF; }
+.lobby-round-label { color: #2B1406; }
+html[data-theme="dark_night"] .lobby-round-stat { background: #1E1F23; }
+html[data-theme="dark_night"] .lobby-round-label { color: #F1F1F3; }
