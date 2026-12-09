@@ -731,7 +731,7 @@ function StoryViewer({
           </span>
         )}
         {(current.url || current.sharedPost) && current.caption && (
-          <p className="story-glass pointer-events-none absolute bottom-[172px] left-6 right-6 rounded-2xl px-4 py-2.5 text-center text-[15px] font-bold text-white">{current.caption}</p>
+          <p className="story-caption pointer-events-none absolute bottom-[172px] left-6 right-6 whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-center text-[15px] font-bold text-white">{current.caption}</p>
         )}
 
         {/* below: mine = who saw it; theirs = quick replies, a message, reactions */}
