@@ -3641,6 +3641,16 @@ function gameBotLine(text: string): ReactNode | null {
       last = i + m[0].length;
     }
     parts.push(body.slice(last));
+    // 🏏 2026-12-09 (like the app, miglife picked J): the winner line on the game box's
+    // green with a gold rim — gold "Cricket Bot", white bold words, 🏆
+    if (/game over!/i.test(body) && / wins /i.test(body)) {
+      return (
+        <span className="block rounded-[14px] px-3 py-2" style={{ background: "linear-gradient(180deg,#2E7D32,#1B5E20)", border: "2px solid #D4B24C" }}>
+          <span className="font-bold" style={{ color: "#FFE082" }}>{name}</span>
+          <span className="font-extrabold" style={{ color: "#FFFFFF" }}>{body.replace(/^:\s*/, ": 🏆 ")}</span>
+        </span>
+      );
+    }
   } else parts.push(body);
   return (
     <>
