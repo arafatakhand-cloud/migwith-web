@@ -185,20 +185,26 @@ service cloud.firestore {
         && (name == owner || name in supers || (name in mods && !isSuperCaller));
     }
 
-    // 🔒 Room locked by an admin / mod (room_moderation/{room}.locked = true): only
-    // the app's admin/staff, the room's Owner, Super Mods and Mods may come in or
-    // write. Everyone else is refused by the server too (the app shows "locked").
+    // 🔒 Room locked (room_moderation/{room}.locked = true). Who may still come in / write
+    // (2026-12-07 — same list as the app's mayEnterLockedRoom and the VPS live chat):
+    //   PRIVATE room → only its Owner, Super Mods, Mods and miglife
+    //   PUBLIC room  → also the app's admin / staff / hidden founders
+    // Everyone else is refused by the server too (the app shows "locked").
     function roomLockedAgainstMe(room) {
       let m = /databases/$(database)/documents/room_moderation/$(room);
       let r = /databases/$(database)/documents/rooms/$(room);
+      let rd = exists(r) ? get(r).data : {};
+      let isUserRoom = rd.get("category", "") == "user"
+        && rd.get("privacy", "Private") != "Public";
+      let me = currentUsername().lower();
+      let roomStaff = rd.get("ownerUid", "") == request.auth.uid
+        || me in rd.get("superMods", [])
+        || me in rd.get("moderators", []);
       return exists(m)
         && get(m).data.get("locked", false) == true
-        && !isRoomModerator()
+        && !roomStaff
         && !isOwner()
-        && !(exists(r)
-             && (get(r).data.get("ownerUid", "") == request.auth.uid
-                 || currentUsername().lower() in get(r).data.get("superMods", [])
-                 || currentUsername().lower() in get(r).data.get("moderators", [])));
+        && (isUserRoom || !isRoomModerator());
     }
 
     function isRoomModerator() {
@@ -1652,12 +1658,14 @@ service cloud.firestore {
       // 🔒 SECURITY: a room's chat is readable ONLY by people IN the room (a
       // presence spot here). Out of the room (left, away too long, kicked,
       // banned) = nothing of it can be read, from any app or tool. The founder,
-      // admins and staff may be in a room invisibly (no spot), so they keep it.
+      // admins and staff may be in a room invisibly (no spot), so they keep it —
+      // except a LOCKED PRIVATE room (2026-12-07): only its Owner / Super Mods /
+      // Mods and miglife there.
       function inThisRoom() {
         return exists(/databases/$(database)/documents/room_presence/$(roomId)/users/$(request.auth.uid));
       }
       function roomReadOk() {
-        return inThisRoom() || isRoomModerator() || isOwner();
+        return inThisRoom() || isOwner() || (isRoomModerator() && !roomLockedAgainstMe(roomId));
       }
       allow read: if signedIn() && roomReadOk();
 
@@ -2217,11 +2225,12 @@ service cloud.firestore {
         return roomLevel() >= 10
           && roomId.size() >= 5
           && roomId.size() <= 15
+          // 🔤 English letters first, then only letters / digits (single spaces
+          // between words). No symbols like {{red|...}}, emoji or Bangla letters.
+          && roomId.matches('[A-Za-z][A-Za-z0-9]*( [A-Za-z0-9]+)*')
           && !isReservedRoomName()
           // Dirty room names are refused (same list as the app / server).
           && !roomId.lower().matches('.*(sex|porn|xxx|nude|naked|fuck|pussy|dick|boobs|horny|escort|chudi|choda|khanki|randi).*')
-          // only letters, or one letter then digits (e.g. Bandhu, a1234) — no spaces, marks or { } | < > [ ]
-          && roomId.matches('(\\p{L}{5,15}|\\p{L}[0-9]{4,14})')
           && d.keys().hasOnly([
             "name",
             "description",
@@ -2723,13 +2732,29 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 🛡 2026-12-08 (miglife): nobody can ADD an Admin / Staff / Founder to their
+    // block list. app_settings/unblockable { names } is written by the VPS
+    // (staff-blocks.js); taking a name OUT is always allowed.
+    function addsUnblockable() {
+      let cfg = /databases/$(database)/documents/app_settings/unblockable;
+      let before = resource == null ? [] : resource.data.get("names", []);
+      return exists(cfg)
+        && request.resource.data.names.toSet().difference(before.toSet())
+             .hasAny(get(cfg).data.get("names", []));
+    }
+
     match /user_blocks/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(["names", "updatedAt"])
         && request.resource.data.names is list
-        && request.resource.data.names.size() <= 1000;
+        && request.resource.data.names.size() <= 1000
+        && !addsUnblockable();
       allow delete: if false;
+    }
+
+    match /app_settings/unblockable {
+      allow read, write: if false;
     }
 
     // 🔒 Profile details (full name, birthday, bio, relationship, cover photo).
