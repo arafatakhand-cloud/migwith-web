@@ -89,6 +89,8 @@ export function TopBar() {
     // 📰 Feed is the first tab, before Lobby
     ...(uid ? ["/feed"] : []),
     "/",
+    // 💬 2026-12-09: the Rooms tab sits right after the Lobby (swipe Lobby ⇄ Rooms)
+    ...(uid ? ["/rooms"] : []),
     ...(swipePage ? [swipePage] : []),
     ...openRooms.map((r) => roomHref(r)),
     ...(swipeChat ? [swipeChat] : []),
