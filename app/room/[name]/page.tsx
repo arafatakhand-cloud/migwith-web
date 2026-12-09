@@ -3615,6 +3615,15 @@ function gameBotLine(text: string): ReactNode | null {
   const body = text.slice(name.length);
   const parts: ReactNode[] = [];
   if (name === "LowCard Bot") {
+    // 🃏 2026-12-09 (miglife): the winner line gets the same green card as Cricket
+    if (/game over!/i.test(body) && / WINS /.test(body)) {
+      return (
+        <span className="block rounded-[14px] px-3 py-2" style={{ background: "linear-gradient(180deg,#2E7D32,#1B5E20)", border: "2px solid #D4B24C" }}>
+          <span className="font-bold" style={{ color: "#FFE082" }}>{name}</span>
+          <span className="font-extrabold" style={{ color: "#FFFFFF" }}>{body.replace(/^:\s*/, ": 🏆 ")}</span>
+        </span>
+      );
+    }
     // "…: 10♥" — the card sits at the very end, glued to the last word.
     const m = body.match(/(10|[2-9JQKA])([♠♥♦♣])$/);
     if (m && m.index !== undefined) {
