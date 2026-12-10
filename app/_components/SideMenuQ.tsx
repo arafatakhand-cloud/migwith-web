@@ -70,34 +70,50 @@ export function QHeader({
       : p.includes("INVISIBLE") || p.includes("OFFLINE")
         ? ["#E5E7EB", "invisible"]
         : ["#7CFC9A", "online"];
+  // 🍑 C "White Card" (miglife 2026-12-10, like the app): on the peach, a small "MIGLIFE" label and
+  // a white card — photo as an orange rounded square, name, online · Level, ›, and the XP bar
+  const cardBg = dark ? "#2A2B30" : "#FFFFFF";
+  const cardInk = dark ? "#F1F1F3" : "#2B1406";
+  const cardSub = dark ? "#9CA3AF" : "#8A5A38";
+  const live = text === "online" ? "#22C55E" : dot;
   return (
-    <div className="px-[18px] pb-[18px] pt-[22px]" style={{ background: `linear-gradient(180deg,${c.headerTop},${c.headerBottom})`, borderRadius: "0 0 26px 26px" }}>
-      <div className="flex items-center gap-3.5">
-        <Link href="/profile/me" className="flex h-[62px] w-[62px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white text-[26px] font-black" style={{ border: "3px solid #FFD27A", color: "#B94F0B" }}>
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="h-full w-full object-cover" />
-          ) : (
-            (name.slice(0, 1) || "U").toUpperCase()
-          )}
-        </Link>
-        <div className="min-w-0 flex-1">
-          <Link href="/profile/me" data-notranslate className="block truncate text-[20px] font-extrabold" style={{ color: c.headerInk }}>{name || "User"}</Link>
-          <button type="button" onClick={onPresence} className="flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: c.headerInk }}>
-            <span className="h-2 w-2 rounded-full" style={{ background: dot }} />
-            {text}
-          </button>
-          <Link href="/profile/me" className="block text-[12.5px] font-semibold" style={{ color: c.headerSub }}>
-            ⭐ Level {lvl} · View profile ›
+    <div className="px-3 pb-3 pt-[18px]" style={{ background: `linear-gradient(180deg,${c.headerTop},${c.headerBottom})`, borderRadius: "0 0 26px 26px" }}>
+      <p className="mb-2 pl-1 text-[11px] font-extrabold tracking-[1.5px]" style={{ color: c.headerSub }}>MIGLIFE</p>
+      <div className="rounded-[18px] p-3 shadow-[0_3px_10px_-4px_rgba(200,112,48,.5)]" style={{ background: cardBg }}>
+        <div className="flex items-center gap-3">
+          <Link href="/profile/me" className="flex h-[54px] w-[54px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] text-[24px] font-black text-white" style={{ background: "linear-gradient(135deg,#F7913F,#C6520F)" }}>
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt="" className="h-full w-full object-cover" />
+            ) : (
+              (name.slice(0, 1) || "U").toUpperCase()
+            )}
           </Link>
+          <div className="min-w-0 flex-1">
+            <Link href="/profile/me" data-notranslate className="block truncate text-[18px] font-black" style={{ color: cardInk }}>{name || "User"}</Link>
+            <p className="flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: cardSub }}>
+              <button type="button" onClick={onPresence} className="flex items-center gap-1.5 font-semibold">
+                <span className="h-2 w-2 rounded-full" style={{ background: live }} />
+                {text}
+              </button>
+              <span>· ⭐ Level {lvl}</span>
+            </p>
+          </div>
+          <Link href="/profile/me" aria-label="View profile" className="text-[22px] font-bold text-[#B98A66]">›</Link>
         </div>
+        <Link href="/level" className="mt-2.5 block">
+          <span className="flex items-center gap-2">
+            <span className="text-[11px] font-black text-[#C2410C]">Lv {lvl}</span>
+            <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: dark ? "#3A3B40" : "#FFF1E4" }}>
+              <span className="block h-full rounded-full bg-gradient-to-r from-[#F7913F] to-[#E2621A]" style={{ width: `${Math.max(3, frac * 100)}%` }} />
+            </span>
+            <span className="text-[11px] font-black" style={{ color: cardSub }}>Lv {lvl + 1}</span>
+          </span>
+          <span className="mt-0.5 block text-center text-[11px] font-semibold" style={{ color: cardSub }}>
+            {xp.toLocaleString()} XP · {pct}%
+          </span>
+        </Link>
       </div>
-      <Link href="/level" className="relative mt-3.5 block h-[22px] overflow-hidden rounded-[11px]" style={{ background: dark ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.6)" }}>
-        {frac > 0 && <span className="absolute inset-y-0 left-0 rounded-[11px]" style={{ width: `${frac * 100}%`, background: "linear-gradient(90deg,#FFDB70,#FFC94D)" }} />}
-        <span className="absolute inset-0 flex items-center justify-center whitespace-nowrap text-[11px] font-bold" style={{ color: "#2B1406" }}>
-          Lv {lvl} · {xp.toLocaleString()} XP · {pct}% → Lv {lvl + 1}
-        </span>
-      </Link>
     </div>
   );
 }
