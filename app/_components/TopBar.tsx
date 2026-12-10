@@ -57,6 +57,8 @@ const PAGE_NAMES: [string, string][] = [
 ];
 
 export function TopBar() {
+  // 🌙 must stay the FIRST hook, before any early return (React error #310 otherwise)
+  const darkBar = useDarkTheme();
   const pathname = usePathname() || "/";
   const { user, loading, badges } = useSession();
   const [open, setOpen] = useState(false);
@@ -507,8 +509,7 @@ export function TopBar() {
   // 🎨 Modern Light / Dark: one flat brand blue (same as the app's top bar)
   // 🍑 2026-12-08 (like the app): the Peach light bar is orange, the open tab's name green
   // 🍑 C "Light Peach" (miglife 2026-12-10, like the app): a light peach bar with brown icons
-  // (dark mode keeps its black bar and white icons)
-  const darkBar = useDarkTheme();
+  // (dark mode keeps its black bar and white icons). darkBar is read at the top of TopBar.
   const barInk = darkBar ? "#FFFFFF" : "#5A2A0C";
   const colors: PillColors = {
     pillTop: "#FFFFFF",
