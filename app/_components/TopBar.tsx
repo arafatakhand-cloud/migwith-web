@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PRESENCE_HEARTBEAT_MS, roomHref, roomListName } from "../../lib/rooms";
 import { touchOpenRooms, useOpenRooms } from "../../lib/openRooms";
+import { useOpenChats } from "../../lib/openChats";
 import { useGlowingRoomTabs } from "../../lib/roomTabGlow";
 import { useSession } from "./AppSession";
 import { HeaderAuth } from "./AuthControls";
@@ -67,6 +68,8 @@ export function TopBar() {
 
   // Rooms you are in: one tab each, like the app.
   const openRooms = useOpenRooms(uid);
+  // 💬 open private chats stay as tabs (like the app) until closed
+  const savedChats = useOpenChats(uid);
   const currentRoom = pathname.startsWith("/room/") ? decodeURIComponent(pathname.slice("/room/".length)) : null;
   // 🔦 open room tabs with something new in them glow red ⇄ green
   const glowingRooms = useGlowingRoomTabs(uid, openRooms, currentRoom);
@@ -84,6 +87,9 @@ export function TopBar() {
   // so on Alerts etc. a swipe did nothing.)
   const router = useRouter();
   const swipeChat = pathname.startsWith("/chat/") ? pathname : null;
+  const chatHere = swipeChat ? decodeURIComponent(swipeChat.slice("/chat/".length)) : "";
+  const openChats = chatHere && !savedChats.some((f) => f.toLowerCase() === chatHere.toLowerCase()) ? [...savedChats, chatHere] : savedChats;
+  const chatHref = (f: string) => `/chat/${encodeURIComponent(f)}`;
   const swipePage =
     !swipeChat && !pathname.startsWith("/room/") && pathname !== "/" && pathname !== "/rooms" && pathname !== "/feed" && PAGE_NAMES.some(([p]) => pathname.startsWith(p))
       ? pathname
@@ -96,7 +102,7 @@ export function TopBar() {
     ...(uid ? ["/rooms"] : []),
     ...(swipePage ? [swipePage] : []),
     ...openRooms.map((r) => roomHref(r)),
-    ...(swipeChat ? [swipeChat] : []),
+    ...openChats.map(chatHref),
   ];
   const here = currentRoom ? roomHref(currentRoom) : pathname;
   const orderRef = useRef({ order, here });
@@ -465,7 +471,14 @@ export function TopBar() {
       alert: glowingRooms.has(r),
       notranslate: true,
     })),
-    ...(chatWith ? [{ key: `c_${chatWith}`, glyph: "list" as const, label: chatWith, selected: true, notranslate: true }] : []),
+    ...openChats.map((f) => ({
+      key: `c_${f}`,
+      glyph: "list" as const,
+      label: f,
+      selected: !!chatWith && f.toLowerCase() === chatWith.toLowerCase(),
+      href: chatHref(f),
+      notranslate: true,
+    })),
   ];
   // 🔔 something new (alerts / messages / requests): the ☰ glows red ⇄ green —
   // it is always on screen, unlike the Lobby tab that slides away.

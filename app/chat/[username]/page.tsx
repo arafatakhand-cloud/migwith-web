@@ -36,6 +36,7 @@ import type { PickedSticker } from "../../../lib/stickers";
 import { GiftPanel, loadGiftCatalog, type Gift } from "../../_components/GiftPanel";
 import { previousPath } from "../../../lib/navHistory";
 import { BackButton } from "../../_components/BackButton";
+import { addOpenChat, removeOpenChat } from "../../../lib/openChats";
 import { useDarkTheme } from "../../_components/SideMenuQ";
 import { ReactionShakeEmoji } from "../../_components/ReactionShakeEmoji";
 import { chatPx, useChatTextSize } from "../../../lib/chatTextSize";
@@ -106,6 +107,10 @@ export default function PrivateChatPage() {
   // 🍑 A "Peach Cream" (miglife 2026-12-10, like the app): light mode only — dark / Classic keep theirs
   const darkUi = useDarkTheme();
   const peach = !classic && !darkUi;
+  // 💬 this chat stays as a tab in the top bar until it is closed (like the app)
+  useEffect(() => {
+    if (user && friend && username && friend.toLowerCase() !== username.toLowerCase()) addOpenChat(user.uid, friend);
+  }, [user, friend, username]);
   const [messages, setMessages] = useState<PrivateMessage[]>([]);
   // 😊 emotes open under the input bar (like the app's emoji box)
   const [emoteSlot, setEmoteSlot] = useState<HTMLDivElement | null>(null);
@@ -516,6 +521,11 @@ export default function PrivateChatPage() {
     if (prev && !prev.startsWith("/chat/")) router.back();
     else router.replace("/messages");
   };
+  // 🚪 ⋮ → Close Chat: the tab goes away too (← only goes back; the tab stays, like the app)
+  const closeChat = () => {
+    if (user && friend) removeOpenChat(user.uid, friend);
+    leaveChat();
+  };
 
   const status = lastSeenLabel(Math.max(friendLastActive, friendLiveAt[friend.toLowerCase()] || 0));
   const online = status === "Online";
@@ -527,7 +537,7 @@ export default function PrivateChatPage() {
     ["💰", "Send Credit", () => router.push(`/wallet?to=${encodeURIComponent(friend)}`)],
     blocked ? ["✓", `Unblock ${friend}`, () => setBlock(false)] : ["🚫", `Block ${friend}`, () => setBlock(true)],
     ["🚩", `Report ${friend}`, () => openReport({ kind: "user", targetUsername: friend })],
-    ["🚪", "Close Chat", leaveChat],
+    ["🚪", "Close Chat", closeChat],
   ];
 
   return (
