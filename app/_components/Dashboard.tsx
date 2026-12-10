@@ -415,6 +415,7 @@ export function Dashboard() {
           unreadEmails={badges.emails}
           unreadAlerts={badges.alerts}
           unreadChats={badges.messages}
+          unreadRequests={badges.requests}
           search={friendSearch}
           onSearch={setFriendSearch}
           onStatus={() => {
