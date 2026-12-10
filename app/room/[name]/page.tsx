@@ -4299,6 +4299,9 @@ function MessageRow({
   const isRoomLine =
     senderName.toLowerCase() === roomName.toLowerCase() &&
     !((m.type === "chat" || m.type === "image" || m.type === "voice" || m.type === "video" || m.type === "sticker") && !!m.senderUid && m.senderUid !== "system");
+  // 👤 C "Avatar Rows" (miglife 2026-12-10, like the app): other people's lines get a letter
+  // circle in their colour, the name on top and the words under it (Classic keeps "name: text")
+  const avatarRow = !classic && !rightSide && !mine && !isRoomLine && !!senderName && !/bot$/i.test(senderName) && m.type !== "gift";
   // my own line shows my name too (miglife / VIP / 🎂 birthday colour)
   const ownNameShown = rightSide && !isRoomLine && !!senderName && special.has(senderName);
   // Swipe right on someone else's message (not bots, not in game rooms) to reply to it.
@@ -4392,7 +4395,7 @@ function MessageRow({
           } ${
             // 🎨 flat text: no bubble, no 3D / 6D layers
             !isRoomLine && m.type !== "sticker" && m.type !== "gift" ? "px-1 py-0.5" : ""
-          }`}
+          } ${avatarRow ? "!pl-9" : ""}`}
           style={{
             fontSize: fontPx,
             ...(mentionsMe ? { background: "rgba(255, 138, 0, 0.14)" } : {}),
@@ -4470,9 +4473,18 @@ function MessageRow({
           {/* own line WITH the name (miglife / VIP / birthday colour): the time
               sits on the left of the name — "8:50 PM pro: hi" */}
           {rightSide && !ownWraps && ownNameShown && m.type !== "image" && m.type !== "voice" && stampFront}
+          {avatarRow && (
+            <span
+              aria-hidden
+              className="absolute left-1 top-1 flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-black text-white"
+              style={{ background: special.has(senderName) ? "#F2711C" : roomRoleColor(senderName, m.createdAtMs) }}
+            >
+              {(senderName.match(/[\p{L}\p{N}]/u)?.[0] || "?").toUpperCase()}
+            </span>
+          )}
           {(!rightSide && (!mine || classic) || (!isRoomLine && special.has(senderName))) && senderName && (
             <span
-              className={`mr-1 font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && roomRoleColor(senderName, m.createdAtMs).toUpperCase() === "#F39C12" ? "admin-edge" : ""}`}
+              className={`${avatarRow ? "block text-[0.86em]" : "mr-1"} font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && roomRoleColor(senderName, m.createdAtMs).toUpperCase() === "#F39C12" ? "admin-edge" : ""}`}
               style={isRoomLine ? { color: ROOM_ORANGE } : ({ "--name-dark": roomRoleColor(senderName, m.createdAtMs), "--name-light": inkOnWhite(roomRoleColor(senderName, m.createdAtMs)) } as React.CSSProperties)}
               onClick={isRoomLine || m.local ? undefined : () => onMention(senderName)}
             >
@@ -4481,7 +4493,7 @@ function MessageRow({
               ) : (
                 brandMiglife(senderName)
               )}
-              :
+              {avatarRow ? "" : ":"}
             </span>
           )}
           {m.type === "image" && m.imageUrl ? (
