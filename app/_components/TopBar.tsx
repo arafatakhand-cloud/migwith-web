@@ -26,6 +26,7 @@ import {
   swipeState,
 } from "./SwipeBody";
 import { PillGlyphIcon, PillTabStrip, type PillColors, type PillTabItem } from "./PillTabs";
+import { useDarkTheme } from "./SideMenuQ";
 
 // The app's top bar: ☰ menu and the pill tab strip (Lobby, Rooms, the page you
 // are on, the open rooms, an open chat) — only the open tab shows its name.
@@ -505,12 +506,16 @@ export function TopBar() {
   // ☰ button, and white icons with the open tab as a white pill, its name blue.
   // 🎨 Modern Light / Dark: one flat brand blue (same as the app's top bar)
   // 🍑 2026-12-08 (like the app): the Peach light bar is orange, the open tab's name green
+  // 🍑 C "Light Peach" (miglife 2026-12-10, like the app): a light peach bar with brown icons
+  // (dark mode keeps its black bar and white icons)
+  const darkBar = useDarkTheme();
+  const barInk = darkBar ? "#FFFFFF" : "#5A2A0C";
   const colors: PillColors = {
     pillTop: "#FFFFFF",
     pillBottom: "#FFFFFF",
     pillText: "#1E6E54",
-    idleIcon: "#FFFFFF",
-    idleTile: "#C85A10",
+    idleIcon: barInk,
+    idleTile: darkBar ? "#C85A10" : "#FFCFAA",
     activeIcon: "#1E6E54",
   };
   return (
@@ -518,15 +523,15 @@ export function TopBar() {
       <div className="topbar-6d-wrap">
       <div
         className="topbar-6d flex items-center px-2 py-1.5 sm:px-4"
-        style={{ background: "linear-gradient(90deg,#F2711C,#B94F0B)" }}
+        style={{ background: "linear-gradient(90deg,#FFD9BC,#FFC59A)" }}
       >
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Menu"
-          className={`glass-shine btn-6d mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/[0.18] lg:hidden ${
-            hasUnread ? "pill-alert-blink" : "text-white"
-          }`}
+          className={`glass-shine btn-6d mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border lg:hidden ${
+            darkBar ? "border-white/35 bg-white/[0.18]" : "border-[#5A2A0C]/20 bg-white/60"
+          } ${hasUnread ? "pill-alert-blink" : darkBar ? "text-white" : "text-[#5A2A0C]"}`}
         >
           <PillGlyphIcon glyph="menu" selected={false} tile="#FFFFFF" />
         </button>
