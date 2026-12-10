@@ -616,8 +616,9 @@ export default function PrivateChatPage() {
               quote = body.slice(2, body.indexOf("\n"));
               body = body.slice(body.indexOf("\n") + 1);
             }
-            const ink = mineRight && !barePic ? "text-white" : peach ? "text-[#2B1406]" : "text-[#12233F]";
-            const sub = mineRight && !barePic ? "text-white/75" : peach ? "text-[#8A5A38]" : "text-[#6D7A90]";
+            // 🍑 C "Cream" (miglife 2026-12-10): my bubble is a light cream with brown words
+            const ink = peach ? "text-[#2B1406]" : mineRight && !barePic ? "text-white" : "text-[#12233F]";
+            const sub = peach ? "text-[#8A5A38]" : mineRight && !barePic ? "text-white/75" : "text-[#6D7A90]";
             // 📞 a call line ("📞 Audio call · 3:24" / "📞 Missed audio call"), in the middle
             if (m.type === "call") {
               const missed = /missed|declined/i.test(m.text);
@@ -747,7 +748,7 @@ export default function PrivateChatPage() {
                         ? "max-w-[260px]"
                         : mine
                           ? peach
-                            ? "max-w-[260px] rounded-[18px] rounded-br-[4px] bg-gradient-to-br from-[#F7913F] to-[#E2621A] px-3.5 py-2.5 shadow-[0_2px_6px_rgba(226,98,26,.25)]"
+                            ? "max-w-[260px] rounded-[18px] rounded-br-[4px] border border-[#F6D2B4] bg-[#FFEBDB] px-3.5 py-2.5 shadow-[0_2px_6px_-3px_rgba(200,112,48,.4)]"
                             : "max-w-[260px] rounded-[18px] rounded-br-[4px] bg-gradient-to-br from-[#14B88F] to-[#2C9BEA] px-3.5 py-2.5 shadow-[0_2px_6px_rgba(20,140,160,.25)]"
                           : "max-w-[260px] rounded-[18px] rounded-bl-[4px] bg-white px-3.5 py-2.5 shadow-[0_1px_3px_rgba(11,42,91,.10)]"
                   }`}
@@ -759,7 +760,7 @@ export default function PrivateChatPage() {
                     </p>
                   )}
                   {quote && (
-                    <p className={`mb-1.5 line-clamp-2 rounded-lg px-2 py-1 text-xs ${mineRight ? "bg-white/20 text-white/90" : peach ? "bg-[#F2711C]/10 text-[#2B1406]/85" : "bg-[#14B88F]/10 text-[#12233F]/85"}`}>
+                    <p className={`mb-1.5 line-clamp-2 rounded-lg px-2 py-1 text-xs ${peach ? "bg-[#F2711C]/10 text-[#2B1406]/85" : mineRight ? "bg-white/20 text-white/90" : "bg-[#14B88F]/10 text-[#12233F]/85"}`}>
                       {quote}
                     </p>
                   )}
@@ -786,7 +787,7 @@ export default function PrivateChatPage() {
                     <StickerImg url={m.imageUrl} className="h-28 w-28 object-contain" />
                   ) : m.type === "voice" && m.audioUrl ? (
                     <div className="flex items-center gap-2 py-0.5" onClick={(e) => e.stopPropagation()}>
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base ${mineRight ? "bg-white/20" : "bg-[#1F63C4]/10"}`}>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base ${peach ? "bg-[#F2711C]/10" : mineRight ? "bg-white/20" : "bg-[#1F63C4]/10"}`}>
                         🎤
                       </span>
                       <audio controls preload="metadata" src={m.audioUrl} className="h-9 w-[200px] max-w-full" />
@@ -800,7 +801,7 @@ export default function PrivateChatPage() {
                       onClick={(e) => e.stopPropagation()}
                       className="flex items-center gap-2.5 py-0.5"
                     >
-                      <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-lg ${mineRight ? "bg-white/20" : "bg-[#1F63C4]/10"}`}>
+                      <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-lg ${peach ? "bg-[#F2711C]/10" : mineRight ? "bg-white/20" : "bg-[#1F63C4]/10"}`}>
                         📎
                       </span>
                       <span className="min-w-0 max-w-[170px]">
