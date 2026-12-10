@@ -2011,3 +2011,7 @@ html[data-theme="dark_night"] .rooms-bg {
 .lobby-round-label { color: #2B1406; }
 html[data-theme="dark_night"] .lobby-round-stat { background: #1E1F23; }
 html[data-theme="dark_night"] .lobby-round-label { color: #F1F1F3; }
+
+/* 🔥 Super Combo: gifts flying up during the count-up show */
+@keyframes comboFly { 0% { transform: translateY(40px) scale(.6) rotate(-20deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-120px) scale(1.15) rotate(20deg); opacity: 0; } }
+.combo-fly { animation: comboFly 1.6s ease-out infinite; }
