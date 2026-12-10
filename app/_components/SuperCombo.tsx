@@ -28,6 +28,16 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // 🙏 one thanks per combo (2026-12-10, miglife): once sent, the button goes away (kept in this browser)
+  const thanksKey = `migwith.comboThanks.${c.id}`;
+  const [thanked, setThanked] = useState(false);
+  useEffect(() => {
+    try {
+      setThanked(localStorage.getItem(thanksKey) === "1");
+    } catch {
+      /* storage blocked */
+    }
+  }, [thanksKey]);
   const open = c.joinUntil > now;
   useEffect(() => {
     if (!open) return;
@@ -49,7 +59,16 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
       setBusy(false);
     }
   };
-  const thanks = () => window.dispatchEvent(new CustomEvent("migwith:combo-thanks", { detail: { to: c.from, gift: c.giftName, count: c.count } }));
+  const thanks = () => {
+    if (thanked) return;
+    setThanked(true);
+    try {
+      localStorage.setItem(thanksKey, "1");
+    } catch {
+      /* storage blocked */
+    }
+    window.dispatchEvent(new CustomEvent("migwith:combo-thanks", { detail: { to: c.from, gift: c.giftName, count: c.count } }));
+  };
   const team = c.joiners.length;
   return (
     <div className="my-1 rounded-[18px] p-[2px]" style={{ background: t.border }}>
@@ -79,7 +98,7 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
             {err && <p className="mt-1 text-[11px] font-bold text-[#D32F2F]">{err}</p>}
           </div>
         )}
-        {isReceiver && (
+        {isReceiver && !thanked && (
           <div className="mt-2 flex justify-end">
             <button type="button" onClick={thanks} className="rounded-full bg-[#E7F8EF] px-3 py-1 text-[12px] font-extrabold text-[#0F8A55]">🙏 Say thanks</button>
           </div>
