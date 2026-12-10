@@ -186,6 +186,7 @@ import { GiftImg } from "../../_components/GiftImg";
 import { useBlockSets } from "../../../lib/blocks";
 import { flashToast } from "../../../lib/flashToast";
 import { onRoomSoundLine, previewSound, setSoundsMuted, soundsMuted } from "../../../lib/soundMig";
+import { ComboCard, ComboShow, LegendComboBanner } from "../../_components/SuperCombo";
 
 // 🔒 Same words as the app's toasts for a locked room / a level too low.
 const ROOM_LOCKED_MSG = "This room is locked by an admin/mod.";
@@ -874,6 +875,22 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
             soundUrl: String(d.get("soundUrl") || ""),
             giftName: String(d.get("giftName") || ""),
             moderationColor: String(d.get("moderationColor") || ""),
+            ...(d.get("type") === "combo"
+              ? {
+                  combo: {
+                    id: String(d.get("comboId") || ""),
+                    count: Number(d.get("count") || 0),
+                    tier: String(d.get("tier") || "bronze"),
+                    icon: String(d.get("giftIcon") || "🎁"),
+                    imageUrl: String(d.get("giftImageUrl") || ""),
+                    giftName: String(d.get("giftName") || ""),
+                    from: String(d.get("fromUsername") || d.get("sender") || ""),
+                    to: String(d.get("toUsername") || ""),
+                    joiners: ((d.get("joiners") as unknown[]) || []).map(String),
+                    joinUntil: Number(d.get("joinUntil") || 0),
+                  },
+                }
+              : {}),
             reactions: Object.fromEntries(
               Object.entries((d.get("reactions") || {}) as Record<string, unknown>)
                 .map(([e, uids]) => [e, Array.isArray(uids) ? uids.filter((u): u is string => typeof u === "string") : []] as const)
@@ -892,6 +909,25 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       }
     );
   }, [user, roomName, chatRetry]);
+
+  // 🔥 Super Combo "🙏 Say thanks" → a normal chat line from me
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ to: string; gift: string; count: number }>).detail;
+      if (!user || !profile || !d?.to) return;
+      void addDoc(collection(db, "room_messages", roomName, "messages"), {
+        text: `${profile.username}: 🙏 Thanks @${d.to} for the ${d.gift} ×${d.count} combo! 🔥`,
+        type: "chat",
+        sender: profile.username,
+        senderUid: user.uid,
+        giftName: "",
+        createdAt: serverTimestamp(),
+        clientCreatedAt: Date.now(),
+      }).catch(() => {});
+    };
+    window.addEventListener("migwith:combo-thanks", h);
+    return () => window.removeEventListener("migwith:combo-thanks", h);
+  }, [user, profile, roomName]);
 
   // Who is in the room.
   useEffect(() => {
@@ -2766,6 +2802,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   // 👉 2026-11-25: my own lines on the right, everyone else's on the left (not in the Classic style)
                   mineRight={!classic}
                   roomName={roomName}
+                  myName={myName}
                   gameRoom={gameRoom}
                   colorOf={colorOf}
                   roomRoleColor={roomRoleColor}
@@ -3147,6 +3184,9 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         </div>
       </div>
 
+      {/* 🔥 Super Combo: the count-up show for a new combo, and the LEGEND banner */}
+      <ComboShow messages={messages} />
+      <LegendComboBanner />
       {/* 🚪 (2026-11) taken out of the room: no gift panel — the "You are not in this room" page shows instead */}
       {giftTarget !== null && !autoLeft && (
         <GiftPanel
@@ -3895,7 +3935,10 @@ function MessageRow({
   onShowReactors,
   mentionsMe = false,
   onQuoteJump,
+  myName = "",
 }: {
+  /** 🔥 my own name (Super Combo: Join / Say thanks) */
+  myName?: string;
   /** ↩ 2026-12-03: tap a reply's quote → the chat scrolls to the original line, which glows */
   onQuoteJump?: (author: string, snippet: string) => void;
   m: ChatMessage;
@@ -4140,6 +4183,30 @@ function MessageRow({
         {withEmotes(brandMiglife(c > 0 ? `${m.text.slice(0, c).trim()} ${m.text.slice(c + 1).trimStart()}` : m.text), fontPx)}
         {stamp}
       </p>
+    );
+  }
+
+  // 🔥 Super Combo card (reactions work like a gift line)
+  if (m.type === "combo" && m.combo) {
+    const canReact = !m.local && !!m.id;
+    return (
+      <div className="relative" style={{ WebkitTouchCallout: canReact ? "none" : undefined }} {...holdFor(canReact)}>
+        {picker && (
+          <ReactionPicker
+            mineSide={false}
+            reactions={m.reactions || {}}
+            myUid={myUid}
+            copyText=""
+            onPick={(e) => {
+              setPicker(false);
+              onReact(e);
+            }}
+            onClose={() => setPicker(false)}
+          />
+        )}
+        <ComboCard c={m.combo} roomName={roomName} myName={myName} time={time} />
+        {reactionRow(false)}
+      </div>
     );
   }
 

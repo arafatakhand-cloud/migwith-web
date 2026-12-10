@@ -18,15 +18,15 @@ import { useDarkTheme } from "./SideMenuQ";
 export type DItem = { title: string; subtitle: string; href: string; icon: string };
 
 const PLAY = ["Daily Spin", "Play Zone"];
-const CONTESTS = ["Luxury Festival", "Gift Contest", "Ludo Contest", "Game Contest", "Lucky User"];
+const CONTESTS = ["Luxury Festival", "Gift Contest", "Combo King", "Ludo Contest", "Game Contest", "Lucky User"];
 // 2026-12-09: Season Pass and Daily Missions removed (miglife)
 const PROGRESS = ["Leader Board", "Verification & VIP"];
 const SHOP = ["Gift Gallery", "VIP Subscription", "Style Studio", "Entry Effects", "Music Library", "Sticker Store", "FeelMig", "SoundMig", "Supporters Badge"];
 const COMMUNITY = ["Announcements", "Feed", "Community", "miGlife Partner"];
-const LIVE = new Set(["Luxury Festival", "Gift Contest", "Ludo Contest", "Game Contest", "Lucky User"]);
+const LIVE = new Set(["Luxury Festival", "Gift Contest", "Combo King", "Ludo Contest", "Game Contest", "Lucky User"]);
 const TILE: Record<string, string> = {
   "Daily Spin": "#A855F7", "Play Zone": "#E53935", "Luxury Festival": "#E3A21A", "Gift Contest": "#D62F2F",
-  "Ludo Contest": "#2F6FD6", "Game Contest": "#2F6FD6", "Lucky User": "#2E9E4F", "Season Pass": "#EA6A2A",
+  "Ludo Contest": "#2F6FD6", "Game Contest": "#2F6FD6", "Lucky User": "#2E9E4F", "Combo King": "#E0452B", "Season Pass": "#EA6A2A",
   "Daily Missions": "#2F6FD6", "Leader Board": "#B8860B", "Gift Gallery": "#D62F2F", "VIP Subscription": "#8B3FC8",
   "Style Studio": "#1E88A8", "Entry Effects": "#EA6A2A", "Music Library": "#7B4FD6", "Sticker Store": "#2E9E4F",
   FeelMig: "#2F6FD6", SoundMig: "#128A6A", "Supporters Badge": "#3A3A3A", Announcements: "#2F6FD6", Feed: "#2F6FD6",
@@ -34,7 +34,7 @@ const TILE: Record<string, string> = {
 };
 const SHORT: Record<string, string> = {
   "Daily Spin": "Spin every day", "Play Zone": "Ludo, Lowcard & more", "Luxury Festival": "Top Players by Spend",
-  "Gift Contest": "Top Gifters", "Ludo Contest": "Top Ludo winners", "Game Contest": "Top game winners", "Lucky User": "Every 3 hrs · top chatter",
+  "Gift Contest": "Top Gifters", "Ludo Contest": "Top Ludo winners", "Game Contest": "Top game winners", "Lucky User": "Every 3 hrs · top chatter", "Combo King": "Today's top Super Combo",
 };
 
 function colors(dark: boolean) {
@@ -171,7 +171,7 @@ function Square({ title, size }: { title: string; size: number }) {
 
 const ICON: Record<string, string> = {
   "Daily Spin": "dice", "Play Zone": "game", "Ludo Contest": "game", "Game Contest": "game", "Luxury Festival": "diamond",
-  "Gift Contest": "gift", "Gift Gallery": "gift", "Lucky User": "clover", "Season Pass": "ticket", "Daily Missions": "target",
+  "Gift Contest": "gift", "Gift Gallery": "gift", "Lucky User": "clover", "Combo King": "trophy", "Season Pass": "ticket", "Daily Missions": "target",
   "Leader Board": "trophy", "VIP Subscription": "crown", "Style Studio": "brush", "Entry Effects": "sparkle",
   "Music Library": "music", "Sticker Store": "image", FeelMig: "chat", SoundMig: "wave", "Supporters Badge": "shield",
   Announcements: "megaphone", Feed: "doc", Community: "users", "miGlife Partner": "handshake", "Verification & VIP": "verified",

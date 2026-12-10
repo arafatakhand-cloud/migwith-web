@@ -483,6 +483,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 🔥 2026-12-10 Super Combo: today's Combo King list and the LEGEND banner —
+    // read by everyone signed in, written only by the server (sendGift / joinCombo).
+    match /combo_daily/{day} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /app_settings/combo_banner {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // 🌈 2026-12-10: IDs with miGlife's moving rainbow name (Secret → miGlife Rainbow names).
     // Everyone signed in reads it; only miglife / a founder with the VIP permission writes it.
     match /app_settings/rainbow_names {
