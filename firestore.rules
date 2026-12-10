@@ -483,6 +483,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 🌈 2026-12-10: IDs with miGlife's moving rainbow name (Secret → miGlife Rainbow names).
+    // Everyone signed in reads it; only miglife / a founder with the VIP permission writes it.
+    match /app_settings/rainbow_names {
+      allow read: if signedIn();
+      allow create, update: if founderHas("vip")
+        && request.resource.data.keys().hasOnly(["names", "updatedAt"])
+        && request.resource.data.names is list
+        && request.resource.data.names.size() <= 200;
+      allow delete: if false;
+    }
+
     // 🌈 VIP Subscription: price + where to pay (written by founderSpecialColor).
     match /app_settings/special_color {
       allow read: if signedIn();

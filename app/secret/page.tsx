@@ -426,6 +426,7 @@ export default function SecretPage() {
           { icon: "⛔", label: "Suspend ID", hint: "Stop an ID from logging in · or bring it back", tint: "#C62828", href: "/secret/suspend", ok: f.isMigwith || f.can("ip_monitor") },
           { icon: "🗑", label: "Delete Account", hint: "For a “Delete my account” email · deleted after 7 days", tint: "#E53935", key: "delete_account", ok: f.can("delete_account") },
           { icon: "✔", label: "Verified", hint: "Give or remove the ✔ tick by MIG ID", tint: "#1D9BF0", href: "/secret/verified", ok: f.can("verified") },
+          { icon: "🌈", label: "miGlife Rainbow names", hint: "Give an ID miGlife's moving rainbow name", tint: "#E91E63", href: "/secret/rainbow-names", ok: f.can("vip") },
         ],
       ],
       [
