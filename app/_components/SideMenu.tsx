@@ -250,7 +250,7 @@ export function MenuPanel() {
           </QGroup>
         </div>
         <div className="pb-1.5 pt-2.5 text-center">
-          <p className="text-[12px] font-extrabold" style={{ color: qColors(dark).headerTop }}>miGlife</p>
+          <p className="text-[12px] font-extrabold" style={{ color: dark ? qColors(dark).headerTop : "#F2711C" }}>miGlife</p>
           <p className="text-[10px]" style={{ color: qColors(dark).muted }}>Web · web.miglife.app</p>
         </div>
       </div>

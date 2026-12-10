@@ -44,8 +44,11 @@ export function qColors(dark: boolean) {
     label: dark ? "#9CA3AF" : "#8A5A38",
     chevron: dark ? "#6B7280" : "#B98A66",
     selectedBg: dark ? "#2A2420" : "#FFF1E4",
-    headerTop: dark ? "#D9620F" : "#F2711C",
-    headerBottom: dark ? "#8E3C08" : "#B94F0B",
+    // 🍑 C "Light Peach" (2026-12-10, like the app): a light peach header with brown words
+    headerTop: dark ? "#D9620F" : "#FFD9BC",
+    headerBottom: dark ? "#8E3C08" : "#FFC59A",
+    headerInk: dark ? "#FFFFFF" : "#5A2A0C",
+    headerSub: dark ? "#FFF1E4" : "#8A4A1E",
   };
 }
 
@@ -79,17 +82,17 @@ export function QHeader({
           )}
         </Link>
         <div className="min-w-0 flex-1">
-          <Link href="/profile/me" data-notranslate className="block truncate text-[20px] font-extrabold text-white">{name || "User"}</Link>
-          <button type="button" onClick={onPresence} className="flex items-center gap-1.5 text-[13px] font-semibold text-white">
+          <Link href="/profile/me" data-notranslate className="block truncate text-[20px] font-extrabold" style={{ color: c.headerInk }}>{name || "User"}</Link>
+          <button type="button" onClick={onPresence} className="flex items-center gap-1.5 text-[13px] font-semibold" style={{ color: c.headerInk }}>
             <span className="h-2 w-2 rounded-full" style={{ background: dot }} />
             {text}
           </button>
-          <Link href="/profile/me" className="block text-[12.5px] font-semibold" style={{ color: "#FFF1E4" }}>
+          <Link href="/profile/me" className="block text-[12.5px] font-semibold" style={{ color: c.headerSub }}>
             ⭐ Level {lvl} · View profile ›
           </Link>
         </div>
       </div>
-      <Link href="/level" className="relative mt-3.5 block h-[22px] overflow-hidden rounded-[11px]" style={{ background: "rgba(255,255,255,.25)" }}>
+      <Link href="/level" className="relative mt-3.5 block h-[22px] overflow-hidden rounded-[11px]" style={{ background: dark ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.6)" }}>
         {frac > 0 && <span className="absolute inset-y-0 left-0 rounded-[11px]" style={{ width: `${frac * 100}%`, background: "linear-gradient(90deg,#FFDB70,#FFC94D)" }} />}
         <span className="absolute inset-0 flex items-center justify-center whitespace-nowrap text-[11px] font-bold" style={{ color: "#2B1406" }}>
           Lv {lvl} · {xp.toLocaleString()} XP · {pct}% → Lv {lvl + 1}
