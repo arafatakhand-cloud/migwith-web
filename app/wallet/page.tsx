@@ -57,7 +57,7 @@ const transferCoins = httpsCallable<{ toUid: string; amount: number; operationId
 
 
 type ActCat = "gifts" | "games" | "transfers" | "others";
-type Item = { key: string; timeMs: number; title: string; amount: number; icon: string; gift?: boolean; cat?: ActCat; round?: Round };
+type Item = { key: string; timeMs: number; title: string; amount: number; icon: string; gift?: boolean; cat?: ActCat; round?: Round; refund?: boolean };
 // 🎲 One game round in Activity (C, miglife 2026-12-04), the same as the app's WalletRound
 type Round = { game: string; number: number; bets: [string, number][]; win: number; refund: number; winners: string[]; bidCount: number };
 
@@ -250,7 +250,9 @@ function txItem(id: string, t: DocumentData): Item | null {
             : amount >= 0
               ? "↙"
               : "↗";
-  return { key: id, timeMs: time, title, amount, icon, cat: txCat(type, source) };
+  // 🔄 2026-12-10 (miglife): a GAME refund gives a bet back — not income, it comes off "Out"
+  const refund = type === "refund" && source !== "room_park" && (round > 0 || (source !== "" && source !== "color"));
+  return { key: id, timeMs: time, title, amount, icon, cat: txCat(type, source), refund };
 }
 
 export default function WalletPage() {
@@ -488,16 +490,22 @@ export default function WalletPage() {
   const summary = useMemo(() => {
     let inSum = 0;
     let outSum = 0;
+    let refunds = 0;
     let since = Date.now();
     for (const it of shownItems) {
-      // 🎲 a game round counts its real coins in (win + refund) and out (bids)
+      // 🎲 a game round: its win in, its bids out — a refund comes off the bids (not spending)
       if (it.round) {
-        inSum += it.round.win + it.round.refund;
-        outSum += it.round.bets.reduce((a, [, c]) => a + c, 0);
-      } else if (it.amount >= 0) inSum += it.amount;
+        const bets = it.round.bets.reduce((a, [, c]) => a + c, 0);
+        inSum += it.round.win + Math.max(0, it.round.refund - bets);
+        outSum += Math.max(0, bets - it.round.refund);
+      } else if (it.refund && it.amount > 0) refunds += it.amount;
+      else if (it.amount >= 0) inSum += it.amount;
       else outSum += -it.amount;
       since = Math.min(since, it.timeMs);
     }
+    // 🔄 refunds come off "Out"; a refund for a bet older than this list goes to "In" (Net stays the same)
+    inSum += Math.max(0, refunds - outSum);
+    outSum = Math.max(0, outSum - refunds);
     return { inSum, outSum, net: inSum - outSum, since };
   }, [shownItems]);
   const grouped = useMemo(() => {
