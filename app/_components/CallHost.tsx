@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "./AppSession";
-import { acceptCall, declineCall, hangUp, listenIncoming, onCallView, ringIncoming, toggleMute, toggleSpeaker, type CallView } from "../../lib/calls";
+import { acceptCall, declineCall, hangUp, listenIncoming, onCallView, ringIncoming, setCallMinimized, toggleMute, toggleSpeaker, type CallView } from "../../lib/calls";
 
 // 📞 The call screens (2026-11-24): a friend calling (Decline / Accept) and the
 // call itself (time, Mute, Speaker, End). Shown over every page.
@@ -56,10 +56,23 @@ export default function CallHost() {
   const sub = live ? fmt(now - v.acceptedAtMs) : v.error || LABEL[v.status] || "";
   // ⏱ the last minute of a limited call: how long is left
   const leftMs = live && v.maxSec ? v.acceptedAtMs + v.maxSec * 1000 - now : Infinity;
+  // ⌄ put away: the call goes on, a green tab in the top bar brings this screen back
+  if (v.minimized && !incoming) return null;
 
   return (
     <div data-nodark className="fixed inset-0 z-[90] flex justify-center bg-black/40" role="dialog" aria-label="Audio call">
       <div className="relative flex h-full w-full max-w-[480px] flex-col items-center bg-gradient-to-b from-[#0B1E4A] via-[#123A86] to-[#1D4ED8] pt-[max(70px,env(safe-area-inset-top))] text-white">
+        {/* ⌄ Minimize: keep talking and chat — the call becomes a green tab in the top bar */}
+        {!incoming && (
+          <button
+            type="button"
+            onClick={() => setCallMinimized(true)}
+            aria-label="Minimize call"
+            className="absolute left-4 top-[max(18px,env(safe-area-inset-top))] flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-bold text-white active:scale-95"
+          >
+            <span className="text-[16px] leading-none">⌄</span> Minimize
+          </button>
+        )}
         <div className="text-[13px] tracking-[2px] text-white/75">{incoming ? "INCOMING AUDIO CALL" : "AUDIO CALL"}</div>
         <div className="mt-3 max-w-[90%] truncate text-[30px] font-bold" data-notranslate>
           {v.peer}

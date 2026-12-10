@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { PRESENCE_HEARTBEAT_MS, roomHref, roomListName } from "../../lib/rooms";
 import { touchOpenRooms, useOpenRooms } from "../../lib/openRooms";
 import { useOpenChats } from "../../lib/openChats";
+import { CallTabPill } from "./CallTabPill";
 import { useGlowingRoomTabs } from "../../lib/roomTabGlow";
 import { useSession } from "./AppSession";
 import { HeaderAuth } from "./AuthControls";
@@ -511,6 +512,7 @@ export function TopBar() {
             <span className={hasUnread ? "pill-alert-blink" : undefined}>☰</span>
           </button>
           <PillTabStrip items={pillTabs("Rooms")} colors={colors} className="min-w-0 flex-1" />
+          <CallTabPill />
         </div>
         {menu}
       </>
@@ -550,6 +552,8 @@ export function TopBar() {
           <PillGlyphIcon glyph="menu" selected={false} tile="#FFFFFF" />
         </button>
         <PillTabStrip items={pillTabs("Chat Rooms")} colors={colors} className="min-w-0 flex-1" />
+        {/* 📞 a put-away call: the green tab brings it back */}
+        <CallTabPill />
         {/* No 🔔 / বাংলা here, like the app (alerts: the ☰ glows; language: Settings). */}
       </div>
       </div>

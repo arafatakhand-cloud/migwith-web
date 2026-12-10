@@ -27,6 +27,8 @@ export type CallView = {
   relayWhy?: string;
   /** ⏱ the longest this call may last (the smaller of the two friends' time left), 0 = no limit */
   maxSec?: number;
+  /** ⌄ D "Call Tab" (2026-12-10): the call screen is put away; a green tab in the top bar brings it back */
+  minimized?: boolean;
 };
 
 type Listener = (v: CallView | null) => void;
@@ -42,6 +44,10 @@ export function onCallView(l: Listener) {
   return () => listeners.delete(l);
 }
 const patch = (p: Partial<CallView>) => view && emit({ ...view, ...p });
+/** ⌄ put the call screen away (the call goes on) / bring it back */
+export function setCallMinimized(on: boolean) {
+  patch({ minimized: on });
+}
 // (a function, so TypeScript does not assume the call view never changes while awaiting)
 const currentView = (): CallView | null => view;
 
