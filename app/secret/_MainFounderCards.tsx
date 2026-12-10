@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, query, setDoc, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
@@ -609,6 +609,107 @@ export function TransferLimitsCard() {
       <button type="button" disabled={!loaded || busy} onClick={save} className="w-full rounded-xl bg-[#2E7D32] py-2.5 font-bold text-white disabled:opacity-50">
         {busy ? "Saving…" : "Save limits"}
       </button>
+      <Message text={msg} failed={failed} />
+    </div>
+  );
+}
+
+const migwithSetLevel = httpsCallable<{ username: string; level: number }, { username?: string; oldLevel?: number; newLevel?: number }>(
+  functions,
+  "migwithSetLevel"
+);
+
+/** ⭐ Level Control (like the app) — raise or lower any ID's level; XP is set to match. */
+export function LevelControlCard() {
+  const [target, setTarget] = useState("");
+  const [found, setFound] = useState<{ name: string; level: number } | null>(null);
+  const [level, setLevel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const check = async () => {
+    const name = target.trim().replace(/^@/, "");
+    if (!name || busy) return;
+    setBusy(true);
+    setMsg(null);
+    setFailed(false);
+    setFound(null);
+    try {
+      let snap = await getDocs(query(collection(db, "profiles"), where("username", "==", name), limit(1)));
+      if (snap.empty) snap = await getDocs(query(collection(db, "profiles"), where("usernameLower", "==", name.toLowerCase()), limit(1)));
+      const d = snap.docs[0];
+      if (!d) {
+        setFailed(true);
+        setMsg("No account found for that MIG ID.");
+      } else {
+        const lv = Number(d.get("level") || 0) || 1;
+        setFound({ name: String(d.get("username") || name), level: lv });
+        setLevel(String(lv));
+      }
+    } catch (e) {
+      setFailed(true);
+      setMsg(errText(e));
+    }
+    setBusy(false);
+  };
+
+  const n = Math.floor(Number(level));
+  const valid = Number.isFinite(n) && n >= 1 && n <= 5000;
+  const step = (d: number) => setLevel(String(Math.min(5000, Math.max(1, (valid ? n : 1) + d))));
+
+  return (
+    <div className="space-y-2 rounded-[18px] border border-[#E0A82E] bg-white p-4">
+      <p className="text-[14px] font-bold">⭐ Level Control</p>
+      <p className="text-xs text-gray-500">Raise or lower any ID&apos;s level. XP is set to match the new level. The person gets an alert.</p>
+      <div className="flex gap-2">
+        <input
+          className={input}
+          placeholder="MIG ID"
+          value={target}
+          disabled={busy}
+          onChange={(e) => { setTarget(e.target.value.slice(0, 40)); setFound(null); setMsg(null); }}
+          onKeyDown={(e) => { if (e.key === "Enter") void check(); }}
+        />
+        <button type="button" disabled={busy || !target.trim()} onClick={() => void check()}
+          className="shrink-0 rounded-xl bg-[#1E63D6] px-4 font-extrabold text-white disabled:opacity-50">
+          {busy && !found ? "…" : "CHECK"}
+        </button>
+      </div>
+      {found && (
+        <div className="space-y-2 rounded-xl bg-[#FFF8E6] p-3">
+          <p className="text-[14px] font-bold">@{found.name} · now Lv.{found.level}</p>
+          <div className="flex items-center gap-2">
+            {[-10, -1].map((d) => (
+              <button key={d} type="button" disabled={busy} onClick={() => step(d)} className="rounded-lg bg-white px-3 py-2 font-bold shadow-sm">{d}</button>
+            ))}
+            <input className={input + " text-center"} inputMode="numeric" value={level} disabled={busy}
+              onChange={(e) => setLevel(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+            {[1, 10].map((d) => (
+              <button key={d} type="button" disabled={busy} onClick={() => step(d)} className="rounded-lg bg-white px-3 py-2 font-bold shadow-sm">+{d}</button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled={busy || !valid || n === found.level}
+            onClick={() => {
+              setBusy(true);
+              setMsg(null);
+              setFailed(false);
+              migwithSetLevel({ username: found.name, level: n })
+                .then(({ data }) => {
+                  setMsg(`✅ @${data?.username || found.name}: Lv.${data?.oldLevel ?? found.level} → Lv.${data?.newLevel ?? n}`);
+                  setFound({ name: found.name, level: Number(data?.newLevel ?? n) });
+                })
+                .catch((e) => { setFailed(true); setMsg(errText(e)); })
+                .finally(() => setBusy(false));
+            }}
+            className="w-full rounded-xl bg-[#E0A82E] py-2.5 font-extrabold text-white disabled:opacity-50"
+          >
+            {busy ? "Working…" : valid ? `SET LEVEL ${n}` : "Level 1 – 5000"}
+          </button>
+        </div>
+      )}
       <Message text={msg} failed={failed} />
     </div>
   );

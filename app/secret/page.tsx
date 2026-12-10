@@ -15,6 +15,7 @@ import { FounderShell, input } from "./_Shell";
 import {
   AppDownloadLinkCard,
   FounderSpecialColorCard,
+  LevelControlCard,
   LevelCurveCard,
   SecurityQuestionResetCard,
   PrivateEmailsCard,
@@ -496,7 +497,8 @@ export default function SecretPage() {
         [
           { icon: "🛠", label: "Site control", hint: "Refresh everyone, maintenance, stuck games", tint: "#16264A", href: "/secret/site-control", ok: f.can("site_control") },
           { icon: "📲", label: "App Download Link", hint: "Android app download link", tint: "#1E88E5", key: "app_link", ok: f.can("app_link") },
-          { icon: "⭐", label: "Level Curve", hint: "New level curve (after Lv.50)", tint: "#F2B705", key: "level", ok: f.can("level_curve") },
+          { icon: "⭐", label: "Level Control", hint: "Raise or lower any ID's level", tint: "#F2B705", key: "level_control", ok: f.can("level_curve") },
+          { icon: "🔁", label: "Level Curve", hint: "New level curve (after Lv.50)", tint: "#F2B705", key: "level", ok: f.can("level_curve") },
           { icon: "🎟", label: "Season Pass", hint: "Start a season, Gold price, rewards", tint: "#EA580C", href: "/secret/season", ok: f.can("season_pass") },
           { icon: "🎯", label: "Daily Missions", hint: "Missions, targets, Season Points", tint: "#2563EB", href: "/secret/missions", ok: f.can("daily_missions") },
           { icon: "🏅", label: "Achievements & Badges", hint: "Recount badges · event badges", tint: "#FF8F00", key: "achievements", ok: f.can("achievements") },
@@ -663,6 +665,7 @@ export default function SecretPage() {
       {f.can("vip") && tool === "vip" && <FounderSpecialColorCard />}
       {f.can("app_link") && tool === "app_link" && <AppDownloadLinkCard />}
       {f.can("level_curve") && tool === "level" && <LevelCurveCard />}
+      {f.can("level_curve") && tool === "level_control" && <LevelControlCard />}
       {f.can("win_effects") && tool === "cricket_winfx" && <CricketWinFxCard />}
       {f.can("win_effects") && tool === "lowcard_winfx" && <CricketWinFxCard key="lowcard" field="lowcardRooms" game="LowCard" icon="🃏" />}
       {f.can("security_reset") && tool === "security" && <SecurityQuestionResetCard />}
