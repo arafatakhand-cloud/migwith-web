@@ -59,68 +59,74 @@ export default function CallHost() {
   // ⌄ put away: the call goes on, a green tab in the top bar brings this screen back
   if (v.minimized && !incoming) return null;
 
+  // ⚪ D "Calm" on white (miglife 2026-12-10): a white screen, line icons, Mic / Speaker in rings
+  // (filled dark when on) and a wide red "End call"
   return (
     <div data-nodark className="fixed inset-0 z-[90] flex justify-center bg-black/40" role="dialog" aria-label="Audio call">
-      <div className="relative flex h-full w-full max-w-[480px] flex-col items-center bg-gradient-to-b from-[#0B1E4A] via-[#123A86] to-[#1D4ED8] pt-[max(70px,env(safe-area-inset-top))] text-white">
+      <div className="relative flex h-full w-full max-w-[480px] flex-col items-center bg-white pt-[max(70px,env(safe-area-inset-top))] text-[#1F2430]">
         {/* ⌄ Minimize: keep talking and chat — the call becomes a green tab in the top bar */}
         {!incoming && (
           <button
             type="button"
             onClick={() => setCallMinimized(true)}
             aria-label="Minimize call"
-            className="absolute left-4 top-[max(18px,env(safe-area-inset-top))] flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-bold text-white active:scale-95"
+            className="absolute left-4 top-[max(18px,env(safe-area-inset-top))] flex items-center gap-1.5 rounded-full bg-[#F1F3F6] px-3 py-1.5 text-[13px] font-bold text-[#4B5263] active:scale-95"
           >
             <span className="text-[16px] leading-none">⌄</span> Minimize
           </button>
         )}
-        <div className="text-[13px] tracking-[2px] text-white/75">{incoming ? "INCOMING AUDIO CALL" : "AUDIO CALL"}</div>
+        <div className="text-[13px] tracking-[2px] text-[#8B93A3]">{incoming ? "INCOMING AUDIO CALL" : "AUDIO CALL"}</div>
         <div className="mt-3 max-w-[90%] truncate text-[30px] font-bold" data-notranslate>
           {v.peer}
         </div>
-        <div className={`mt-1.5 text-[16px] ${live ? "text-[20px] tabular-nums" : ""} ${v.error ? "text-[#FECACA]" : "text-white/80"}`}>{sub}</div>
+        <div className={`mt-1.5 text-[16px] ${live ? "text-[20px] tabular-nums" : ""} ${v.error ? "text-[#DC2626]" : "text-[#6B7385]"}`}>{sub}</div>
         <div className="relative mt-11 h-[150px] w-[150px]">
           {(incoming || v.status === "ringing") && (
-            <>
-              <span className="absolute -inset-[38px] animate-ping rounded-full border-2 border-white/10 [animation-duration:2.4s]" />
-              <span className="absolute -inset-[18px] rounded-full border-2 border-white/25" />
-            </>
+            <span className="absolute -inset-[26px] animate-ping rounded-full border-2 border-[#F2711C]/20 [animation-duration:2.4s]" />
           )}
-          {live && <span className="absolute -inset-[18px] rounded-full border-2 border-white/25" />}
-          <span className="flex h-full w-full items-center justify-center rounded-full border-4 border-white bg-[#FFE7A8] text-[64px] font-black text-[#0B2A5B]">
+          <span className="flex h-full w-full items-center justify-center rounded-full border-4 border-white bg-[#FFE7D3] text-[64px] font-black text-[#C2410C] shadow-[0_10px_28px_-10px_rgba(31,36,48,.35)]">
             {(v.peer[0] || "?").toUpperCase()}
           </span>
         </div>
-        {live && <div className="mt-10 text-[14px] text-white/80">🔒 Only you two can hear this call</div>}
+        {live && <div className="mt-10 text-[14px] text-[#8B93A3]">🔒 Only you two can hear this call</div>}
         {leftMs <= 60000 && leftMs > 0 && (
-          <div className="mt-3 rounded-full bg-[#F59E0B]/25 px-3 py-1 text-[13px] font-bold text-[#FDE68A]">⏱ Call time ends in {fmt(leftMs)}</div>
+          <div className="mt-3 rounded-full bg-[#FEF3C7] px-3 py-1 text-[13px] font-bold text-[#B45309]">⏱ Call time ends in {fmt(leftMs)}</div>
         )}
         {(v.status === "connecting" || v.status === "ringing") && v.relay !== false && v.relayCheck && (
-          <div className="mt-6 text-[12px] text-white/70">{v.relayCheck === "ok" ? "🛰 Relay: OK" : "🛰 Relay: not reachable from this network"}</div>
+          <div className="mt-6 text-[12px] text-[#8B93A3]">{v.relayCheck === "ok" ? "🛰 Relay: OK" : "🛰 Relay: not reachable from this network"}</div>
         )}
         {v.status === "connecting" && v.relay === false && (
-          <div className="mx-8 mt-8 rounded-xl bg-black/25 px-4 py-2.5 text-center text-[12.5px] text-[#FDE68A]">
+          <div className="mx-8 mt-8 rounded-xl bg-[#FEF3C7] px-4 py-2.5 text-center text-[12.5px] text-[#92400E]">
             ⚠️ No relay server (TURN) — some Wi-Fi and mobile networks can't connect.
-            {v.relayWhy && <span className="mt-1 block text-[11px] text-white/70">({v.relayWhy})</span>}
+            {v.relayWhy && <span className="mt-1 block text-[11px] text-[#B45309]">({v.relayWhy})</span>}
           </div>
         )}
 
-        <div className="absolute inset-x-0 bottom-[max(56px,env(safe-area-inset-bottom))] flex justify-around px-6">
+        <div className="absolute inset-x-0 bottom-[max(48px,env(safe-area-inset-bottom))] flex flex-col items-center gap-5 px-6">
           {incoming ? (
-            <>
-              <CallBtn label="Decline" bg="bg-[#EF4444]" onClick={() => void declineCall()}>✕</CallBtn>
-              <CallBtn label="Accept" bg="bg-[#22C55E]" onClick={() => void acceptCall()}>📞</CallBtn>
-            </>
+            <div className="flex w-full justify-around">
+              <CallBtn label="Decline" cls="bg-[#EF4444] text-white shadow-[0_6px_16px_rgba(239,68,68,.35)]" onClick={() => void declineCall()}><EndIcon /></CallBtn>
+              <CallBtn label="Accept" cls="bg-[#22C55E] text-white shadow-[0_6px_16px_rgba(34,197,94,.35)]" onClick={() => void acceptCall()}>
+                <span className="inline-flex rotate-[135deg]"><EndIcon /></span>
+              </CallBtn>
+            </div>
           ) : (
             <>
-              <CallBtn label={v.muted ? "Unmute" : "Mute"} bg={v.muted ? "bg-white text-[#1D4ED8]" : "bg-white/15"} onClick={toggleMute}>
-                {v.muted ? "🔇" : "🎙️"}
-              </CallBtn>
-              <CallBtn label="Speaker" bg={v.speaker ? "bg-white text-[#1D4ED8]" : "bg-white/15"} onClick={toggleSpeaker}>
-                🔊
-              </CallBtn>
-              <CallBtn label="End" bg="bg-[#EF4444]" onClick={() => void hangUp()}>
-                <span className="inline-block rotate-[135deg]">📞</span>
-              </CallBtn>
+              <div className="flex w-full justify-around">
+                <CallBtn label={v.muted ? "Mic off" : "Mute"} cls={v.muted ? "bg-[#1F2430] text-white" : "border-[1.5px] border-[#D5D9E0] text-[#1F2430]"} onClick={toggleMute}>
+                  <MicIcon off={v.muted} />
+                </CallBtn>
+                <CallBtn label="Speaker" cls={v.speaker ? "bg-[#1F2430] text-white" : "border-[1.5px] border-[#D5D9E0] text-[#1F2430]"} onClick={toggleSpeaker}>
+                  <SpeakerIcon />
+                </CallBtn>
+              </div>
+              <button
+                type="button"
+                onClick={() => void hangUp()}
+                className="flex h-[54px] w-[200px] items-center justify-center gap-2 rounded-full bg-[#EF4444] text-[15px] font-bold text-white shadow-[0_6px_16px_rgba(239,68,68,.35)] active:scale-95"
+              >
+                <EndIcon /> End call
+              </button>
             </>
           )}
         </div>
@@ -129,10 +135,29 @@ export default function CallHost() {
   );
 }
 
-function CallBtn({ label, bg, onClick, children }: { label: string; bg: string; onClick: () => void; children: React.ReactNode }) {
+const MicIcon = ({ off = false }: { off?: boolean }) => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    {off && <path d="M4 4l16 16" />}
+  </svg>
+);
+const SpeakerIcon = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+);
+const EndIcon = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 14.5c5-5 13-5 18 0l-2.2 2.2a1.2 1.2 0 0 1-1.6.1l-2.3-1.7a1.2 1.2 0 0 1-.4-1.3l.4-1.4a11 11 0 0 0-5.8 0l.4 1.4a1.2 1.2 0 0 1-.4 1.3l-2.3 1.7a1.2 1.2 0 0 1-1.6-.1L3 14.5z" />
+  </svg>
+);
+
+function CallBtn({ label, cls, onClick, children }: { label: string; cls: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="flex flex-col items-center gap-2 text-[13px]">
-      <span className={`flex h-[68px] w-[68px] items-center justify-center rounded-full text-[28px] transition active:scale-95 ${bg}`}>{children}</span>
+    <button type="button" onClick={onClick} className="flex flex-col items-center gap-2 text-[13px] font-semibold text-[#4B5263]">
+      <span className={`flex h-[66px] w-[66px] items-center justify-center rounded-full transition active:scale-95 ${cls}`}>{children}</span>
       {label}
     </button>
   );
