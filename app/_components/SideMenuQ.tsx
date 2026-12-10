@@ -53,8 +53,8 @@ export function qColors(dark: boolean) {
 }
 
 export function QHeader({
-  name, photo, level, xp, presence, onPresence,
-}: { name: string; photo: string; level: number; xp: number; presence: string; onPresence: () => void }) {
+  name, photo, level, xp, presence, onPresence, coinsText = "",
+}: { name: string; photo: string; level: number; xp: number; presence: string; onPresence: () => void; coinsText?: string }) {
   const dark = useDarkTheme();
   const c = qColors(dark);
   const lvl = Math.max(1, level);
@@ -69,51 +69,44 @@ export function QHeader({
       ? ["#FF8A80", "busy"]
       : p.includes("INVISIBLE") || p.includes("OFFLINE")
         ? ["#E5E7EB", "invisible"]
-        : ["#7CFC9A", "online"];
-  // 🍑 C "White Card" (miglife 2026-12-10, like the app): on the peach, a small "MIGLIFE" label and
-  // a white card — photo as an orange rounded square, name, online · Level, ›, and the XP bar
-  const cardBg = dark ? "#2A2B30" : "#FFFFFF";
-  const cardInk = dark ? "#F1F1F3" : "#2B1406";
-  const cardSub = dark ? "#9CA3AF" : "#8A5A38";
-  const live = text === "online" ? "#22C55E" : dot;
+        : ["#22C55E", "online"];
+  const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
+  const box = dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.65)";
+  // 🍑 A "Centered" (miglife 2026-12-10, like the app): the photo in the middle with the online
+  // dot, the name, three small boxes (Level · XP · Coins) and a thin XP bar
   return (
-    <div className="px-3 pb-3 pt-[18px]" style={{ background: `linear-gradient(180deg,${c.headerTop},${c.headerBottom})`, borderRadius: "0 0 26px 26px" }}>
-      <p className="mb-2 pl-1 text-[11px] font-extrabold tracking-[1.5px]" style={{ color: c.headerSub }}>MIGLIFE</p>
-      <div className="rounded-[18px] p-3 shadow-[0_3px_10px_-4px_rgba(200,112,48,.5)]" style={{ background: cardBg }}>
-        <div className="flex items-center gap-3">
-          <Link href="/profile/me" className="flex h-[54px] w-[54px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] text-[24px] font-black text-white" style={{ background: "linear-gradient(135deg,#F7913F,#C6520F)" }}>
-            {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt="" className="h-full w-full object-cover" />
-            ) : (
-              (name.slice(0, 1) || "U").toUpperCase()
-            )}
-          </Link>
-          <div className="min-w-0 flex-1">
-            <Link href="/profile/me" data-notranslate className="block truncate text-[18px] font-black" style={{ color: cardInk }}>{name || "User"}</Link>
-            <p className="flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: cardSub }}>
-              <button type="button" onClick={onPresence} className="flex items-center gap-1.5 font-semibold">
-                <span className="h-2 w-2 rounded-full" style={{ background: live }} />
-                {text}
-              </button>
-              <span>· ⭐ Level {lvl}</span>
-            </p>
-          </div>
-          <Link href="/profile/me" aria-label="View profile" className="text-[22px] font-bold text-[#B98A66]">›</Link>
-        </div>
-        <Link href="/level" className="mt-2.5 block">
-          <span className="flex items-center gap-2">
-            <span className="text-[11px] font-black text-[#C2410C]">Lv {lvl}</span>
-            <span className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: dark ? "#3A3B40" : "#FFF1E4" }}>
-              <span className="block h-full rounded-full bg-gradient-to-r from-[#F7913F] to-[#E2621A]" style={{ width: `${Math.max(3, frac * 100)}%` }} />
-            </span>
-            <span className="text-[11px] font-black" style={{ color: cardSub }}>Lv {lvl + 1}</span>
-          </span>
-          <span className="mt-0.5 block text-center text-[11px] font-semibold" style={{ color: cardSub }}>
-            {xp.toLocaleString()} XP · {pct}%
-          </span>
+    <div className="flex flex-col items-center px-4 pb-4 pt-[22px]" style={{ background: `linear-gradient(180deg,${c.headerTop},${c.headerBottom})`, borderRadius: "0 0 26px 26px" }}>
+      <span className="relative h-[76px] w-[76px]">
+        <Link href="/profile/me" className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-white text-[30px] font-black" style={{ border: "3px solid #FFD27A", color: "#B94F0B" }}>
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="" className="h-full w-full object-cover" />
+          ) : (
+            (name.slice(0, 1) || "U").toUpperCase()
+          )}
         </Link>
+        <button type="button" onClick={onPresence} aria-label={`Status: ${text}`} className="absolute bottom-0.5 right-0.5 h-[17px] w-[17px] rounded-full" style={{ background: dot, border: `3px solid ${c.headerTop}` }} />
+      </span>
+      <Link href="/profile/me" data-notranslate className="mt-2 block max-w-full truncate text-[20px] font-black" style={{ color: c.headerInk }}>{name || "User"}</Link>
+      <p className="text-[12.5px] font-semibold" style={{ color: c.headerSub }}>
+        <button type="button" onClick={onPresence} className="font-semibold">{text}</button>
+        {" · "}
+        <Link href="/profile/me">View profile ›</Link>
+      </p>
+      <div className="mt-3 grid w-full grid-cols-3 gap-2">
+        {([["⭐", `Lv ${lvl}`, "Level", "/level"], ["⚡", short(xp), "XP", "/level"], ["🪙", coinsText || "—", "Coins", "/wallet"]] as const).map(([icon, value, label, href]) => (
+          <Link key={label} href={href} className="rounded-xl py-[7px] text-center" style={{ background: box }}>
+            <span className="block truncate px-1 text-[13.5px] font-black" style={{ color: c.headerInk }}>{icon} {value}</span>
+            <span className="block text-[10.5px] font-semibold" style={{ color: c.headerSub }}>{label}</span>
+          </Link>
+        ))}
       </div>
+      <Link href="/level" className="mt-2.5 block w-full">
+        <span className="block h-1.5 overflow-hidden rounded-full" style={{ background: dark ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.6)" }}>
+          <span className="block h-full rounded-full" style={{ width: `${Math.max(2, frac * 100)}%`, background: dark ? "#FFC94D" : "#F2711C" }} />
+        </span>
+        <span className="mt-1 block text-center text-[11px] font-semibold" style={{ color: c.headerSub }}>{pct}% to Level {lvl + 1}</span>
+      </Link>
     </div>
   );
 }

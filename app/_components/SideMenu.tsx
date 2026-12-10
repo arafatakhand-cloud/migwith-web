@@ -221,7 +221,7 @@ export function MenuPanel() {
   ];
   return (
     <div className="-m-3 min-h-full" style={{ background: qColors(dark).page }}>
-      <QHeader name={username} photo={me?.photo || ""} level={me?.level ?? 1} xp={me?.xp ?? 0} presence={me?.presence || "ONLINE"} onPresence={openPresencePopup} />
+      <QHeader name={username} photo={me?.photo || ""} level={me?.level ?? 1} xp={me?.xp ?? 0} presence={me?.presence || "ONLINE"} onPresence={openPresencePopup} coinsText={me ? coinsText : ""} />
       <div className="flex flex-col gap-1.5 p-3">
         <QGroup>
           {main.map((it, i) => (
