@@ -107,6 +107,8 @@ export default function PrivateChatPage() {
   // 🍑 A "Peach Cream" (miglife 2026-12-10, like the app): light mode only — dark / Classic keep theirs
   const darkUi = useDarkTheme();
   const peach = !classic && !darkUi;
+  // 📋 the message just copied (the menu shows "✓ Copied" for a moment)
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   // 💬 this chat stays as a tab in the top bar until it is closed (like the app)
   useEffect(() => {
     if (user && friend && username && friend.toLowerCase() !== username.toLowerCase()) addOpenChat(user.uid, friend);
@@ -681,7 +683,7 @@ export default function PrivateChatPage() {
                   </div>
                 )}
                 {pickerFor === m.id && (
-                  <div className="mb-1.5 flex items-center gap-2 rounded-full bg-[#1E2A47] px-2.5 py-1.5">
+                  <div className="mb-1.5 flex max-w-[92vw] flex-wrap items-center gap-x-2 gap-y-1 rounded-[22px] bg-[#1E2A47] px-2.5 py-1.5">
                     {REACTIONS.map((e) => (
                       <button
                         key={e}
@@ -713,6 +715,38 @@ export default function PrivateChatPage() {
                     >
                       Reply
                     </button>
+                    {/* 📋 2026-12-10 (miglife): copy the words of a message, like the app */}
+                    {(m.type !== "image" || !!m.caption) && m.type !== "voice" && m.type !== "file" && (m.caption || body).trim() !== "" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const t = (m.type === "image" ? m.caption || "" : body).trim();
+                          const done = () => {
+                            setCopiedId(m.id);
+                            window.setTimeout(() => {
+                              setCopiedId(null);
+                              setPickerFor(null);
+                            }, 900);
+                          };
+                          const fallback = () => {
+                            const ta = document.createElement("textarea");
+                            ta.value = t;
+                            ta.style.position = "fixed";
+                            ta.style.opacity = "0";
+                            document.body.appendChild(ta);
+                            ta.select();
+                            try { document.execCommand("copy"); } catch { /* not allowed */ }
+                            ta.remove();
+                            done();
+                          };
+                          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, fallback);
+                          else fallback();
+                        }}
+                        className="text-[13px] font-bold text-[#8FD3FF]"
+                      >
+                        {copiedId === m.id ? "✓ Copied" : "📋 Copy"}
+                      </button>
+                    )}
                     {!mine && (
                       <button
                         type="button"
