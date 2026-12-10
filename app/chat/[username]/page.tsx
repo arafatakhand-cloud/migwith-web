@@ -36,6 +36,7 @@ import type { PickedSticker } from "../../../lib/stickers";
 import { GiftPanel, loadGiftCatalog, type Gift } from "../../_components/GiftPanel";
 import { previousPath } from "../../../lib/navHistory";
 import { BackButton } from "../../_components/BackButton";
+import { useDarkTheme } from "../../_components/SideMenuQ";
 import { ReactionShakeEmoji } from "../../_components/ReactionShakeEmoji";
 import { chatPx, useChatTextSize } from "../../../lib/chatTextSize";
 import { useIsClassic } from "../../../lib/uiStyle";
@@ -102,6 +103,9 @@ export default function PrivateChatPage() {
   const emoteFontPx = chatPx(useChatTextSize());
 
   const classic = useIsClassic();
+  // 🍑 A "Peach Cream" (miglife 2026-12-10, like the app): light mode only — dark / Classic keep theirs
+  const darkUi = useDarkTheme();
+  const peach = !classic && !darkUi;
   const [messages, setMessages] = useState<PrivateMessage[]>([]);
   // 😊 emotes open under the input bar (like the app's emoji box)
   const [emoteSlot, setEmoteSlot] = useState<HTMLDivElement | null>(null);
@@ -534,7 +538,9 @@ export default function PrivateChatPage() {
         style={
           classic
             ? { background: "linear-gradient(180deg, #D6ECFB, #BFE0F7)" }
-            : {
+            : peach
+              ? { background: "#FFFAF5" }
+              : {
                 backgroundColor: "#EAF6F3",
                 backgroundImage: "radial-gradient(rgba(20,184,143,.12) 1.1px, transparent 1.3px), linear-gradient(180deg, #EAF6F3, #E3F1F4)",
                 backgroundSize: "22px 22px, 100% 100%",
@@ -544,21 +550,24 @@ export default function PrivateChatPage() {
         {/* Header: teal → blue, like the top bar */}
         <div
           data-keep-color=""
-          className="flex items-center gap-2.5 rounded-b-3xl px-3.5 py-2 shadow-lg"
-          style={{ background: classic ? "linear-gradient(90deg, #0B2A5B, #15589B)" : "linear-gradient(90deg, #14B88F, #2C9BEA)" }}
+          className={`flex items-center gap-2.5 px-3.5 py-2 ${peach ? "shadow-[0_1px_3px_rgba(200,112,48,.25)]" : "rounded-b-3xl shadow-lg"}`}
+          style={{ background: classic ? "linear-gradient(90deg, #0B2A5B, #15589B)" : peach ? "#FFE7D3" : "linear-gradient(90deg, #14B88F, #2C9BEA)" }}
         >
-          <BackButton variant="dark" onClick={leaveChat} />
+          <BackButton variant={peach ? "light" : "dark"} onClick={leaveChat} />
           <span className="relative h-11 w-11 shrink-0">
-            <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-white/85 bg-gradient-to-br from-white/35 to-[#0E7C8C]/55 text-lg font-extrabold text-white">
+            <span
+              className={`flex h-full w-full items-center justify-center rounded-full text-lg font-extrabold text-white ${peach ? "" : "border-2 border-white/85 bg-gradient-to-br from-white/35 to-[#0E7C8C]/55"}`}
+              style={peach ? { background: "#F2711C" } : undefined}
+            >
               {(friend[0] || "?").toUpperCase()}
             </span>
-            {online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-[#3DDC84]" />}
+            {online && <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 bg-[#3DDC84] ${peach ? "border-[#FFE7D3]" : "border-white"}`} />}
           </span>
           <div className="min-w-0 flex-1">
-            <Link href={`/profile/${encodeURIComponent(friend)}`} className="block truncate text-[19px] font-bold text-white" data-notranslate>
+            <Link href={`/profile/${encodeURIComponent(friend)}`} className={`block truncate text-[19px] ${peach ? "font-black text-[#2B1406]" : "font-bold text-white"}`} data-notranslate>
               {friend || "Chat"}
             </Link>
-            <p className={`truncate text-[11px] ${online ? "text-[#E6FFF6]" : "text-white/80"}`}>{online ? "● Active now" : status}</p>
+            <p className={`truncate text-[11px] ${peach ? (online ? "text-[#1E7A3C]" : "text-[#8A5A38]") : online ? "text-[#E6FFF6]" : "text-white/80"}`}>{online ? "● Active now" : status}</p>
           </div>
           {/* 📞 audio call (2026-11-24) */}
           {callsOn && !self && !blocked && !blockedMe && user && username && (
@@ -567,7 +576,7 @@ export default function PrivateChatPage() {
               onClick={() => void startCall({ uid: user.uid, username }, friend)}
               aria-label={`Call ${friend}`}
               title={`Audio call ${friend}`}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20 text-[18px] text-white transition active:scale-95"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[18px] transition active:scale-95 ${peach ? "bg-white text-[#2B1406] shadow-[0_2px_6px_-2px_rgba(200,112,48,.45)]" : "bg-white/20 text-white"}`}
             >
               📞
             </button>
@@ -607,15 +616,15 @@ export default function PrivateChatPage() {
               quote = body.slice(2, body.indexOf("\n"));
               body = body.slice(body.indexOf("\n") + 1);
             }
-            const ink = mineRight && !barePic ? "text-white" : "text-[#12233F]";
-            const sub = mineRight && !barePic ? "text-white/75" : "text-[#6D7A90]";
+            const ink = mineRight && !barePic ? "text-white" : peach ? "text-[#2B1406]" : "text-[#12233F]";
+            const sub = mineRight && !barePic ? "text-white/75" : peach ? "text-[#8A5A38]" : "text-[#6D7A90]";
             // 📞 a call line ("📞 Audio call · 3:24" / "📞 Missed audio call"), in the middle
             if (m.type === "call") {
               const missed = /missed|declined/i.test(m.text);
               return (
                 <div key={m.id} className="flex flex-col items-center">
                   {showDay && (
-                    <span className="my-1.5 rounded-[10px] bg-white px-3 py-1 text-[11px] font-semibold text-[#0E8F74] shadow-[0_1px_3px_rgba(11,42,91,.12)]">{dayLabel(m.createdAtMs)}</span>
+                    <span className={`my-1.5 rounded-[10px] bg-white px-3 py-1 text-[11px] font-semibold ${peach ? "text-[#8A5A38]" : "text-[#0E8F74]"} shadow-[0_1px_3px_rgba(11,42,91,.12)]`}>{dayLabel(m.createdAtMs)}</span>
                   )}
                   <button
                     type="button"
@@ -638,7 +647,7 @@ export default function PrivateChatPage() {
               <div key={m.id} className={`flex flex-col ${mineRight ? "items-end" : "items-start"}`}>
                 {showDay && (
                   <div className="flex w-full justify-center py-1.5">
-                    <span className="rounded-[10px] bg-white px-3 py-1 text-[11px] font-semibold text-[#0E8F74] shadow-[0_1px_3px_rgba(11,42,91,.12)]">
+                    <span className={`rounded-[10px] bg-white px-3 py-1 text-[11px] font-semibold ${peach ? "text-[#8A5A38]" : "text-[#0E8F74]"} shadow-[0_1px_3px_rgba(11,42,91,.12)]`}>
                       {dayLabel(m.createdAtMs)}
                     </span>
                   </div>
@@ -737,7 +746,9 @@ export default function PrivateChatPage() {
                       : barePic
                         ? "max-w-[260px]"
                         : mine
-                          ? "max-w-[260px] rounded-[18px] rounded-br-[4px] bg-gradient-to-br from-[#14B88F] to-[#2C9BEA] px-3.5 py-2.5 shadow-[0_2px_6px_rgba(20,140,160,.25)]"
+                          ? peach
+                            ? "max-w-[260px] rounded-[18px] rounded-br-[4px] bg-gradient-to-br from-[#F7913F] to-[#E2621A] px-3.5 py-2.5 shadow-[0_2px_6px_rgba(226,98,26,.25)]"
+                            : "max-w-[260px] rounded-[18px] rounded-br-[4px] bg-gradient-to-br from-[#14B88F] to-[#2C9BEA] px-3.5 py-2.5 shadow-[0_2px_6px_rgba(20,140,160,.25)]"
                           : "max-w-[260px] rounded-[18px] rounded-bl-[4px] bg-white px-3.5 py-2.5 shadow-[0_1px_3px_rgba(11,42,91,.10)]"
                   }`}
                 >
@@ -748,7 +759,7 @@ export default function PrivateChatPage() {
                     </p>
                   )}
                   {quote && (
-                    <p className={`mb-1.5 line-clamp-2 rounded-lg px-2 py-1 text-xs ${mineRight ? "bg-white/20 text-white/90" : "bg-[#14B88F]/10 text-[#12233F]/85"}`}>
+                    <p className={`mb-1.5 line-clamp-2 rounded-lg px-2 py-1 text-xs ${mineRight ? "bg-white/20 text-white/90" : peach ? "bg-[#F2711C]/10 text-[#2B1406]/85" : "bg-[#14B88F]/10 text-[#12233F]/85"}`}>
                       {quote}
                     </p>
                   )}
@@ -836,7 +847,7 @@ export default function PrivateChatPage() {
                         key={e}
                         type="button"
                         onClick={() => react(m, e)}
-                        className={`rounded-xl px-1.5 py-0.5 text-xs font-semibold text-[#35507E] shadow-[0_1px_4px_rgba(11,42,91,.18)] ${uids.includes(user.uid) ? "bg-[#E3FAF3] ring-1 ring-[#14B88F]" : "bg-white"}`}
+                        className={`rounded-xl px-1.5 py-0.5 text-xs font-semibold text-[#35507E] shadow-[0_1px_4px_rgba(11,42,91,.18)] ${uids.includes(user.uid) ? (peach ? "bg-[#FFF1E4] ring-1 ring-[#F2711C]" : "bg-[#E3FAF3] ring-1 ring-[#14B88F]") : "bg-white"}`}
                       >
                         <ReactionShakeEmoji emoji={e} count={uids.length} />
                         {uids.length > 1 ? ` ${uids.length}` : ""}
@@ -960,7 +971,7 @@ export default function PrivateChatPage() {
             /* 💬 C3: the same message box as room chat (ChatBar) */
             <div
               className="keep-round min-w-0 flex-1 rounded-[21px] p-[1.5px]"
-              style={{ background: classic ? "linear-gradient(90deg, #FF9D2E, #F07A00)" : "linear-gradient(90deg, #5B8DEF, #8B6CF0, #3FB6F2)" }}
+              style={{ background: classic ? "linear-gradient(90deg, #FF9D2E, #F07A00)" : peach ? "linear-gradient(90deg, #F6C9A6, #F2A46C)" : "linear-gradient(90deg, #5B8DEF, #8B6CF0, #3FB6F2)" }}
             >
               <div className="chat-field keep-round flex min-h-[34px] items-end gap-1 rounded-[19.5px] bg-white py-[2px] pl-[2px] pr-1">
                 <button
@@ -968,7 +979,7 @@ export default function PrivateChatPage() {
                   onClick={() => photoRef.current?.click()}
                   disabled={uploading || self}
                   className="glass-shine flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full text-sm text-white disabled:opacity-40"
-                  style={PHOTO_BG}
+                  style={peach ? { background: "linear-gradient(135deg,#F7913F,#E2621A)" } : PHOTO_BG}
                   aria-label="Send a photo"
                 >
                   {uploading ? "⏳" : <PhotoGlyph />}
@@ -1004,7 +1015,7 @@ export default function PrivateChatPage() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={send}
               className="chat-send-shine glass-shine relative flex h-[35px] w-[35px] shrink-0 items-center justify-center overflow-hidden rounded-full text-white active:scale-95"
-              style={SEND_BG}
+              style={peach ? { background: "linear-gradient(135deg,#F7913F,#E2621A)" } : SEND_BG}
               aria-label="Send"
             >
               <SendGlyph />
