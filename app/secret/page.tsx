@@ -453,6 +453,7 @@ export default function SecretPage() {
           { icon: "👑", label: "VIP Subscription", hint: "Approve payments · ON/OFF · rate", tint: "#AB47BC", key: "vip", ok: f.can("vip") },
           { icon: "🔁", label: "Mentor Renewals", hint: "Mentors' renew requests — renew or decline", tint: "#1E63D6", href: "/secret/mentor-renewals", ok: f.can("mentor_renewals") },
           { icon: "🍀", label: "Lucky User", hint: "Random-time lottery · rooms, prize, fairness", tint: "#14B88F", href: "/secret/lucky", ok: f.can("lucky_user") },
+          { icon: "🎉", label: "Launch Bonus", hint: "One coin bonus per person · launch day", tint: "#FF7A59", href: "/secret/launch-bonus", ok: f.isMigwith },
         ],
       ],
       [

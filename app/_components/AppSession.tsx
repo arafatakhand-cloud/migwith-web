@@ -13,6 +13,7 @@ import { useAutoLeave } from "../../lib/autoLeave";
 import { useIpCheck } from "../../lib/ipCheck";
 import { DailySpinPopup } from "./DailySpinPopup";
 import { AlertPopup } from "./AlertPopup";
+import { LaunchBonusPopup } from "./LaunchBonusPopup";
 
 // One sign-in listener and one set of badge listeners for the whole site.
 // It lives in the root layout, so it survives page changes instead of being
@@ -59,6 +60,8 @@ export function AppSession({ children }: { children: React.ReactNode }) {
       <AlertPopup username={current.user ? current.username : ""} />
       {/* 🎲 the side menu's Daily Spin opens the wheel on any page */}
       {uid && <DailySpinPopup uid={uid} auto={false} listen />}
+      {/* 🎉 Launch Bonus (claim day only) */}
+      {uid && <LaunchBonusPopup uid={uid} />}
     </SessionContext.Provider>
   );
 }
