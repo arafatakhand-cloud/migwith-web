@@ -223,7 +223,7 @@ function txItem(id: string, t: DocumentData): Item | null {
     title = `Luxury Bot${r} — bid ${character ? character + " " : ""}${short(Math.abs(raw))} coins`;
   else if (type === "payout" && source === "lowcard") title = "LowCard winning payout";
   else if (source === "lucky_user") title = "🍀 Lucky User reward";
-  else if (source === "launch_bonus") title = "🎉 Launch & Victory Day Bonus";
+  else if (source === "launch_bonus") title = "🎉 App Launch & Victory Day Bonus";
   else if (type === "payout" || type === "bot_payout" || type === "winning_payout") title = "Daily Luxury Bot winning payout";
   else if (type.includes("spin") || type.includes("daily_reward") || type === "reward")
     title = reason || `Daily spin reward: ${short(Math.abs(raw))} coins`;

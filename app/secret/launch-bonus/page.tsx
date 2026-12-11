@@ -63,7 +63,7 @@ export default function LaunchBonusPage() {
   );
 
   return (
-    <FounderShell title="🎉 Launch & Victory Day Bonus" allowed={f.isMigwith} loaded={f.loaded}>
+    <FounderShell title="🎉 App Launch & Victory Day Bonus" allowed={f.isMigwith} loaded={f.loaded}>
       <div className={`${card} space-y-3`}>
         <p className="text-xs text-[#5B6B8C]">
           App only (the website can&apos;t check the phone). Every ID at the minimum level can claim once on the claim day (Dhaka time). One per person: the same phone, the same email or more
