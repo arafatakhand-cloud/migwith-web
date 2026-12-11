@@ -99,7 +99,7 @@ export type LuxuryBetState = {
   inFlight: number;
   lastBet: { character: string; amount: number } | null;
   start: () => void;
-  /** typedTries > 0: a typed "!b" — waits its turn (that many tries) instead of being dropped. */
+  /** typedTries > 0: a typed "!b" — waits its turn (that many tries) instead of being dropped; < 0: a tap waiting its turn (silent). */
   bet: (character: string, amount: number, typedTries?: number) => void;
   /** 2x: places my bets of this round again, so every bet is doubled. */
   double: () => void;
@@ -123,6 +123,9 @@ export function useLuxuryBet(
   const [now, setNow] = useState(() => serverNow());
   const [starting, setStarting] = useState(false);
   const [inFlight, setInFlight] = useState(0);
+  // the same count, read at once (a fast second tap must not wait for a re-render)
+  const inFlightRef = useRef(0);
+  const waitingTaps = useRef(0);
   const [lastBet, setLastBet] = useState<{ character: string; amount: number } | null>(null);
   const lastTick = useRef(0);
   const lastBetSentAt = useRef(0);
@@ -241,14 +244,27 @@ export function useLuxuryBet(
     // is on its way, or within 1.05 s of the last, is skipped — never kept waiting, so the
     // tile only shows coins that are really placed.
     // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
+    // ⚡ 2026-12-11 (players: "the bet button feels soft"): a tap made in the wait used to be
+    // dropped — felt, never placed. Now it waits its turn too (up to 3 waiting taps), and the
+    // wait is 0.68 s (the server takes one bid per 0.65 s).
     const t = Date.now();
-    if (inFlight > 0 || doublingRef.current || t - lastBetSentAt.current < 1050) {
+    if (inFlightRef.current > 0 || doublingRef.current || t - lastBetSentAt.current < 680) {
+      const wait = Math.max(250, 730 - (t - lastBetSentAt.current));
       if (typedTries > 0) {
-        const wait = Math.max(300, 1100 - (t - lastBetSentAt.current));
         setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
+      } else if (typedTries < -1) {
+        // a waiting tap (negative = silent, like a tap): try again a moment later
+        setTimeout(() => betLatest.current?.(character, amount, typedTries + 1), wait);
+      } else if (typedTries === 0 && !doublingRef.current && waitingTaps.current < 3) {
+        waitingTaps.current += 1;
+        setTimeout(() => {
+          waitingTaps.current = Math.max(0, waitingTaps.current - 1);
+          betLatest.current?.(character, amount, -8);
+        }, wait);
       }
       return;
     }
+    inFlightRef.current += 1;
     lastBetSentAt.current = t;
     setInFlight((n) => n + 1);
     betCall({
@@ -270,7 +286,10 @@ export function useLuxuryBet(
         if (String(e?.code || "").includes("resource-exhausted")) return;
         noteRef.current(`${LB_BOT}: ${e?.message || "Bet failed."}`);
       })
-      .finally(() => setInFlight((n) => Math.max(0, n - 1)));
+      .finally(() => {
+        inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+        setInFlight((n) => Math.max(0, n - 1));
+      });
   };
 
   betLatest.current = bet;
