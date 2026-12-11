@@ -246,10 +246,10 @@ export function useLuxuryBet(
     // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
     // ⚡ 2026-12-11 (players: "the bet button feels soft"): a tap made in the wait used to be
     // dropped — felt, never placed. Now it waits its turn too (up to 3 waiting taps), and the
-    // wait is 0.83 s (the server takes one bid per 0.80 s).
+    // wait is 0.73 s (the server takes one bid per 0.70 s).
     const t = Date.now();
-    if (inFlightRef.current > 0 || doublingRef.current || t - lastBetSentAt.current < 830) {
-      const wait = Math.max(250, 880 - (t - lastBetSentAt.current));
+    if (inFlightRef.current > 0 || doublingRef.current || t - lastBetSentAt.current < 730) {
+      const wait = Math.max(250, 780 - (t - lastBetSentAt.current));
       if (typedTries > 0) {
         setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
       } else if (typedTries < -1) {
