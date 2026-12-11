@@ -1284,3 +1284,41 @@ export function LuxuryBetRulesCard() {
     </Section>
   );
 }
+
+// 🎰 Luxury Bet tabs (2026-12-11, design C): ⚙️ Bid rules | 🤖 Auto players | 🎚️ Level | 🔍 Payout.
+// The open tab is the open secret tool (luxury_bet:rules / :auto / :level, lb_audit). Same as the app.
+export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string; canBet: boolean; canAudit: boolean; onTab: (k: string) => void }) {
+  const tabs = [
+    ...(canBet
+      ? [
+          ["luxury_bet:rules", "⚙️ Bid rules"],
+          ["luxury_bet:auto", "🤖 Auto players"],
+          ["luxury_bet:level", "🎚️ Level"],
+        ]
+      : []),
+    ...(canAudit ? [["lb_audit", "🔍 Payout"]] : []),
+  ] as [string, string][];
+  if (!tabs.length) return null;
+  const want = open === "luxury_bet" ? "luxury_bet:rules" : open;
+  const cur = tabs.some(([k]) => k === want) ? want : tabs[0][0];
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => k !== cur && onTab(k)}
+            className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-extrabold ${k === cur ? "bg-[#8E24AA] text-white" : "bg-[#F3EAE2] text-[#5B3A26]"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {cur === "luxury_bet:rules" && <LuxuryBetRulesCard />}
+      {cur === "luxury_bet:auto" && <LuxuryAutoPlayersCard />}
+      {cur === "luxury_bet:level" && <LuxuryBetControlCard />}
+      {cur === "lb_audit" && <LuxuryBetAuditCard />}
+    </div>
+  );
+}

@@ -21,7 +21,7 @@ import {
   PrivateEmailsCard,
   TransferLimitsCard,
 } from "./_MainFounderCards";
-import { LuxuryAutoPlayersCard, LuxuryBetAuditCard, LuxuryBetControlCard, LuxuryBetRulesCard } from "./_LuxuryBetTools";
+import { LuxuryBetTabs } from "./_LuxuryBetTools";
 import { AccountDeleteCard } from "./_AccountDeleteCard";
 import { WatchdogSpeedCard } from "./_WatchdogSpeedCard";
 import { DailyGameRewardsCard } from "./_DailyGameRewardsCard";
@@ -388,6 +388,15 @@ function countUse(label: string) {
 }
 const DEFAULT_MOST_USED = ["Coin Control", "IP Monitor / IP Ban", "Reports", "Suspend ID", "Email Check"];
 
+// 🎮 Games → one row per game (B). Same list as the app (SecretExtraTools.kt SecretGames).
+const SECRET_GAMES = [
+  { icon: "🎰", name: "Luxury Bet", bg: "#F3E3FB", tools: ["Bid rules", "Auto players", "Level & schedule", "Payout Check"] },
+  { icon: "🃏", name: "LowCard", bg: "#DDF3E4", tools: ["LowCard Win Effect", "House Bots"] },
+  { icon: "🏏", name: "Cricket", bg: "#DDE9FB", tools: ["Cricket Win Effect", "House Bots"] },
+  { icon: "🏆", name: "Contests & Rewards", bg: "#FFF1C9", tools: ["Game Contest", "Gift Contest", "Daily Game Rewards"] },
+  { icon: "🛠", name: "All games", bg: "#ECEEF3", tools: ["Game Refund", "Bot Restart"] },
+];
+
 export default function SecretPage() {
   const f = useFounderPerms();
   const [idOn, setIdOn] = useState(false);
@@ -395,6 +404,7 @@ export default function SecretPage() {
   const [createOpen, setCreateOpen] = useState(false);
   // 🧰 Which Founder Tool is open (null = the tools list).
   const [tool, setTool] = useState<string | null>(null);
+  const [gameOpen, setGameOpen] = useState<string | null>("Luxury Bet");
   // 🔐 A · Grid: the open category (null = the grid) and the search text
   const [openCat, setOpenCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -461,7 +471,11 @@ export default function SecretPage() {
         [
           { icon: "↩", label: "Game Refund", hint: "Give back a game bet (stuck or broken round)", tint: "#10B981", href: "/secret/game-refund", ok: f.can("coin_control") || f.can("game_refund") },
           { icon: "🔄", label: "Bot Restart", hint: "A stuck game bot → refund everyone, ready again", tint: "#3B82F6", href: "/secret/bot-restart", ok: f.can("coin_control") || f.can("bot_restart") },
-          { icon: "🎰", label: "Luxury Bet", hint: "🤖 Auto players · Level · Schedule", tint: "#8E24AA", key: "luxury_bet", ok: f.can("luxury_bet") },
+          { icon: "🎰", label: "Luxury Bet", hint: "⚙️ Bid rules · 🤖 Auto players · 🎚️ Level · 🔍 Payout", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
+          // 🎮 2026-12-11 (B + C): each Luxury Bet part on its own row in Games → Luxury Bet
+          { icon: "⚙️", label: "Bid rules", hint: "Luxury Bet · limit per round, time between bids", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
+          { icon: "🤖", label: "Auto players", hint: "Luxury Bet · IDs that bid by themselves", tint: "#8E24AA", key: "luxury_bet:auto", ok: f.can("luxury_bet") },
+          { icon: "🎚️", label: "Level & schedule", hint: "Luxury Bet · Easy → Very hard, timeline", tint: "#8E24AA", key: "luxury_bet:level", ok: f.can("luxury_bet") },
           { icon: "🔍", label: "Payout Check", hint: "Luxury Bet wins re-checked · big wins · top winners", tint: "#D4AF37", key: "lb_audit", ok: f.can("lb_audit") },
           { icon: "🎮", label: "Game Contest", hint: "Start, stop and reset game contests", tint: "#2F6FD6", href: "/ludo-contest", ok: f.can("game_contest") },
           { icon: "🎁", label: "Gift Contest", hint: "Prize, rules, room and time", tint: "#E12A2A", href: "/gift-contest", ok: f.can("gift_contest") },
@@ -511,6 +525,7 @@ export default function SecretPage() {
     .filter(([, list]) => list.length > 0);
   const allTools = groups.flatMap(([, list]) => list);
   const openTool = allTools.find((t) => t.key && t.key === tool) || null;
+  const isLbTool = !!tool && (tool.startsWith("luxury_bet") || tool === "lb_audit");
   const qq = search.trim().toLowerCase();
   const found = qq ? allTools.filter((t) => `${t.label} ${t.hint}`.toLowerCase().includes(qq)) : [];
   const used = allTools.filter((t) => (use[t.label] || 0) > 0).sort((x, y) => (use[y.label] || 0) - (use[x.label] || 0));
@@ -556,9 +571,54 @@ export default function SecretPage() {
       </div>
     );
 
+  // 🎮 Games (2026-12-11, B): one row per game — tap it to open its tools. A tool not named
+  // here goes under "All games", so nothing is lost. Same as the app (SecretGameList).
+  const GameList = ({ list }: { list: Tool[] }) => {
+    const named = new Set(SECRET_GAMES.flatMap((g) => g.tools));
+    const extra = list.filter((t) => !named.has(t.label) && t.label !== "Luxury Bet");
+    const games = SECRET_GAMES.map((g) => ({
+      ...g,
+      list: [...g.tools.map((l) => list.find((t) => t.label === l)).filter((t): t is Tool => !!t), ...(g.name === "All games" ? extra : [])],
+    })).filter((g) => g.list.length > 0);
+    if (!games.length) return <p className="py-6 text-center text-[13px] text-[#9AA1AB]">No tools here</p>;
+    return (
+      <div className="space-y-2.5">
+        <p className="pl-0.5 text-[12.5px] text-[#8A6A55]">Tap a game to open its tools.</p>
+        {games.map((g) => {
+          const open = gameOpen === g.name;
+          return (
+            <div key={g.name} className="overflow-hidden rounded-[16px] border border-[#F0E2D6] bg-white">
+              <button type="button" onClick={() => setGameOpen(open ? null : g.name)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[19px]" style={{ background: g.bg }}>
+                  {g.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15.5px] font-black text-[#2B1B12]">{g.name}</span>
+                  {!open && <span className="block text-[11.5px] text-[#8A7A70]">{g.list.length} tool{g.list.length === 1 ? "" : "s"}</span>}
+                </span>
+                <span className="text-[16px] text-[#B69A86]">{open ? "▾" : "▸"}</span>
+              </button>
+              {open &&
+                g.list.map((t) => (
+                  <ToolLink key={t.label} t={t} className="flex w-full items-center gap-3 border-t border-[#F6ECE3] px-3.5 py-2.5 text-left hover:bg-[#FFFAF5]">
+                    <span className="w-[30px] text-center text-[17px]">{t.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14.5px] font-semibold text-[#111]">{t.label}</span>
+                      <span className="block truncate text-[11.5px] text-[#6B7280]">{t.hint.replace(/^Luxury Bet · /, "")}</span>
+                    </span>
+                    <span className="text-[18px] text-[#C2A58E]">›</span>
+                  </ToolLink>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <FounderShell
-      title={openTool ? `${openTool.icon} ${openTool.label}` : openCat || "miGlife secret"}
+      title={isLbTool ? "🎰 Luxury Bet" : openTool ? `${openTool.icon} ${openTool.label}` : openCat || "miGlife secret"}
       allowed={f.isAnyFounder}
       loaded={f.loaded}
       onBack={openTool ? () => setTool(null) : openCat ? () => setOpenCat(null) : undefined}
@@ -621,7 +681,11 @@ export default function SecretPage() {
           )}
         </div>
       )}
-      {!openTool && openCat && <ToolList list={groups.find(([g]) => g === openCat)?.[1] || []} color={catColor(openCat)} empty="No tools here" />}
+      {!openTool && openCat && (openCat.includes("Game") ? (
+        <GameList list={groups.find(([g]) => g === openCat)?.[1] || []} />
+      ) : (
+        <ToolList list={groups.find(([g]) => g === openCat)?.[1] || []} color={catColor(openCat)} empty="No tools here" />
+      ))}
 
       {/* ID tools: the main founder (miglife) ONLY, whatever perms other founders have. */}
       {f.can("id_creation") && tool === "id_creation" && (
@@ -671,10 +735,10 @@ export default function SecretPage() {
       {f.can("win_effects") && tool === "lowcard_winfx" && <CricketWinFxCard key="lowcard" field="lowcardRooms" game="LowCard" icon="🃏" />}
       {f.can("security_reset") && tool === "security" && <SecurityQuestionResetCard />}
       {f.can("privacy") && tool === "privacy" && <PrivateEmailsCard />}
-      {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryAutoPlayersCard />}
-      {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryBetRulesCard />}
-      {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryBetControlCard />}
-      {f.can("lb_audit") && tool === "lb_audit" && <LuxuryBetAuditCard />}
+      {/* 🎰 Luxury Bet (2026-12-11, C): tabs — the open tab is the open tool itself */}
+      {isLbTool && (f.can("luxury_bet") || f.can("lb_audit")) && (
+        <LuxuryBetTabs open={tool || ""} canBet={f.can("luxury_bet")} canAudit={f.can("lb_audit")} onTab={setTool} />
+      )}
       {f.can("daily_rewards") && tool === "daily_rewards" && <DailyGameRewardsCard />}
       {f.can("transfer_limits") && tool === "transfer_limits" && <TransferLimitsCard />}
       {f.can("watchdog_speed") && tool === "watchdog_speed" && <WatchdogSpeedCard />}
