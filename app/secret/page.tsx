@@ -21,7 +21,7 @@ import {
   PrivateEmailsCard,
   TransferLimitsCard,
 } from "./_MainFounderCards";
-import { LuxuryAutoPlayersCard, LuxuryBetAuditCard, LuxuryBetControlCard } from "./_LuxuryBetTools";
+import { LuxuryAutoPlayersCard, LuxuryBetAuditCard, LuxuryBetControlCard, LuxuryBetRulesCard } from "./_LuxuryBetTools";
 import { AccountDeleteCard } from "./_AccountDeleteCard";
 import { WatchdogSpeedCard } from "./_WatchdogSpeedCard";
 import { DailyGameRewardsCard } from "./_DailyGameRewardsCard";
@@ -672,6 +672,7 @@ export default function SecretPage() {
       {f.can("security_reset") && tool === "security" && <SecurityQuestionResetCard />}
       {f.can("privacy") && tool === "privacy" && <PrivateEmailsCard />}
       {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryAutoPlayersCard />}
+      {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryBetRulesCard />}
       {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryBetControlCard />}
       {f.can("lb_audit") && tool === "lb_audit" && <LuxuryBetAuditCard />}
       {f.can("daily_rewards") && tool === "daily_rewards" && <DailyGameRewardsCard />}

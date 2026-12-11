@@ -1219,3 +1219,68 @@ export function LuxuryAutoPlayersCard() {
     </Section>
   );
 }
+
+// ⚙️ Bid rules (miglife 2026-12-11): limit per round (500,000 / 600,000 / no limit) and the
+// time between two bids of one player. Live — the next bid uses it. Same as the app.
+const rulesCall = httpsCallable<Record<string, unknown>, { gapMs: number; roundCap: number }>(functions, "founderLuxuryBetRules");
+export function LuxuryBetRulesCard() {
+  const [gap, setGap] = useState(820);
+  const [cap, setCap] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const apply = (d: { gapMs?: number; roundCap?: number }) => {
+    if (typeof d.gapMs === "number") setGap(d.gapMs);
+    if (typeof d.roundCap === "number") setCap(d.roundCap);
+  };
+  useEffect(() => {
+    rulesCall({ action: "get" })
+      .then(({ data }) => {
+        apply(data);
+        setLoaded(true);
+      })
+      .catch((e) => setMsg({ text: e?.message || "Could not load.", ok: false }));
+  }, []);
+  const save = async (data: Record<string, unknown>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await rulesCall({ action: "set", ...data });
+      apply(r.data);
+      setMsg({ text: "✅ Saved — the next bid uses it.", ok: true });
+    } catch (e: any) {
+      setMsg({ text: e?.message || "Could not save.", ok: false });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chip = (label: string, sel: boolean, onClick: () => void) => (
+    <button
+      key={label}
+      type="button"
+      disabled={busy || !loaded}
+      onClick={onClick}
+      className={`flex-1 rounded-[10px] px-2 py-2 text-[13px] font-extrabold disabled:opacity-60 ${sel ? "bg-[#8E24AA] text-white" : "bg-[#F1F5FB] text-[#334155]"}`}
+    >
+      {label}
+    </button>
+  );
+  const bids = Math.floor(40_000 / gap) + 1;
+  const most = bids * 12_000;
+  return (
+    <Section title="⚙️ Bid rules" hint="Live — the next bid uses it. App & web follow the server.">
+      <p className="text-[11px] font-extrabold tracking-wide text-[#5B6B8C]">LIMIT PER ROUND</p>
+      <div className="flex gap-2">
+        {([[500_000, "500,000"], [600_000, "600,000"], [0, "No limit"]] as const).map(([v, l]) => chip(l, cap === v, () => cap !== v && save({ roundCap: v })))}
+      </div>
+      <p className="text-[11px] font-extrabold tracking-wide text-[#5B6B8C]">TIME BETWEEN BIDS</p>
+      <div className="flex gap-1.5">
+        {[700, 750, 800, 820, 850].map((v) => chip(`${(v / 1000).toFixed(2)} s`, gap === v, () => gap !== v && save({ gapMs: v })))}
+      </div>
+      <p className="text-xs text-[#5B6B8C]">
+        Up to <b>{bids} bids</b> in 40 s · {cap > 0 ? `max ${Math.min(cap, most).toLocaleString("en-US")}` : `max ~${most.toLocaleString("en-US")}`} with 12k bids
+      </p>
+      {msg && <p className={`text-xs ${msg.ok ? "text-[#2E7D32]" : "text-[#B91C1C]"}`}>{msg.text}</p>}
+    </Section>
+  );
+}
