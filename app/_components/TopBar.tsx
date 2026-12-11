@@ -106,8 +106,11 @@ export function TopBar() {
     ...openChats.map(chatHref),
   ];
   const here = currentRoom ? roomHref(currentRoom) : pathname;
-  const orderRef = useRef({ order, here });
-  orderRef.current = { order, here };
+  // 2026-12-11: a page you opened (Secret, Settings, Alerts, Wallet …) closes with its ← /
+  // Back only — a sideways swipe no longer takes you away from it by accident (like the app).
+  const pageOpen = !!swipePage;
+  const orderRef = useRef({ order, here, pageOpen });
+  orderRef.current = { order, here, pageOpen };
   // The tabs next to this one load ahead, so a swipe opens them at once.
   const orderKey = order.join("|");
   // ⚡ Every open tab is fetched ahead (fully), and again every 4 minutes, so
@@ -203,7 +206,7 @@ export function TopBar() {
       swipeState.touchedAt = Date.now();
     };
     const onMove = (e: TouchEvent) => {
-      if (!start || start.mode === "scroll" || orderRef.current.order.indexOf(orderRef.current.here) < 0) return;
+      if (!start || start.mode === "scroll" || orderRef.current.pageOpen || orderRef.current.order.indexOf(orderRef.current.here) < 0) return;
       const cx = e.touches[0].clientX;
       const dx = cx - start.x;
       const dy = e.touches[0].clientY - start.y;
@@ -295,6 +298,7 @@ export function TopBar() {
       }
       // A right drag the message took for reply isn't a room slide; a quick flick it left alone is.
       if (s.reply && dx > 0 && swipeReplyClaim.at >= s.t) return;
+      if (orderRef.current.pageOpen) return; // an opened page closes with ← / Back only
       if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
       if (next) router.push(next);
     };
