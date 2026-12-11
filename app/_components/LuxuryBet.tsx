@@ -15,6 +15,9 @@ import { serverNow } from "../../lib/serverTime";
 // the round and sends !start / bets, same as the app's LuxuryBetGame.kt.
 // Commands: !start · !b [k|q|p|f|w|a or name] [amount]   (e.g. !b k 1000)
 
+// 0 = no limit per round (miglife 2026-12-11; was 500,000). Same as the server.
+const LB_ROUND_CAP = 0;
+
 export const LUXURY_BET_ROOM = "🎰 Luxury Bet";
 const LB_BOT = "🎰 Luxury Bet";
 
@@ -228,7 +231,7 @@ export function useLuxuryBet(
     // ⚡ 2026-12-08: ONE double-tap = ONE bid of EXACTLY the chosen amount, at most
     // 500,000 a round: a bid that would go over it is not placed (a typed one says so once).
     const already = Object.values(myBets).reduce((a, b) => a + (Number(b) || 0), 0);
-    if (already + amount > 500_000) {
+    if (LB_ROUND_CAP > 0 && already + amount > LB_ROUND_CAP) {
       if (typed && limitTold.current !== round) {
         limitTold.current = round;
         const left = Math.max(0, 500_000 - already);
@@ -296,7 +299,7 @@ export function useLuxuryBet(
 
   // 2x — every character I bet on this round gets the same amount again
   // (Prince 36k → 72k), in bids of up to 12,000, one after another (the server
-  // takes one bid per ~0.8 s), never past 500,000 for the round.
+  // takes one bid per ~0.8 s). No limit per round any more (2026-12-11).
   const double = () => {
     if (doublingRef.current || Date.now() - doubleDoneAt.current < 2000) return;
     if (!running || phase !== "BETTING" || secondsLeft <= 0) {
@@ -309,7 +312,7 @@ export function useLuxuryBet(
       return;
     }
     const total = mine.reduce((a, [, v]) => a + Number(v), 0);
-    let room = Math.max(0, 500_000 - total);
+    let room = LB_ROUND_CAP > 0 ? Math.max(0, LB_ROUND_CAP - total) : Number.MAX_SAFE_INTEGER;
     const queue: [string, number][] = [];
     for (const [character, v] of mine) {
       let left = Math.min(Number(v), room);
