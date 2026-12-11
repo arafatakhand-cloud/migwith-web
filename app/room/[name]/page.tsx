@@ -888,6 +888,10 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                     to: String(d.get("toUsername") || ""),
                     joiners: ((d.get("joiners") as unknown[]) || []).map(String),
                     joinUntil: Number(d.get("joinUntil") || 0),
+                    // 🍀 the combo lucky draw (server: settleComboLucky)
+                    luckyDone: d.get("luckyDone") === true,
+                    luckyWinner: String(d.get("luckyWinner") || ""),
+                    luckyAmount: Number(d.get("luckyAmount") || 0),
                   },
                 }
               : {}),
