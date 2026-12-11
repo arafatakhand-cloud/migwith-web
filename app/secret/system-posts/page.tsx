@@ -34,6 +34,7 @@ const KIND_LABEL: Record<string, string> = {
   bengal: "📜 History of Bengal (Bangla + English)",
   monthrace: "🏆 Top 3 race (every evening)", monthwinners: "🏆 Month's winners (on the 1st)",
   vipguide: "✔👑 Verification & VIP guide (Post now)",
+  victory: "🇧🇩 Victory Month — Liberation War (December, Bangla + English)",
 };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
