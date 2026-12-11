@@ -70,6 +70,9 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
     window.dispatchEvent(new CustomEvent("migwith:combo-thanks", { detail: { to: c.from, gift: c.giftName, count: c.count } }));
   };
   const team = c.joiners.length;
+  // 🍀 lucky draw: needs 2 joiners besides the starter
+  const others = new Set(c.joiners.map((j) => j.toLowerCase()).filter((j) => j !== c.from.toLowerCase())).size;
+  const people = others + 1;
   return (
     <div className="my-1 rounded-[18px] p-[2px]" style={{ background: t.border }}>
       <div className="rounded-[16px] px-3 py-2" style={{ background: "#FFFBF5" }}>
@@ -98,6 +101,28 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
             {err && <p className="mt-1 text-[11px] font-bold text-[#D32F2F]">{err}</p>}
           </div>
         )}
+        {/* 🍀 the combo lucky draw */}
+        {c.luckyDone && c.luckyWinner ? (
+          <div className="mt-2 flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[#16A34A] to-[#65A30D] px-3 py-2 text-white">
+            <span className="text-[22px]">🍀</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-white/85">Lucky draw winner</p>
+              <p className="truncate text-[14px] font-black" data-notranslate>{c.luckyWinner} won {(c.luckyAmount || 0).toLocaleString("en-US")} coins 🎉</p>
+            </div>
+          </div>
+        ) : !c.luckyDone && open ? (
+          others >= 2 ? (
+            <div className="mt-2 flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#DCFCE7] to-[#FEF9C3] px-2.5 py-1.5">
+              <span className="text-[17px]">🍀</span>
+              <p className="flex-1 text-[11.5px] font-bold text-[#166534]">Lucky draw is ON · {people} in the draw · picked when the time ends</p>
+            </div>
+          ) : (
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-[#86EFAC] bg-[#F0FDF4] px-2.5 py-1.5">
+              <span className="text-[17px]">🍀</span>
+              <p className="flex-1 text-[11.5px] font-bold text-[#166534]">{2 - others} more join{2 - others > 1 ? "s" : ""} → lucky draw! One person wins up to <b>5,000</b> coins</p>
+            </div>
+          )
+        ) : null}
         {isReceiver && !thanked && (
           <div className="mt-2 flex justify-end">
             <button type="button" onClick={thanks} className="rounded-full bg-[#E7F8EF] px-3 py-1 text-[12px] font-extrabold text-[#0F8A55]">🙏 Say thanks</button>
@@ -125,6 +150,16 @@ export function ComboShow({ messages }: { messages: SessionMessage[] }) {
       if (Date.now() - m.createdAtMs < 20_000 && m.combo) setShow(m.combo);
     }
   }, [messages]);
+  // 📳 GOLD / LEGEND: the phone buzzes (no sound) — where the browser can vibrate
+  useEffect(() => {
+    if (!show) return;
+    try {
+      if (show.tier === "legend") navigator.vibrate?.([350, 120, 350, 120, 350]);
+      else if (show.tier === "gold") navigator.vibrate?.([120, 90, 120]);
+    } catch {
+      /* not supported */
+    }
+  }, [show]);
   useEffect(() => {
     if (!show) return;
     const start = Date.now();
@@ -141,9 +176,21 @@ export function ComboShow({ messages }: { messages: SessionMessage[] }) {
   }, [show]);
   if (!show) return null;
   const t = COMBO_TIERS[show.tier] || COMBO_TIERS.bronze;
+  // ✨ GOLD / LEGEND: a bigger show — a coloured glow and many more gifts flying
+  const big = show.tier === "gold" || show.tier === "legend";
+  const glow =
+    show.tier === "legend"
+      ? "radial-gradient(circle at 50% 42%,rgba(255,90,40,.55),rgba(182,32,224,.35) 50%,rgba(43,20,6,.6) 80%)"
+      : show.tier === "gold"
+        ? "radial-gradient(circle at 50% 42%,rgba(245,197,66,.65),rgba(43,20,6,.55) 72%)"
+        : "radial-gradient(circle at 50% 42%,rgba(255,214,120,.5),rgba(43,20,6,.55) 70%)";
+  const flyCount = show.tier === "legend" ? 26 : big ? 16 : 8;
   return (
     <div className="combo-show fixed inset-0 z-[60] flex flex-col items-center justify-center" onClick={() => setShow(null)}
-      style={{ background: "radial-gradient(circle at 50% 42%,rgba(255,214,120,.5),rgba(43,20,6,.55) 70%)" }}>
+      style={{ background: glow }}>
+      {big && Array.from({ length: flyCount }, (_, i) => (
+        <span key={`b${i}`} className="combo-fly absolute" style={{ left: `${(i * 37) % 92 + 2}%`, top: `${(i * 53) % 80 + 5}%`, animationDelay: `${(i % 9) * 0.1}s`, fontSize: 18 + ((i * 7) % 18) }}>{show.icon}</span>
+      ))}
       {Array.from({ length: 8 }, (_, i) => (
         <span key={i} className="combo-fly absolute" style={{ left: `${8 + i * 11}%`, top: `${15 + (i % 4) * 16}%`, animationDelay: `${i * 0.12}s`, fontSize: 26 + (i % 3) * 8 }}>{show.icon}</span>
       ))}
