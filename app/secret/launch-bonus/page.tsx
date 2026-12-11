@@ -63,10 +63,10 @@ export default function LaunchBonusPage() {
   );
 
   return (
-    <FounderShell title="🎉 Launch Bonus" allowed={f.isMigwith} loaded={f.loaded}>
+    <FounderShell title="🎉 Launch & Victory Day Bonus" allowed={f.isMigwith} loaded={f.loaded}>
       <div className={`${card} space-y-3`}>
         <p className="text-xs text-[#5B6B8C]">
-          Every ID at the minimum level can claim once on the claim day (Dhaka time). One per person: the same phone, the same email or more
+          App only (the website can&apos;t check the phone). Every ID at the minimum level can claim once on the claim day (Dhaka time). One per person: the same phone, the same email or more
           than &quot;Max per IP&quot; IDs on one network get no second bonus. Coins come from the house.
         </p>
         {!cfg ? (
