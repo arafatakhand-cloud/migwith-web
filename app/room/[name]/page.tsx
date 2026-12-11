@@ -2128,6 +2128,16 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       return;
     }
 
+    // 💬 /p username (or /pm) — opens a private chat with that ID as a tab (like the app)
+    if (/^\/pm?(\s|$)/i.test(clean)) {
+      const who = (clean.split(/\s+/)[1] || "").replace(/^@/, "").trim();
+      if (!who) return note("💬 Usage: /p username — open a private chat");
+      if (who.toLowerCase() === myName) return note("💬 You can't message yourself.");
+      setText("");
+      router.push(`/chat/${encodeURIComponent(who)}`);
+      return;
+    }
+
     // ✨ /entry or /effects — the Entry Effects shop (like the app).
     if (/^\/(entry|effects)$/i.test(clean)) {
       setText("");
