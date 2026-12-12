@@ -187,6 +187,7 @@ import { useBlockSets } from "../../../lib/blocks";
 import { flashToast } from "../../../lib/flashToast";
 import { onRoomSoundLine, previewSound, setSoundsMuted, soundsMuted } from "../../../lib/soundMig";
 import { ComboCard, ComboShow, LegendComboBanner } from "../../_components/SuperCombo";
+import { GiftCardVoucher } from "../../_components/GiftCardVoucher";
 
 // 🔒 Same words as the app's toasts for a locked room / a level too low.
 const ROOM_LOCKED_MSG = "This room is locked by an admin/mod.";
@@ -4260,6 +4261,10 @@ function MessageRow({
       </div>
     );
   }
+
+  // 🎁 Gift Card voucher: 3 Magic Boxes (GiftCardVoucher)
+  const giftCardCode = /Type \/pick (\d{4,8})/i.exec(m.text)?.[1];
+  if (giftCardCode) return <GiftCardVoucher roomId={roomName} code={giftCardCode} text={m.text} createdAtMs={m.createdAtMs || 0} />;
 
   // Lucky voucher drops (written by the server, no "name:" in front): small pink line.
   const splitByUid = m.sender && m.text.startsWith(`${m.sender}: `);
