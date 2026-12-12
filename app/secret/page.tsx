@@ -512,6 +512,7 @@ export default function SecretPage() {
         [
           { icon: "🛠", label: "Site control", hint: "Refresh everyone, maintenance, stuck games", tint: "#16264A", href: "/secret/site-control", ok: f.can("site_control") },
           { icon: "📲", label: "App Download Link", hint: "Android app download link", tint: "#1E88E5", key: "app_link", ok: f.can("app_link") },
+          { icon: "🔄", label: "App Update", hint: "Newest version · must update below (Play Store & APK)", tint: "#0F9D58", href: "/secret/app-update", ok: f.isMigwith },
           { icon: "⭐", label: "Level Control", hint: "Raise or lower any ID's level", tint: "#F2B705", key: "level_control", ok: f.can("level_curve") },
           { icon: "🔁", label: "Level Curve", hint: "New level curve (after Lv.50)", tint: "#F2B705", key: "level", ok: f.can("level_curve") },
           { icon: "🎟", label: "Season Pass", hint: "Start a season, Gold price, rewards", tint: "#EA580C", href: "/secret/season", ok: f.can("season_pass") },
