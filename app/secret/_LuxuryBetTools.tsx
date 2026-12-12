@@ -1166,60 +1166,6 @@ export function LuxuryBetAuditCard() {
   );
 }
 
-// 🤖 Auto players: chosen IDs bet every round by themselves (shown with 🤖 after
-// the name) and a new round starts when one ends, so the room never stops.
-const autoCall = httpsCallable<Record<string, unknown>, { on?: boolean; usernames?: string[]; amount?: number }>(functions, "ceoLbAutoPlayers");
-export function LuxuryAutoPlayersCard() {
-  const [on, setOn] = useState(false);
-  const [names, setNames] = useState("");
-  const [amount, setAmount] = useState("100");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  useEffect(() => {
-    autoCall({ action: "get" })
-      .then(({ data }) => {
-        setOn(!!data.on);
-        setNames((data.usernames || []).join(", "));
-        setAmount(String(data.amount || 100));
-      })
-      .catch((e) => setMsg(e?.message || "Could not load."));
-  }, []);
-  const save = async (nextOn: boolean) => {
-    setBusy(true);
-    setMsg("");
-    try {
-      const { data } = await autoCall({
-        action: "set",
-        on: nextOn,
-        usernames: names.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean),
-        amount: Number(amount) || 100,
-      });
-      setOn(!!data.on);
-      setNames((data.usernames || []).join(", "));
-      setMsg(data.on ? "✅ On — they bid all through every round; new rounds start by themselves." : "Off.");
-    } catch (e: any) {
-      setMsg(e?.message || "Could not save.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Section title="🤖 Auto players" hint="These IDs bet every round by themselves (a random character) and a new round starts when one ends. A small 🎰 shows after their name. Their own coins are used; an ID with too few coins sits out.">
-      <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="lion, wow" className={input} />
-      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Bet each round (min 100)" className={input} inputMode="numeric" />
-      <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={() => save(true)} className={`flex-1 rounded-xl py-2.5 text-sm font-extrabold text-white disabled:opacity-60 ${on ? "bg-[#16A34A]" : "bg-[#2563EB]"}`}>
-          {on ? "✓ On — save changes" : "Turn on"}
-        </button>
-        <button type="button" disabled={busy || !on} onClick={() => save(false)} className="flex-1 rounded-xl bg-[#FEE2E2] py-2.5 text-sm font-extrabold text-[#B91C1C] disabled:opacity-50">
-          Turn off
-        </button>
-      </div>
-      {msg && <p className="text-xs text-[#475569]">{msg}</p>}
-    </Section>
-  );
-}
-
 // ⚙️ Bid rules (miglife 2026-12-11): limit per round (500,000 / 600,000 / no limit) and the
 // time between two bids of one player. Live — the next bid uses it. Same as the app.
 const rulesCall = httpsCallable<Record<string, unknown>, { gapMs: number; roundCap: number }>(functions, "founderLuxuryBetRules");
@@ -1285,8 +1231,8 @@ export function LuxuryBetRulesCard() {
   );
 }
 
-// 🎰 Luxury Bet tabs (2026-12-11, design C): ⚙️ Bid rules | 🤖 Auto players | 🎚️ Level | 🔍 Payout.
-// The open tab is the open secret tool (luxury_bet:rules / :auto / :level, lb_audit). Same as the app.
+// 🎰 Luxury Bet tabs (2026-12-11, design C): ⚙️ Bid rules | 🎚️ Level | 🔍 Payout.
+// The open tab is the open secret tool (luxury_bet:rules / :level, lb_audit). Same as the app.
 export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string; canBet: boolean; canAudit: boolean; onTab: (k: string) => void }) {
   const tabs = [
     ...(canBet
@@ -1315,7 +1261,6 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
         ))}
       </div>
       {cur === "luxury_bet:rules" && <LuxuryBetRulesCard />}
-      {cur === "luxury_bet:auto" && <LuxuryAutoPlayersCard />}
       {cur === "luxury_bet:level" && <LuxuryBetControlCard />}
       {cur === "lb_audit" && <LuxuryBetAuditCard />}
     </div>
