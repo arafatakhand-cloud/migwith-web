@@ -16,6 +16,7 @@ const pickVoucher = httpsCallable<{ roomId: string; code: string; v: number; box
 const myBoxes = new Map<string, number>();
 const results = new Map<string, Result>();
 
+// 🌙 2026-12-13 (miglife chose C · Midnight gold): soft-black card, gold edge. Same as the app.
 const LOOKS = [
   { light: "#93C5FD", dark: "#3B82F6", ribbon: "#FBBF24", chipBg: "#DBEAFE", chipInk: "#1D4ED8" },
   { light: "#D8B4FE", dark: "#A855F7", ribbon: "#FBBF24", chipBg: "#F3E8FF", chipInk: "#7E22CE" },
@@ -119,28 +120,28 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
   // Swipe speed: a finished draw you did not join becomes one small line.
   if (!open && now >= endsAt + 4000 && mine === null && !result) {
     return (
-      <div className="my-1 rounded-xl bg-[#FFF4E3] px-3 py-1.5 text-[12px] font-bold text-[#9A7B55]">
+      <div className="my-1 rounded-xl border border-[#F59E0B66] bg-[#252030] px-3 py-1.5 text-[12px] font-bold text-[#D6C3A3]">
         🎁 Gift Card · {range} coins · closed
       </div>
     );
   }
   return (
-    <div className="my-1 rounded-[20px] p-[2px]" style={{ background: "linear-gradient(135deg,#FCD34D,#F9A8D4,#93C5FD)" }}>
-      <div className="rounded-[18px] px-3 py-2.5 text-[#3B2A12]" style={{ background: "linear-gradient(180deg,#FFFDF7,#FFF4E3)" }}>
+    <div className="my-1 rounded-[20px] p-[2px]" style={{ background: "linear-gradient(135deg,#F59E0B,#FDE68A,#F59E0B)" }}>
+      <div className="rounded-[18px] px-3 py-2.5 text-[#FFF7E6]" style={{ background: "linear-gradient(180deg,#252030,#1A1622)" }}>
         <div className="flex items-center gap-2">
-          <span className="rounded-[10px] border border-[#F59E0B] px-2 py-1 text-center leading-tight text-[#7C4A03]" style={{ background: "linear-gradient(135deg,#FEF3C7,#FCD34D)" }}>
+          <span className="rounded-[10px] border border-[#F59E0B] px-2 py-1 text-center leading-tight text-[#4A2A00]" style={{ background: "linear-gradient(135deg,#FDE68A,#F59E0B)" }}>
             <span className="block text-[12px] font-black">👑 {range}</span>
             <span className="block text-[9px] font-bold">COINS</span>
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[16px] font-black">
-              🎁 GIFT <span className="text-[#D97706]">CARD</span>
+              🎁 GIFT <span className="text-[#F59E0B]">CARD</span>
             </span>
-            <span className="block text-[10px] font-bold tracking-[0.15em] text-[#9A7B55]">
+            <span className="block text-[10px] font-bold tracking-[0.15em] text-[#D6C3A3]">
               {result ? "THE BOXES ARE OPEN" : mine !== null ? "YOU ARE IN THE DRAW" : open ? "EACH BOX HIDES A PRIZE" : "THIS DRAW IS CLOSED"}
             </span>
           </span>
-          {!result && open && <span className="text-[12px] font-extrabold text-[#D97706]">⏱ {mine === null ? `one try · ${left}s` : `${left}s`}</span>}
+          {!result && open && <span className="text-[12px] font-extrabold text-[#F59E0B]">⏱ {mine === null ? `one try · ${left}s` : `${left}s`}</span>}
         </div>
         <div className="mt-2 flex items-end justify-around">
           {LOOKS.map((l, i) => {
@@ -159,7 +160,7 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
                 <Box i={i} open={!!result && isMine} />
                 <span
                   className="rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold"
-                  style={{ background: isMine && result ? l.dark : l.chipBg, color: isMine && result ? "#fff" : l.chipInk }}
+                  style={{ background: isMine && result ? l.dark : "rgba(245,158,11,.15)", color: isMine && result ? "#fff" : "#FDE68A" }}
                 >
                   {prize != null ? `Box ${i + 1} · ${prize}${isMine ? " ✓" : ""}` : isMine ? "✓ Your box" : `Box ${i + 1} · ?`}
                 </span>
@@ -168,11 +169,11 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
           })}
         </div>
         {!result && open && (
-          <div className="mt-2 h-[5px] overflow-hidden rounded bg-[#F3E3C7]">
+          <div className="mt-2 h-[5px] overflow-hidden rounded bg-[#FDE68A26]">
             <div className="h-full" style={{ width: `${Math.min(100, Math.max(0, ((endsAt - now) / (windowSec * 1000)) * 100))}%`, background: "linear-gradient(90deg,#FCD34D,#F472B6)" }} />
           </div>
         )}
-        <p className={`mt-1.5 text-center ${result?.won ? "text-[13px] font-black text-[#15803D]" : "text-[11px] text-[#9A7B55]"}`}>
+        <p className={`mt-1.5 text-center ${result?.won ? "text-[13px] font-black text-[#4ADE80]" : "text-[11px] text-[#D6C3A3]"}`}>
           {result?.won
             ? `🎉 You won ${result.amount} coins from Box ${result.box + 1}!`
             : result
@@ -185,7 +186,7 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
                   ? "Tap one box · one lucky person wins · picked at random"
                   : "⏰ Closed — the next Gift Card comes in about 20 minutes."}
         </p>
-        {err && <p className="mt-1 text-center text-[11px] font-bold text-[#B91C1C]">{err}</p>}
+        {err && <p className="mt-1 text-center text-[11px] font-bold text-[#F87171]">{err}</p>}
       </div>
     </div>
   );
