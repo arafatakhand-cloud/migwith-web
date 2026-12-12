@@ -2076,10 +2076,13 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           { roomId: string; targets: string[]; giftName: string; message: string; postRoomLine: boolean },
           { sentTo?: string[]; giftName?: string; giftIcon?: string; failed?: { target?: string; reason?: string }[]; roomLinePosted?: boolean }
         >(functions, "sendGiftShower");
-        // at least 2 s between two Gift Showers (a quick second one waits its turn)
+        // ⏳ at least 2 s after the last gift / Gift Shower — sooner is not sent
+        const showerWait = giftWaitSeconds();
+        if (showerWait > 0) return note(`⏳ Wait ${showerWait}s to send another Gift Shower`);
+        markGiftSend();
         // ⚡ postRoomLine: the server writes the room line together with the payment
         stickToBottom.current = true;
-        queueGiftShower(() => sendShower({ roomId: roomName, targets: everyone, giftName, message, postRoomLine: true }))
+        sendShower({ roomId: roomName, targets: everyone, giftName, message, postRoomLine: true })
           .then(({ data }) => {
             const sent = data?.sentTo || [];
             const shownGift = data?.giftName || giftName;
@@ -2109,6 +2112,9 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           });
         return;
       }
+      const giftWait = giftWaitSeconds();
+      if (giftWait > 0) return note(`⏳ Wait ${giftWait}s to send another gift`);
+      markGiftSend();
       stickToBottom.current = true;
       httpsCallable<
         { roomId: string; target: string; giftName: string; message: string; postRoomLine: boolean },
@@ -3840,21 +3846,17 @@ function luxuryBetLine(text: string): ReactNode | null {
   );
 }
 
-// 🎁 Gift Showers go out at least 2 s apart (the app does the same): one sent
-// sooner waits until 2 s after the last one, then goes. Its room line is
-// posted when the server answers, so the lines come 2 s apart too.
-const GIFT_SHOWER_GAP_MS = 2_000;
-let giftShowerChain: Promise<unknown> = Promise.resolve();
-let lastGiftShowerAt = 0;
-function queueGiftShower<T>(run: () => Promise<T>): Promise<T> {
-  const next = giftShowerChain.then(async () => {
-    const wait = lastGiftShowerAt + GIFT_SHOWER_GAP_MS - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastGiftShowerAt = Date.now();
-    return run();
-  });
-  giftShowerChain = next.catch(() => {});
-  return next;
+// 🎁 2026-12-13 (miglife): a gift or a Gift Shower at least 2 s after the last one
+// (the app does the same). Sooner → NOT sent; only the sender sees
+// "⏳ Wait 1s to send another …" in the room.
+const GIFT_SEND_GAP_MS = 2_000;
+let lastGiftSendAt = 0;
+function giftWaitSeconds(): number {
+  const w = lastGiftSendAt + GIFT_SEND_GAP_MS - Date.now();
+  return w > 0 ? Math.ceil(w / 1000) : 0;
+}
+function markGiftSend() {
+  lastGiftSendAt = Date.now();
 }
 
 // Gift announcement: pink, "[level]" tags in amber, the gift's own icon
@@ -4352,6 +4354,14 @@ function MessageRow({
   // ⏰ "Room : You have been auto left …" / "Room : You are not in Room chat room":
   // a plain full-width line (no card), the room's name in red — like the app.
   const outNote = m.local ? /^(.+?) : (You have been auto left|You are not in )/.exec(m.text) : null;
+  // ⏳ "Wait 1s to send another gift" — only the sender sees it (style B, like the app)
+  if (m.local && m.text.startsWith("⏳ Wait ")) {
+    return (
+      <div className="w-full px-1 italic leading-snug text-[#B45309]" style={{ fontSize: fontPx - 1 }}>
+        {m.text}
+      </div>
+    );
+  }
   if (outNote) {
     return (
       <div className="w-full px-1 leading-snug" style={{ fontSize: fontPx }}>
