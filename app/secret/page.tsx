@@ -390,7 +390,7 @@ const DEFAULT_MOST_USED = ["Coin Control", "IP Monitor / IP Ban", "Reports", "Su
 
 // 🎮 Games → one row per game (B). Same list as the app (SecretExtraTools.kt SecretGames).
 const SECRET_GAMES = [
-  { icon: "🎰", name: "Luxury Bet", bg: "#F3E3FB", tools: ["Bid rules", "Auto players", "Level & schedule", "Payout Check"] },
+  { icon: "🎰", name: "Luxury Bet", bg: "#F3E3FB", tools: ["Bid rules", "Level & schedule", "Payout Check"] },
   { icon: "🃏", name: "LowCard", bg: "#DDF3E4", tools: ["LowCard Win Effect", "House Bots"] },
   { icon: "🏏", name: "Cricket", bg: "#DDE9FB", tools: ["Cricket Win Effect", "House Bots"] },
   { icon: "🏆", name: "Contests & Rewards", bg: "#FFF1C9", tools: ["Game Contest", "Gift Contest", "Daily Game Rewards"] },
@@ -472,10 +472,9 @@ export default function SecretPage() {
         [
           { icon: "↩", label: "Game Refund", hint: "Give back a game bet (stuck or broken round)", tint: "#10B981", href: "/secret/game-refund", ok: f.can("coin_control") || f.can("game_refund") },
           { icon: "🔄", label: "Bot Restart", hint: "A stuck game bot → refund everyone, ready again", tint: "#3B82F6", href: "/secret/bot-restart", ok: f.can("coin_control") || f.can("bot_restart") },
-          { icon: "🎰", label: "Luxury Bet", hint: "⚙️ Bid rules · 🤖 Auto players · 🎚️ Level · 🔍 Payout", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
+          { icon: "🎰", label: "Luxury Bet", hint: "⚙️ Bid rules · 🎚️ Level · 🔍 Payout", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
           // 🎮 2026-12-11 (B + C): each Luxury Bet part on its own row in Games → Luxury Bet
           { icon: "⚙️", label: "Bid rules", hint: "Luxury Bet · limit per round, time between bids", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
-          { icon: "🤖", label: "Auto players", hint: "Luxury Bet · IDs that bid by themselves", tint: "#8E24AA", key: "luxury_bet:auto", ok: f.can("luxury_bet") },
           { icon: "🎚️", label: "Level & schedule", hint: "Luxury Bet · Easy → Very hard, timeline", tint: "#8E24AA", key: "luxury_bet:level", ok: f.can("luxury_bet") },
           { icon: "🔍", label: "Payout Check", hint: "Luxury Bet wins re-checked · big wins · top winners", tint: "#D4AF37", key: "lb_audit", ok: f.can("lb_audit") },
           { icon: "🎮", label: "Game Contest", hint: "Start, stop and reset game contests", tint: "#2F6FD6", href: "/ludo-contest", ok: f.can("game_contest") },

@@ -1292,7 +1292,6 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
     ...(canBet
       ? [
           ["luxury_bet:rules", "⚙️ Bid rules"],
-          ["luxury_bet:auto", "🤖 Auto players"],
           ["luxury_bet:level", "🎚️ Level"],
         ]
       : []),
