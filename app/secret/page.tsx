@@ -391,8 +391,8 @@ const DEFAULT_MOST_USED = ["Coin Control", "IP Monitor / IP Ban", "Reports", "Su
 // 🎮 Games → one row per game (B). Same list as the app (SecretExtraTools.kt SecretGames).
 const SECRET_GAMES = [
   { icon: "🎰", name: "Luxury Bet", bg: "#F3E3FB", tools: ["Bid rules", "Level & schedule", "Payout Check"] },
-  { icon: "🃏", name: "LowCard", bg: "#DDF3E4", tools: ["LowCard Win Effect", "House Bots"] },
-  { icon: "🏏", name: "Cricket", bg: "#DDE9FB", tools: ["Cricket Win Effect", "House Bots"] },
+  { icon: "🃏", name: "LowCard", bg: "#DDF3E4", tools: ["LowCard Win Effect"] },
+  { icon: "🏏", name: "Cricket", bg: "#DDE9FB", tools: ["Cricket Win Effect"] },
   { icon: "🏆", name: "Contests & Rewards", bg: "#FFF1C9", tools: ["Game Contest", "Gift Contest", "Daily Game Rewards"] },
   { icon: "🛠", name: "All games", bg: "#ECEEF3", tools: ["Game Refund", "Bot Restart"] },
 ];
@@ -482,7 +482,6 @@ export default function SecretPage() {
           { icon: "🎆", label: "Cricket Win Effect", hint: "Fireworks ON / OFF for each room", tint: "#FF6F00", key: "cricket_winfx", ok: f.can("win_effects") },
           { icon: "🃏", label: "LowCard Win Effect", hint: "Fireworks ON / OFF for each room", tint: "#7C3AED", key: "lowcard_winfx", ok: f.can("win_effects") },
           { icon: "🏆", label: "Daily Game Rewards", hint: "Luxury Top 10 · LowCard & Cricket Top 3 · paid at 12 am", tint: "#D4AF37", key: "daily_rewards", ok: f.can("daily_rewards") },
-          { icon: "🎲", label: "House Bots", hint: "Rafi• Nila•… keep LowCard & Cricket playing", tint: "#0F9D58", href: "/secret/house-bots", ok: f.can("house_bots") },
         ],
       ],
       [
