@@ -1635,8 +1635,8 @@ html.is-swiping :is([data-swipe-body], [data-shell-copy]) * {
 
 /* 🎨 Chat name colours: the true colour on the dark chat background, a darker one
    on the light chat backgrounds (where a neon / pale name is hard to read). */
-.chat-name { color: var(--name-dark); }
-html:not([data-theme="dark_night"]) .chat-name { color: var(--name-light); }
+/* 🎨 2026-12-13 (miglife): an ID keeps the SAME colour in dark mode as in light mode */
+.chat-name { color: var(--name-light); }
 /* Admin name: plain amber #F39C12, no border (miglife picked "Y1" — the brown edge looked blurry) */
 .admin-edge { -webkit-text-stroke: 0; text-shadow: none; }
 
