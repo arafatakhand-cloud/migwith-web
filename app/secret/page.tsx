@@ -456,6 +456,7 @@ export default function SecretPage() {
         "💰 Coins & Shop",
         [
           { icon: "💰", label: "Coin Control", hint: "Add or remove coins", tint: "#2E7D32", href: "/secret/coins", ok: f.can("coin_control") },
+          { icon: "🧾", label: "Coin History", hint: "Every coin in & out of one ID · gifts, combos, games", tint: "#1565C0", href: "/secret/coin-history", ok: f.can("coin_control") },
           { icon: "🎚", label: "Transfer Limits", hint: "Daily limit per role · Merchant accept", tint: "#00897B", key: "transfer_limits", ok: f.can("transfer_limits") },
           { icon: "🎁", label: "Gift Gallery", hint: "Add / edit / delete gifts", tint: "#E91E63", href: "/gifts", ok: f.can("gift_shop") },
           { icon: "💭", label: "FeelMig", hint: "Add / edit / delete feelings", tint: "#2563EB", href: "/feels", ok: f.can("gift_shop") },
