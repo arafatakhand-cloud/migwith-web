@@ -65,7 +65,11 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
   const [err, setErr] = useState("");
   useEffect(() => {
     if (Date.now() > endsAt + 4000) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= endsAt + 4000) window.clearInterval(id);
+    }, 250);
     return () => window.clearInterval(id);
   }, [endsAt]);
   // my result, once I joined
@@ -112,6 +116,14 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
     }
   };
   const chosen = result ? result.box : mine;
+  // Swipe speed: a finished draw you did not join becomes one small line.
+  if (!open && now >= endsAt + 4000 && mine === null && !result) {
+    return (
+      <div className="my-1 rounded-xl bg-[#FFF4E3] px-3 py-1.5 text-[12px] font-bold text-[#9A7B55]">
+        🎁 Gift Card · {range} coins · closed
+      </div>
+    );
+  }
   return (
     <div className="my-1 rounded-[20px] p-[2px]" style={{ background: "linear-gradient(135deg,#FCD34D,#F9A8D4,#93C5FD)" }}>
       <div className="rounded-[18px] px-3 py-2.5 text-[#3B2A12]" style={{ background: "linear-gradient(180deg,#FFFDF7,#FFF4E3)" }}>
