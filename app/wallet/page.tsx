@@ -102,11 +102,26 @@ function giftItems(gifts: { id: string; data: DocumentData }[]): Item[] {
   // 🗂 Folded: all gifts to the same person in the same room become ONE line
   // (count, total coins, the latest time), so a long list stays short.
   const groups = new Map<string, { id: string; time: number; room: string; to: string; total: number; count: number; names: Set<string> }>();
+  const combos: Item[] = [];
   for (const g of gifts) {
     const time = ms(g.data.createdAt);
     if (time <= 0) continue;
     const room = String(g.data.roomId || "").startsWith("private_") || !g.data.roomId ? "private chat" : String(g.data.roomId);
     const to = String(g.data.toUsername || "user");
+    // 🔥 2026-12-12: a Super Combo (count > 1, or a join) is its own line, not folded into "Sent Rose to …"
+    const n = Number(g.data.count || 1);
+    if (n > 1) {
+      combos.push({
+        key: `combo_${g.id}`,
+        timeMs: time,
+        title: `🔥 Combo ${String(g.data.giftName || "Gift")} ×${n} to ${to} in ${room}`,
+        amount: -Math.abs(num(g.data.cost)),
+        icon: "🔥",
+        gift: true,
+        cat: "gifts" as const,
+      });
+      continue;
+    }
     const k = `${room}|${to.toLowerCase()}`;
     const cur = groups.get(k) || { id: g.id, time: 0, room, to, total: 0, count: 0, names: new Set<string>() };
     cur.total += Math.abs(num(g.data.cost));
@@ -118,7 +133,7 @@ function giftItems(gifts: { id: string; data: DocumentData }[]): Item[] {
     }
     groups.set(k, cur);
   }
-  return Array.from(groups.values()).map((v) => ({
+  const folded: Item[] = Array.from(groups.values()).map((v) => ({
     key: `gift_${v.room}_${v.to}`,
     timeMs: v.time,
     title:
@@ -130,6 +145,7 @@ function giftItems(gifts: { id: string; data: DocumentData }[]): Item[] {
     gift: true,
     cat: "gifts" as const,
   }));
+  return folded.concat(combos);
 }
 
 // Luxury Bot pays each winning character separately; shown as one line per round.
