@@ -49,6 +49,7 @@ import { saveBlockedNames, watchBlockedBy, watchBlockedNames } from "../../../li
 import { ZoomImageViewer } from "../../_components/ImageViewer";
 import { StickerImg } from "../../_components/StickerImg";
 import { PhotoEditor } from "../../_components/PhotoEditor";
+import { MediaChooser } from "../../_components/MediaChooser";
 import { MORE_REACTIONS, QUICK_REACTIONS } from "../../../lib/reactions";
 
 // 1:1 chat, like the app's PrivateChatPage: bubbles (mine blue, theirs
@@ -127,6 +128,7 @@ export default function PrivateChatPage() {
   const [uploading, setUploading] = useState(false);
   // 🖼 a picked photo waits above the box (C2) and goes with the text on ➤
   const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [editingPhoto, setEditingPhoto] = useState<File | null>(null);
   const pendingSrc = useMemo(() => (pendingPhoto ? URL.createObjectURL(pendingPhoto) : ""), [pendingPhoto]);
   useEffect(() => () => {
@@ -1012,6 +1014,18 @@ export default function PrivateChatPage() {
             }}
           />
           <input ref={fileRef} type="file" hidden onChange={(e) => (sendFile(e.target.files?.[0]), (e.target.value = ""))} />
+          {/* 📷 Camera · 🎥 Record · 🖼 Gallery: a photo waits in the box; a video goes as a file (the usual size limit) */}
+          <MediaChooser
+            open={mediaOpen}
+            onClose={() => setMediaOpen(false)}
+            accept="image/*"
+            allowVideo
+            onFile={(f) => {
+              if (!f) return;
+              if (f.type.startsWith("video/")) sendFile(f);
+              else (setPendingPhoto(f), inputRef.current?.focus());
+            }}
+          />
           {!voiceActive && (
             /* 💬 C3: the same message box as room chat (ChatBar) */
             <div
@@ -1021,7 +1035,7 @@ export default function PrivateChatPage() {
               <div className="chat-field keep-round flex min-h-[34px] items-end gap-1 rounded-[19.5px] bg-white py-[2px] pl-[2px] pr-1">
                 <button
                   type="button"
-                  onClick={() => photoRef.current?.click()}
+                  onClick={() => setMediaOpen(true)}
                   disabled={uploading || self}
                   className="glass-shine flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full text-sm text-white disabled:opacity-40"
                   style={peach ? { background: "linear-gradient(135deg,#F7913F,#E2621A)" } : PHOTO_BG}
