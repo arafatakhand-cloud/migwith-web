@@ -85,7 +85,18 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
             </p>
             <p className="truncate text-[11px] text-[#8A5A38]">{c.giftName}{time ? ` · ${time}` : ""}</p>
           </div>
-          <span className="shrink-0 text-[24px] font-black" style={{ color: t.ink }}>×{c.count}</span>
+          <span className="flex shrink-0 flex-col items-end gap-0.5">
+            {/* 🪙 B (2026-12-12): what this combo cost in all — price × count */}
+            {(c.unitPrice || 0) > 0 && (
+              <span className="rounded-[10px] px-2 py-0.5 text-center leading-tight text-white" style={{ background: t.ink }}>
+                <span className="block text-[12px] font-black">🪙 {((c.unitPrice || 0) * c.count).toLocaleString("en-US")}</span>
+                <span className="block text-[9.5px] font-bold opacity-85">
+                  {(c.unitPrice || 0).toLocaleString("en-US")} × {c.count}
+                </span>
+              </span>
+            )}
+            <span className="text-[24px] font-black" style={{ color: t.ink }}>×{c.count}</span>
+          </span>
         </div>
         {open && !isReceiver && (
           <div className="mt-2">
@@ -95,7 +106,7 @@ export function ComboCard({ c, roomName, myName, time }: { c: Combo; roomName: s
             <div className="mt-1.5 flex items-center gap-2">
               <span className="flex-1 text-[11.5px] text-[#8A5A38]">⏳ {left} s left to join</span>
               <button type="button" disabled={busy} onClick={join} className="rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1.5 text-[12.5px] font-black text-white disabled:opacity-60">
-                {busy ? "…" : "➕ Join ×10"}
+                {busy ? "…" : `➕ Join ×10${(c.unitPrice || 0) > 0 ? ` · 🪙 ${((c.unitPrice || 0) * 10).toLocaleString("en-US")}` : ""}`}
               </button>
             </div>
             {err && <p className="mt-1 text-[11px] font-bold text-[#D32F2F]">{err}</p>}

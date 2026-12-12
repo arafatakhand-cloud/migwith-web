@@ -892,6 +892,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                     luckyDone: d.get("luckyDone") === true,
                     luckyWinner: String(d.get("luckyWinner") || ""),
                     luckyAmount: Number(d.get("luckyAmount") || 0),
+                    unitPrice: Number(d.get("unitPrice") || 0),
                   },
                 }
               : {}),

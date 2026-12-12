@@ -27,7 +27,7 @@ export type SessionMessage = {
   /** emoji -> uids who reacted (room_messages reactions map, like the app). */
   reactions?: Record<string, string[]>;
   /** 🔥 Super Combo card (type "combo") */
-  combo?: { id: string; count: number; tier: string; icon: string; imageUrl: string; giftName: string; from: string; to: string; joiners: string[]; joinUntil: number; luckyDone?: boolean; luckyWinner?: string; luckyAmount?: number };
+  combo?: { id: string; count: number; tier: string; icon: string; imageUrl: string; giftName: string; from: string; to: string; joiners: string[]; joinUntil: number; luckyDone?: boolean; luckyWinner?: string; luckyAmount?: number; unitPrice?: number };
 };
 
 export type RoomSession = {
