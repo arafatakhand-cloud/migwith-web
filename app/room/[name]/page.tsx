@@ -585,6 +585,11 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     updateDoc(ref, updates).catch(() => setDoc(ref, { reactions: { [emoji]: [uid] } }, { merge: true }).catch(() => {}));
   };
 
+  // ⏳ "Wait 1s to send another gift": only here, gone again after 2 s (miglife)
+  const flashNote = (t: string) => {
+    note(t);
+    window.setTimeout(() => setLocalNotes((n) => n.filter((x) => x.text !== t || !x.text.startsWith("⏳ Wait "))), 2_000);
+  };
   const note = (t: string) =>
     setLocalNotes((n) => [
       ...n,
@@ -2078,7 +2083,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         >(functions, "sendGiftShower");
         // ⏳ at least 2 s after the last gift / Gift Shower — sooner is not sent
         const showerWait = giftWaitSeconds();
-        if (showerWait > 0) return note(`⏳ Wait ${showerWait}s to send another Gift Shower`);
+        if (showerWait > 0) return flashNote(`⏳ Wait ${showerWait}s to send another Gift Shower`);
         markGiftSend();
         // ⚡ postRoomLine: the server writes the room line together with the payment
         stickToBottom.current = true;
@@ -2113,7 +2118,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         return;
       }
       const giftWait = giftWaitSeconds();
-      if (giftWait > 0) return note(`⏳ Wait ${giftWait}s to send another gift`);
+      if (giftWait > 0) return flashNote(`⏳ Wait ${giftWait}s to send another gift`);
       markGiftSend();
       stickToBottom.current = true;
       httpsCallable<
