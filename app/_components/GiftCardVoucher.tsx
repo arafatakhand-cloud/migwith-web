@@ -11,7 +11,7 @@ import { auth, db, functions } from "../../lib/firebase";
 // they chose; then every box's prize is shown. Same as the app (GiftCardVoucher.kt).
 
 type Result = { won: boolean; amount: number; boxes: number[]; box: number; people: number };
-const pickVoucher = httpsCallable<{ roomId: string; code: string; v: number; box: number }, { joined?: boolean; endsInSec?: number }>(functions, "pickVoucher");
+const pickVoucher = httpsCallable<{ roomId: string; code: string; v: number; box: number }, { joined?: boolean; endsInSec?: number; box?: number }>(functions, "pickVoucher");
 // kept for the page's life, so scrolling away and back keeps my box / the result
 const myBoxes = new Map<string, number>();
 const results = new Map<string, Result>();
@@ -98,7 +98,13 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
     setMine(i);
     setErr("");
     try {
-      await pickVoucher({ roomId, code, v: 2, box: i });
+      const r = await pickVoucher({ roomId, code, v: 2, box: i });
+      // 🎁 one box per person: the server keeps the FIRST box chosen (e.g. on another phone)
+      const kept = Number(r.data?.box);
+      if (Number.isInteger(kept) && kept >= 0 && kept <= 2 && kept !== i) {
+        myBoxes.set(code, kept);
+        setMine(kept);
+      }
     } catch (e) {
       myBoxes.delete(code);
       setMine(null);
