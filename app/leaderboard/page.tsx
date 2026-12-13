@@ -100,7 +100,7 @@ async function load(r: Ranking, period: string): Promise<{ rows: Row[]; mySpend:
     const counts = new Map<string, number>();
     snap.docs.forEach((d) => {
       const name = String(d.get(r.gifts === "received" ? "toUsername" : "fromUsername") || "").trim();
-      if (name) counts.set(name, (counts.get(name) || 0) + 1);
+      if (name) counts.set(name, (counts.get(name) || 0) + Math.max(1, Number(d.get("count") || 1))); // 🔥 a combo counts ×N
     });
     const top = Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
