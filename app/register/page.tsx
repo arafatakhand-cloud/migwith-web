@@ -128,7 +128,7 @@ export default function RegisterPage() {
     return () => clearTimeout(t);
   }, [resendWait]);
 
-  const idRe = new RegExp(`^(?=.*[A-Za-z])[A-Za-z0-9._-]{${minLen},${maxLen}}$`);
+  const idRe = new RegExp(`^(?=[A-Za-z])[A-Za-z0-9._-]{${minLen},${maxLen}}$`);
   const cleanId = migId.trim();
   const idOk = idRe.test(cleanId);
   const confirmOk = confirm.length > 0 && confirm === password;
@@ -163,7 +163,7 @@ export default function RegisterPage() {
     setError("");
     if (!isFounder && !enabled) return setError("ID creation is currently disabled by the founder.");
     if (!idOk)
-      return setError(`MIG ID must be ${minLen}-${maxLen} characters and contain at least 1 English letter. Allowed: A-Z, a-z, 0-9, . _ -`);
+      return setError(`MIG ID must be ${minLen}-${maxLen} characters and start with an English letter. Allowed: A-Z, a-z, 0-9, . _ -`);
     const pwErr = passwordProblem(password);
     if (pwErr) return setError(pwErr);
     if (password !== confirm) return setError("Passwords do not match.");

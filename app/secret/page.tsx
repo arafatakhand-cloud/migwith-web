@@ -717,7 +717,7 @@ export default function SecretPage() {
       {f.can("create_id") && tool === "create_id" && (
         <div className="rounded-[18px] border border-[#E0A82E] bg-[#11101A] p-4">
           <p className="text-lg font-extrabold text-[#FFD35A]">👑 FOUNDER CREATE ID</p>
-          <p className="mt-1 text-xs text-[#D0D5E0]">FOUNDER mode uses the same MIG ID rule: minimum 3 characters and at least 1 English letter.</p>
+          <p className="mt-1 text-xs text-[#D0D5E0]">FOUNDER mode uses the same MIG ID rule: minimum 3 characters and start with an English letter.</p>
           <button type="button" onClick={() => setCreateOpen(true)} className="mt-3 w-full rounded-full bg-[#E0A82E] py-2.5 font-extrabold text-black">
             CREATE ID
           </button>
@@ -769,8 +769,8 @@ function QuickCreateIdCard() {
   const create = async () => {
     const id = migId.trim();
     setError("");
-    if (!/^(?=.*[A-Za-z])[A-Za-z0-9._-]{1,27}$/.test(id))
-      return setError("1-27 characters, at least 1 English letter. Allowed: A-Z a-z 0-9 . _ -");
+    if (!/^(?=[A-Za-z])[A-Za-z0-9._-]{1,27}$/.test(id))
+      return setError("1-27 characters, starting with an English letter. Allowed: A-Z a-z 0-9 . _ -");
     setBusy(true);
     try {
       const { data } = await ceoQuickCreateId({ migId: id });
@@ -839,8 +839,8 @@ function CreateIdDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: 
     const id = migId.trim();
     const mail = email.trim();
     if (!id) return setError("MIG ID is required.");
-    if (!/^(?=.*[A-Za-z])[A-Za-z0-9._-]{1,27}$/.test(id))
-      return setError("MIG ID must be 1-27 characters and contain at least 1 English letter. Allowed: A-Z, a-z, 0-9, . _ -");
+    if (!/^(?=[A-Za-z])[A-Za-z0-9._-]{1,27}$/.test(id))
+      return setError("MIG ID must be 1-27 characters and start with an English letter. Allowed: A-Z, a-z, 0-9, . _ -");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setError("Enter a valid email.");
     const pwErr = passwordProblem(password);
     if (pwErr) return setError(pwErr);
