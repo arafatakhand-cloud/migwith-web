@@ -16,7 +16,9 @@ const ROOT = new URL("..", import.meta.url).pathname;
 
 // 🎨 Only two themes now: Modern Light (html[data-theme="modern_light"]) and
 // Modern Dark (html[data-theme="dark_night"]). No hue-turned themes any more.
-const THEMES = {};
+// 🍑 2026-12-08 (like the app's PEACH_EVERYWHERE): Light mode is Peach — every
+// blue turns to the orange of the login page (hue 28, html[data-theme="peach_light"]).
+const THEMES = { peach_light: [28 - 217, 1] };
 
 function files(dir) {
   return readdirSync(dir).flatMap((n) => {
@@ -63,7 +65,9 @@ function remap(hex, shift, satScale) {
   const nh = 217 + shift + (h - 217) * 0.45;
   const ns = Math.min(1, Math.max(0, s * satScale));
   if (l >= 0.6) return toHex(hslToRgb(nh, ns, l));
-  const target = lum(rgb);
+  // 🍑 Peach: a little brighter, so blue buttons become a clear orange, not a muddy
+  // brown (the app's remapColor does the same for a shift of about -189)
+  const target = shift >= -200 && shift <= -170 ? Math.max(lum(rgb), Math.min(lum(rgb) * 1.7, 0.3)) : lum(rgb);
   let lo = 0, hi = 1, best = hslToRgb(nh, ns, l);
   for (let i = 0; i < 14; i++) {
     const mid = (lo + hi) / 2;
@@ -160,6 +164,11 @@ for (const [theme, [shift, sat]] of Object.entries(THEMES)) {
   const sky = ["#4FB6EA", "#2E93D3", "#1E73BC"].map((h) => remap(h, shift, sat) || h);
   css += `html[data-theme="${theme}"] .bg-sky-app{background:linear-gradient(180deg,${sky[0]} 0%,${sky[1]} 45%,${sky[2]} 100%);background-attachment:fixed}\n`;
 }
+// 🍑 Peach page: cream, the sky pages the app's peach orange (white text stays readable)
+css += `html[data-theme="peach_light"]{color-scheme:light;--chip-surface:#FFFFFF}
+html[data-theme="peach_light"] body{background:#FFF4EA}
+html[data-theme="peach_light"] .bg-sky-app{background:linear-gradient(180deg,#F2711C 0%,#E0650F 45%,#B94F0B 100%);background-attachment:fixed}
+`;
 
 // Dark Night
 for (const [cls, info] of entries) {

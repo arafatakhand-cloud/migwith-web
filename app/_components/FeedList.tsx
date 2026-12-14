@@ -263,6 +263,8 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
   const lastSnap = useRef<QueryDocumentSnapshot | null>(null);
   // ✔ authors whose users document says verified (read-only; miGlife sets it)
   const [verifiedAuthors, setVerifiedAuthors] = useState<Set<string>>(new Set());
+  // 👑 2026-12-09: authors with the Top 3 VIP badge (profiles.vipBadgeUntil still ahead)
+  const [vipAuthors, setVipAuthors] = useState<Set<string>>(new Set());
   // 🏅 each author's role badge emoji (users.role etc.), shown as the app's picture
   const [authorBadge, setAuthorBadge] = useState<Record<string, string>>({});
   const [authorRole, setAuthorRole] = useState<Record<string, string>>({});
@@ -274,6 +276,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
     let alive = true;
     (async () => {
       const found = new Set<string>();
+      const vips = new Set<string>();
       const badges: Record<string, string> = {};
       const roles: Record<string, string> = {};
       for (let i = 0; i < names.length; i += 10) {
@@ -282,6 +285,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
           snap.docs.forEach((d) => {
             const name = String(d.data().username || "");
             if (d.data().verified === true) found.add(name);
+            if (Number(d.data().vipBadgeUntil || 0) > Date.now()) vips.add(name);
             const b = roleBadgesForDoc(d.data())[0];
             if (b) badges[name] = b;
             const r = rolePillOf(d.data());
@@ -293,6 +297,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
       }
       if (alive) {
         setVerifiedAuthors(found);
+        setVipAuthors(vips);
         setAuthorBadge(badges);
         setAuthorRole(roles);
       }
@@ -2207,6 +2212,10 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src="/icons/miglife-verified.svg?v=4" alt="Verified" title="Verified" className="ml-1.5 inline-block h-[20px] w-[20px] align-[-3px]" style={{ filter: "drop-shadow(0 1px 2px rgba(37,99,235,.45))" }} />
                     )}
+                    {vipAuthors.has(username) && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src="/icons/miglife-vip.svg?v=1" alt="VIP" title="VIP · this month's Top 3" className="ml-1 inline-block h-[20px] w-[20px] align-[-3px]" style={{ filter: "drop-shadow(0 1px 2px rgba(110,50,200,.45))" }} />
+                    )}
                   </div>
                   <div className="mt-1 inline-flex max-w-full truncate whitespace-nowrap rounded-full bg-white/20 px-2.5 py-0.5 text-[11.5px] font-bold backdrop-blur-sm">
                     📅 This week: {wk.length} {wk.length === 1 ? "Mig" : "Migs"}
@@ -2362,7 +2371,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
                   <span className="h-[2px] flex-1 rounded bg-[#BFEBDD]" />✓ You&apos;re all caught up<span className="h-[2px] flex-1 rounded bg-[#BFEBDD]" />
                 </div>
               )}
-              <FeedCard key={p.id} onOpenPost={openSheet} onSysOptOut={user && p.system ? sysOptOut : undefined} onGift={user && p.authorUid !== user.uid && p.privacy !== "me" && !p.system ? () => setGiftFor(p) : undefined} onGifts={() => setGiversOf(p)} p={p} onPhoto={(i) => setPhotoView({ p, i })} onPhotoMenu={(photo) => setPhotoMenu({ p, photo })} onReels={() => setReelsStart(p.id)} following={followed.includes(p.author)} canFollow={!!user && p.author !== username} onFollow={() => toggleFollow(p.author)} why={whyFor(p)} verified={verifiedAuthors.has(p.author)} roleBadge={authorBadge[p.author] || ""} rolePill={authorRole[p.author] || ""} roleImg={badgeImages[authorBadge[p.author] || ""] || ""} color={colorOf(p.author)} liked={liked.has(p.id)} reaction={reactOf[p.id] || (liked.has(p.id) ? "👍" : "")} onReact={(e) => react(p, e)} onLike={() => like(p)} onShare={() => setSharing(p)} onReactors={() => setReactorsOf(p)} saved={savedIds.has(p.id)} onSave={() => toggleSave(p)} onPlace={() => (setPlaceView(p.place), window.scrollTo({ top: 0 }))} onOpen={() => openSheet(p.id)} onEdit={user && p.authorUid === user.uid ? () => startEdit(p) : undefined} onDelete={user && p.authorUid === user.uid ? () => deleteMig(p) : undefined} onPrivacy={user && p.authorUid === user.uid ? (k) => setMigPrivacy(p, k) : undefined} onInsights={user && p.authorUid === user.uid ? () => setInsightsOf(p.id) : undefined} canReport={!!user && p.authorUid !== user.uid} signedIn={!!user} me={username} onRemoveMate={user && (p.mates || []).some((n) => n.toLowerCase() === username.toLowerCase()) ? () => removeMeAsMate(p) : undefined} />
+              <FeedCard key={p.id} onOpenPost={openSheet} onSysOptOut={user && p.system ? sysOptOut : undefined} onGift={user && p.authorUid !== user.uid && p.privacy !== "me" && !p.system ? () => setGiftFor(p) : undefined} onGifts={() => setGiversOf(p)} p={p} onPhoto={(i) => setPhotoView({ p, i })} onPhotoMenu={(photo) => setPhotoMenu({ p, photo })} onReels={() => setReelsStart(p.id)} following={followed.includes(p.author)} canFollow={!!user && p.author !== username} onFollow={() => toggleFollow(p.author)} why={whyFor(p)} verified={verifiedAuthors.has(p.author)} vip={vipAuthors.has(p.author)} roleBadge={authorBadge[p.author] || ""} rolePill={authorRole[p.author] || ""} roleImg={badgeImages[authorBadge[p.author] || ""] || ""} color={colorOf(p.author)} liked={liked.has(p.id)} reaction={reactOf[p.id] || (liked.has(p.id) ? "👍" : "")} onReact={(e) => react(p, e)} onLike={() => like(p)} onShare={() => setSharing(p)} onReactors={() => setReactorsOf(p)} saved={savedIds.has(p.id)} onSave={() => toggleSave(p)} onPlace={() => (setPlaceView(p.place), window.scrollTo({ top: 0 }))} onOpen={() => openSheet(p.id)} onEdit={user && p.authorUid === user.uid ? () => startEdit(p) : undefined} onDelete={user && p.authorUid === user.uid ? () => deleteMig(p) : undefined} onPrivacy={user && p.authorUid === user.uid ? (k) => setMigPrivacy(p, k) : undefined} onInsights={user && p.authorUid === user.uid ? () => setInsightsOf(p.id) : undefined} canReport={!!user && p.authorUid !== user.uid} signedIn={!!user} me={username} onRemoveMate={user && (p.mates || []).some((n) => n.toLowerCase() === username.toLowerCase()) ? () => removeMeAsMate(p) : undefined} />
               </Fragment>
             ))}
             {media === "photos" && !posts.some((p) => p.cover || p.firstImage) && (
@@ -2705,7 +2714,7 @@ function VideoLenBadge({ src }: { src: string }) {
   );
 }
 
-function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, liked, verified, why = "", roleBadge, rolePill = "", roleImg, reaction, onReact, onLike, onShare, onReactors, saved, onSave, following = false, canFollow = false, onFollow = () => {}, onPlace = () => {}, onOpen, onEdit, onDelete, onPrivacy, canReport = false, signedIn = false, me = "", onRemoveMate, onInsights, onOpenPost, onSysOptOut }: { onOpenPost?: (id: string) => void; onSysOptOut?: () => void; onInsights?: () => void; onGift?: () => void; onGifts?: () => void; onPhoto?: (i: number) => void; onPhotoMenu?: (photo: string) => void; onReels?: () => void; onRemoveMate?: () => void; me?: string; p: BlogPost; color: string; liked: boolean; verified: boolean; why?: string; roleBadge: string; rolePill?: string; roleImg: string; reaction: string; onReactors: () => void; onReact: (emoji: string) => void; onLike: () => void; onShare: () => void; saved: boolean; onSave: () => void; following?: boolean; canFollow?: boolean; onFollow?: () => void; onPlace?: () => void; onOpen?: () => void; onEdit?: () => void; onDelete?: () => void; onPrivacy?: (k: "" | "friends" | "close" | "me") => void; canReport?: boolean; signedIn?: boolean }) {
+function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, liked, verified, vip = false, why = "", roleBadge, rolePill = "", roleImg, reaction, onReact, onLike, onShare, onReactors, saved, onSave, following = false, canFollow = false, onFollow = () => {}, onPlace = () => {}, onOpen, onEdit, onDelete, onPrivacy, canReport = false, signedIn = false, me = "", onRemoveMate, onInsights, onOpenPost, onSysOptOut }: { onOpenPost?: (id: string) => void; onSysOptOut?: () => void; onInsights?: () => void; onGift?: () => void; onGifts?: () => void; onPhoto?: (i: number) => void; onPhotoMenu?: (photo: string) => void; onReels?: () => void; onRemoveMate?: () => void; me?: string; p: BlogPost; color: string; liked: boolean; verified: boolean; vip?: boolean; why?: string; roleBadge: string; rolePill?: string; roleImg: string; reaction: string; onReactors: () => void; onReact: (emoji: string) => void; onLike: () => void; onShare: () => void; saved: boolean; onSave: () => void; following?: boolean; canFollow?: boolean; onFollow?: () => void; onPlace?: () => void; onOpen?: () => void; onEdit?: () => void; onDelete?: () => void; onPrivacy?: (k: "" | "friends" | "close" | "me") => void; canReport?: boolean; signedIn?: boolean }) {
   // ⋯ my own Mig: Edit / Delete right on the card
   const [menu, setMenu] = useState(false);
   // ⋯ menu position on the screen: drawn over the page (a portal), so the card's
@@ -2855,6 +2864,10 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
               {verified && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src="/icons/miglife-verified.svg?v=4" alt="Verified" title="Verified" className="ml-1 inline-block h-[16px] w-[16px] align-[-3px]" />
+              )}
+              {vip && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src="/icons/miglife-vip.svg?v=1" alt="VIP" title="VIP · this month's Top 3" className="ml-1 inline-block h-[16px] w-[16px] align-[-3px]" />
               )}
               {p.system && <SysTag />}
               {blogMood(p.mood) && (

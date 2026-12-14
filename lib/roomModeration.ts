@@ -493,7 +493,7 @@ function modHelp(ctx: ModContext): string[] {
   const lines: string[] = [];
   if (p.canKick) lines.push("/kick name", "/bump name");
   if (p.canBan) lines.push("/ban name" + (p.canUnban ? "   /unban name" : ""));
-  if (p.canRoomWide) lines.push("/lock   /unlock   /silence room   /unsilence room");
+  if (p.canRoomWide) lines.push("/lock   /unlock   /silence   /unsilence");
   if (p.canMute) lines.push("/mute name   /unmute name");
   if (p.canSetLevel) lines.push("/level 0-100   (entry level, 0 = anyone)");
   if (p.isUserRoom && p.canManagePrivate) lines.push("/mod name   /dmod name");
@@ -537,11 +537,14 @@ export function handleModCommand(clean: string, ctx: ModContext): boolean {
     case "/unmute":
       needName(() => muteUser(ctx, arg, false));
       return true;
+    // 🔇 2026-12-11: /silent and a plain /silence work too ("room" is no longer needed)
     case "/silence":
+    case "/silent":
     case "/unsilence":
+    case "/unsilent":
       if (!ctx.perms.canRoomWide) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
-      else if (arg.toLowerCase() !== "room") ctx.note(`${ctx.roomName}: Usage: ${cmd} room`);
-      else setRoomFlag(ctx, "silenced", cmd === "/silence");
+      else if (arg && arg.toLowerCase() !== "room") ctx.note(`${ctx.roomName}: Usage: ${cmd}  (or ${cmd} room)`);
+      else setRoomFlag(ctx, "silenced", cmd === "/silence" || cmd === "/silent");
       return true;
     case "/lock":
     case "/unlock":

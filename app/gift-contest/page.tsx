@@ -194,7 +194,7 @@ export default function GiftContestPage() {
         snap.docs.forEach((d) => {
           if (admin.gift && d.get("giftName") !== admin.gift) return;
           const from = String(d.get("fromUsername") || "").trim();
-          if (from) counts.set(from, (counts.get(from) || 0) + 1);
+          if (from) counts.set(from, (counts.get(from) || 0) + Math.max(1, Number(d.get("count") || 1))); // 🔥 a combo counts ×N
         });
         setRows(
           Array.from(counts, ([name, count]) => ({ name, count }))

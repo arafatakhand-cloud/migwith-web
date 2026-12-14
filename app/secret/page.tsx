@@ -15,12 +15,13 @@ import { FounderShell, input } from "./_Shell";
 import {
   AppDownloadLinkCard,
   FounderSpecialColorCard,
+  LevelControlCard,
   LevelCurveCard,
   SecurityQuestionResetCard,
   PrivateEmailsCard,
   TransferLimitsCard,
 } from "./_MainFounderCards";
-import { LuxuryAutoPlayersCard, LuxuryBetAuditCard, LuxuryBetControlCard } from "./_LuxuryBetTools";
+import { LuxuryBetTabs } from "./_LuxuryBetTools";
 import { AccountDeleteCard } from "./_AccountDeleteCard";
 import { WatchdogSpeedCard } from "./_WatchdogSpeedCard";
 import { DailyGameRewardsCard } from "./_DailyGameRewardsCard";
@@ -387,6 +388,15 @@ function countUse(label: string) {
 }
 const DEFAULT_MOST_USED = ["Coin Control", "IP Monitor / IP Ban", "Reports", "Suspend ID", "Email Check"];
 
+// 🎮 Games → one row per game (B). Same list as the app (SecretExtraTools.kt SecretGames).
+const SECRET_GAMES = [
+  { icon: "🎰", name: "Luxury Bet", bg: "#F3E3FB", tools: ["Bid rules", "Level & schedule", "Payout Check"] },
+  { icon: "🃏", name: "LowCard", bg: "#DDF3E4", tools: ["LowCard Win Effect"] },
+  { icon: "🏏", name: "Cricket", bg: "#DDE9FB", tools: ["Cricket Win Effect"] },
+  { icon: "🏆", name: "Contests & Rewards", bg: "#FFF1C9", tools: ["Game Contest", "Gift Contest", "Daily Game Rewards"] },
+  { icon: "🛠", name: "All games", bg: "#ECEEF3", tools: ["Game Refund", "Bot Restart"] },
+];
+
 export default function SecretPage() {
   const f = useFounderPerms();
   const [idOn, setIdOn] = useState(false);
@@ -394,6 +404,7 @@ export default function SecretPage() {
   const [createOpen, setCreateOpen] = useState(false);
   // 🧰 Which Founder Tool is open (null = the tools list).
   const [tool, setTool] = useState<string | null>(null);
+  const [gameOpen, setGameOpen] = useState<string | null>("Luxury Bet");
   // 🔐 A · Grid: the open category (null = the grid) and the search text
   const [openCat, setOpenCat] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -426,6 +437,7 @@ export default function SecretPage() {
           { icon: "⛔", label: "Suspend ID", hint: "Stop an ID from logging in · or bring it back", tint: "#C62828", href: "/secret/suspend", ok: f.isMigwith || f.can("ip_monitor") },
           { icon: "🗑", label: "Delete Account", hint: "For a “Delete my account” email · deleted after 7 days", tint: "#E53935", key: "delete_account", ok: f.can("delete_account") },
           { icon: "✔", label: "Verified", hint: "Give or remove the ✔ tick by MIG ID", tint: "#1D9BF0", href: "/secret/verified", ok: f.can("verified") },
+          { icon: "🌈", label: "miGlife Rainbow names", hint: "Give an ID miGlife's moving rainbow name", tint: "#E91E63", href: "/secret/rainbow-names", ok: f.can("vip") },
         ],
       ],
       [
@@ -444,6 +456,7 @@ export default function SecretPage() {
         "💰 Coins & Shop",
         [
           { icon: "💰", label: "Coin Control", hint: "Add or remove coins", tint: "#2E7D32", href: "/secret/coins", ok: f.can("coin_control") },
+          { icon: "🧾", label: "Coin History", hint: "Every coin in & out of one ID · gifts, combos, games", tint: "#1565C0", href: "/secret/coin-history", ok: f.can("coin_control") },
           { icon: "🎚", label: "Transfer Limits", hint: "Daily limit per role · Merchant accept", tint: "#00897B", key: "transfer_limits", ok: f.can("transfer_limits") },
           { icon: "🎁", label: "Gift Gallery", hint: "Add / edit / delete gifts", tint: "#E91E63", href: "/gifts", ok: f.can("gift_shop") },
           { icon: "💭", label: "FeelMig", hint: "Add / edit / delete feelings", tint: "#2563EB", href: "/feels", ok: f.can("gift_shop") },
@@ -451,6 +464,7 @@ export default function SecretPage() {
           { icon: "👑", label: "VIP Subscription", hint: "Approve payments · ON/OFF · rate", tint: "#AB47BC", key: "vip", ok: f.can("vip") },
           { icon: "🔁", label: "Mentor Renewals", hint: "Mentors' renew requests — renew or decline", tint: "#1E63D6", href: "/secret/mentor-renewals", ok: f.can("mentor_renewals") },
           { icon: "🍀", label: "Lucky User", hint: "Random-time lottery · rooms, prize, fairness", tint: "#14B88F", href: "/secret/lucky", ok: f.can("lucky_user") },
+          { icon: "🎉", label: "App Launch & Victory Day Bonus", hint: "One coin bonus per person · app only", tint: "#FF7A59", href: "/secret/launch-bonus", ok: f.isMigwith },
         ],
       ],
       [
@@ -458,7 +472,10 @@ export default function SecretPage() {
         [
           { icon: "↩", label: "Game Refund", hint: "Give back a game bet (stuck or broken round)", tint: "#10B981", href: "/secret/game-refund", ok: f.can("coin_control") || f.can("game_refund") },
           { icon: "🔄", label: "Bot Restart", hint: "A stuck game bot → refund everyone, ready again", tint: "#3B82F6", href: "/secret/bot-restart", ok: f.can("coin_control") || f.can("bot_restart") },
-          { icon: "🎰", label: "Luxury Bet", hint: "🤖 Auto players · Level · Schedule", tint: "#8E24AA", key: "luxury_bet", ok: f.can("luxury_bet") },
+          { icon: "🎰", label: "Luxury Bet", hint: "⚙️ Bid rules · 🎚️ Level · 🔍 Payout", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
+          // 🎮 2026-12-11 (B + C): each Luxury Bet part on its own row in Games → Luxury Bet
+          { icon: "⚙️", label: "Bid rules", hint: "Luxury Bet · limit per round, time between bids", tint: "#8E24AA", key: "luxury_bet:rules", ok: f.can("luxury_bet") },
+          { icon: "🎚️", label: "Level & schedule", hint: "Luxury Bet · Easy → Very hard, timeline", tint: "#8E24AA", key: "luxury_bet:level", ok: f.can("luxury_bet") },
           { icon: "🔍", label: "Payout Check", hint: "Luxury Bet wins re-checked · big wins · top winners", tint: "#D4AF37", key: "lb_audit", ok: f.can("lb_audit") },
           { icon: "🎮", label: "Game Contest", hint: "Start, stop and reset game contests", tint: "#2F6FD6", href: "/ludo-contest", ok: f.can("game_contest") },
           { icon: "🎁", label: "Gift Contest", hint: "Prize, rules, room and time", tint: "#E12A2A", href: "/gift-contest", ok: f.can("gift_contest") },
@@ -466,7 +483,6 @@ export default function SecretPage() {
           { icon: "🃏", label: "LowCard Win Effect", hint: "Fireworks ON / OFF for each room", tint: "#7C3AED", key: "lowcard_winfx", ok: f.can("win_effects") },
           { icon: "🏆", label: "Daily Game Rewards", hint: "Luxury Top 10 · LowCard & Cricket Top 3 · paid at 12 am", tint: "#D4AF37", key: "daily_rewards", ok: f.can("daily_rewards") },
           { icon: "🛑", label: "Game Stop", hint: "All games & bots stop for everyone (miglife only)", tint: "#EF4444", href: "/secret/game-stop", ok: f.isMigwith },
-          { icon: "🎲", label: "House Bots", hint: "Rafi• Nila•… keep LowCard & Cricket playing", tint: "#0F9D58", href: "/secret/house-bots", ok: f.can("house_bots") },
         ],
       ],
       [
@@ -496,7 +512,9 @@ export default function SecretPage() {
         [
           { icon: "🛠", label: "Site control", hint: "Refresh everyone, maintenance, stuck games", tint: "#16264A", href: "/secret/site-control", ok: f.can("site_control") },
           { icon: "📲", label: "App Download Link", hint: "Android app download link", tint: "#1E88E5", key: "app_link", ok: f.can("app_link") },
-          { icon: "⭐", label: "Level Curve", hint: "New level curve (after Lv.50)", tint: "#F2B705", key: "level", ok: f.can("level_curve") },
+          { icon: "🔄", label: "App Update", hint: "Newest version · must update below (Play Store & APK)", tint: "#0F9D58", href: "/secret/app-update", ok: f.isMigwith },
+          { icon: "⭐", label: "Level Control", hint: "Raise or lower any ID's level", tint: "#F2B705", key: "level_control", ok: f.can("level_curve") },
+          { icon: "🔁", label: "Level Curve", hint: "New level curve (after Lv.50)", tint: "#F2B705", key: "level", ok: f.can("level_curve") },
           { icon: "🎟", label: "Season Pass", hint: "Start a season, Gold price, rewards", tint: "#EA580C", href: "/secret/season", ok: f.can("season_pass") },
           { icon: "🎯", label: "Daily Missions", hint: "Missions, targets, Season Points", tint: "#2563EB", href: "/secret/missions", ok: f.can("daily_missions") },
           { icon: "🏅", label: "Achievements & Badges", hint: "Recount badges · event badges", tint: "#FF8F00", key: "achievements", ok: f.can("achievements") },
@@ -508,6 +526,7 @@ export default function SecretPage() {
     .filter(([, list]) => list.length > 0);
   const allTools = groups.flatMap(([, list]) => list);
   const openTool = allTools.find((t) => t.key && t.key === tool) || null;
+  const isLbTool = !!tool && (tool.startsWith("luxury_bet") || tool === "lb_audit");
   const qq = search.trim().toLowerCase();
   const found = qq ? allTools.filter((t) => `${t.label} ${t.hint}`.toLowerCase().includes(qq)) : [];
   const used = allTools.filter((t) => (use[t.label] || 0) > 0).sort((x, y) => (use[y.label] || 0) - (use[x.label] || 0));
@@ -553,9 +572,54 @@ export default function SecretPage() {
       </div>
     );
 
+  // 🎮 Games (2026-12-11, B): one row per game — tap it to open its tools. A tool not named
+  // here goes under "All games", so nothing is lost. Same as the app (SecretGameList).
+  const GameList = ({ list }: { list: Tool[] }) => {
+    const named = new Set(SECRET_GAMES.flatMap((g) => g.tools));
+    const extra = list.filter((t) => !named.has(t.label) && t.label !== "Luxury Bet");
+    const games = SECRET_GAMES.map((g) => ({
+      ...g,
+      list: [...g.tools.map((l) => list.find((t) => t.label === l)).filter((t): t is Tool => !!t), ...(g.name === "All games" ? extra : [])],
+    })).filter((g) => g.list.length > 0);
+    if (!games.length) return <p className="py-6 text-center text-[13px] text-[#9AA1AB]">No tools here</p>;
+    return (
+      <div className="space-y-2.5">
+        <p className="pl-0.5 text-[12.5px] text-[#8A6A55]">Tap a game to open its tools.</p>
+        {games.map((g) => {
+          const open = gameOpen === g.name;
+          return (
+            <div key={g.name} className="overflow-hidden rounded-[16px] border border-[#F0E2D6] bg-white">
+              <button type="button" onClick={() => setGameOpen(open ? null : g.name)} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[19px]" style={{ background: g.bg }}>
+                  {g.icon}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15.5px] font-black text-[#2B1B12]">{g.name}</span>
+                  {!open && <span className="block text-[11.5px] text-[#8A7A70]">{g.list.length} tool{g.list.length === 1 ? "" : "s"}</span>}
+                </span>
+                <span className="text-[16px] text-[#B69A86]">{open ? "▾" : "▸"}</span>
+              </button>
+              {open &&
+                g.list.map((t) => (
+                  <ToolLink key={t.label} t={t} className="flex w-full items-center gap-3 border-t border-[#F6ECE3] px-3.5 py-2.5 text-left hover:bg-[#FFFAF5]">
+                    <span className="w-[30px] text-center text-[17px]">{t.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14.5px] font-semibold text-[#111]">{t.label}</span>
+                      <span className="block truncate text-[11.5px] text-[#6B7280]">{t.hint.replace(/^Luxury Bet · /, "")}</span>
+                    </span>
+                    <span className="text-[18px] text-[#C2A58E]">›</span>
+                  </ToolLink>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <FounderShell
-      title={openTool ? `${openTool.icon} ${openTool.label}` : openCat || "miGlife secret"}
+      title={isLbTool ? "🎰 Luxury Bet" : openTool ? `${openTool.icon} ${openTool.label}` : openCat || "miGlife secret"}
       allowed={f.isAnyFounder}
       loaded={f.loaded}
       onBack={openTool ? () => setTool(null) : openCat ? () => setOpenCat(null) : undefined}
@@ -618,7 +682,11 @@ export default function SecretPage() {
           )}
         </div>
       )}
-      {!openTool && openCat && <ToolList list={groups.find(([g]) => g === openCat)?.[1] || []} color={catColor(openCat)} empty="No tools here" />}
+      {!openTool && openCat && (openCat.includes("Game") ? (
+        <GameList list={groups.find(([g]) => g === openCat)?.[1] || []} />
+      ) : (
+        <ToolList list={groups.find(([g]) => g === openCat)?.[1] || []} color={catColor(openCat)} empty="No tools here" />
+      ))}
 
       {/* ID tools: the main founder (miglife) ONLY, whatever perms other founders have. */}
       {f.can("id_creation") && tool === "id_creation" && (
@@ -650,7 +718,7 @@ export default function SecretPage() {
       {f.can("create_id") && tool === "create_id" && (
         <div className="rounded-[18px] border border-[#E0A82E] bg-[#11101A] p-4">
           <p className="text-lg font-extrabold text-[#FFD35A]">👑 FOUNDER CREATE ID</p>
-          <p className="mt-1 text-xs text-[#D0D5E0]">FOUNDER mode uses the same MIG ID rule: minimum 3 characters and at least 1 English letter.</p>
+          <p className="mt-1 text-xs text-[#D0D5E0]">FOUNDER mode uses the same MIG ID rule: minimum 3 characters and start with a small English letter (a-z).</p>
           <button type="button" onClick={() => setCreateOpen(true)} className="mt-3 w-full rounded-full bg-[#E0A82E] py-2.5 font-extrabold text-black">
             CREATE ID
           </button>
@@ -663,13 +731,15 @@ export default function SecretPage() {
       {f.can("vip") && tool === "vip" && <FounderSpecialColorCard />}
       {f.can("app_link") && tool === "app_link" && <AppDownloadLinkCard />}
       {f.can("level_curve") && tool === "level" && <LevelCurveCard />}
+      {f.can("level_curve") && tool === "level_control" && <LevelControlCard />}
       {f.can("win_effects") && tool === "cricket_winfx" && <CricketWinFxCard />}
       {f.can("win_effects") && tool === "lowcard_winfx" && <CricketWinFxCard key="lowcard" field="lowcardRooms" game="LowCard" icon="🃏" />}
       {f.can("security_reset") && tool === "security" && <SecurityQuestionResetCard />}
       {f.can("privacy") && tool === "privacy" && <PrivateEmailsCard />}
-      {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryAutoPlayersCard />}
-      {f.can("luxury_bet") && tool === "luxury_bet" && <LuxuryBetControlCard />}
-      {f.can("lb_audit") && tool === "lb_audit" && <LuxuryBetAuditCard />}
+      {/* 🎰 Luxury Bet (2026-12-11, C): tabs — the open tab is the open tool itself */}
+      {isLbTool && (f.can("luxury_bet") || f.can("lb_audit")) && (
+        <LuxuryBetTabs open={tool || ""} canBet={f.can("luxury_bet")} canAudit={f.can("lb_audit")} onTab={setTool} />
+      )}
       {f.can("daily_rewards") && tool === "daily_rewards" && <DailyGameRewardsCard />}
       {f.can("transfer_limits") && tool === "transfer_limits" && <TransferLimitsCard />}
       {f.can("watchdog_speed") && tool === "watchdog_speed" && <WatchdogSpeedCard />}
@@ -700,8 +770,8 @@ function QuickCreateIdCard() {
   const create = async () => {
     const id = migId.trim();
     setError("");
-    if (!/^(?=.*[A-Za-z])[A-Za-z0-9._-]{1,27}$/.test(id))
-      return setError("1-27 characters, at least 1 English letter. Allowed: A-Z a-z 0-9 . _ -");
+    if (!/^(?=[a-z])[a-z0-9._-]{1,27}$/.test(id.toLowerCase()))
+      return setError("1-27 characters, starting with a small English letter (a-z). Allowed: a-z 0-9 . _ -");
     setBusy(true);
     try {
       const { data } = await ceoQuickCreateId({ migId: id });
@@ -770,8 +840,8 @@ function CreateIdDialog({ onClose, onDone }: { onClose: () => void; onDone: (m: 
     const id = migId.trim();
     const mail = email.trim();
     if (!id) return setError("MIG ID is required.");
-    if (!/^(?=.*[A-Za-z])[A-Za-z0-9._-]{1,27}$/.test(id))
-      return setError("MIG ID must be 1-27 characters and contain at least 1 English letter. Allowed: A-Z, a-z, 0-9, . _ -");
+    if (!/^(?=[a-z])[a-z0-9._-]{1,27}$/.test(id.toLowerCase()))
+      return setError("MIG ID must be 1-27 characters and start with a small English letter (a-z). Allowed: a-z, 0-9, . _ -");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return setError("Enter a valid email.");
     const pwErr = passwordProblem(password);
     if (pwErr) return setError(pwErr);

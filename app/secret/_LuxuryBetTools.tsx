@@ -1166,56 +1166,103 @@ export function LuxuryBetAuditCard() {
   );
 }
 
-// 🤖 Auto players: chosen IDs bet every round by themselves (shown with 🤖 after
-// the name) and a new round starts when one ends, so the room never stops.
-const autoCall = httpsCallable<Record<string, unknown>, { on?: boolean; usernames?: string[]; amount?: number }>(functions, "ceoLbAutoPlayers");
-export function LuxuryAutoPlayersCard() {
-  const [on, setOn] = useState(false);
-  const [names, setNames] = useState("");
-  const [amount, setAmount] = useState("100");
+// ⚙️ Bid rules (miglife 2026-12-11): limit per round (500,000 / 600,000 / no limit) and the
+// time between two bids of one player. Live — the next bid uses it. Same as the app.
+const rulesCall = httpsCallable<Record<string, unknown>, { gapMs: number; roundCap: number }>(functions, "founderLuxuryBetRules");
+export function LuxuryBetRulesCard() {
+  const [gap, setGap] = useState(820);
+  const [cap, setCap] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const apply = (d: { gapMs?: number; roundCap?: number }) => {
+    if (typeof d.gapMs === "number") setGap(d.gapMs);
+    if (typeof d.roundCap === "number") setCap(d.roundCap);
+  };
   useEffect(() => {
-    autoCall({ action: "get" })
+    rulesCall({ action: "get" })
       .then(({ data }) => {
-        setOn(!!data.on);
-        setNames((data.usernames || []).join(", "));
-        setAmount(String(data.amount || 100));
+        apply(data);
+        setLoaded(true);
       })
-      .catch((e) => setMsg(e?.message || "Could not load."));
+      .catch((e) => setMsg({ text: e?.message || "Could not load.", ok: false }));
   }, []);
-  const save = async (nextOn: boolean) => {
+  const save = async (data: Record<string, unknown>) => {
     setBusy(true);
-    setMsg("");
+    setMsg(null);
     try {
-      const { data } = await autoCall({
-        action: "set",
-        on: nextOn,
-        usernames: names.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean),
-        amount: Number(amount) || 100,
-      });
-      setOn(!!data.on);
-      setNames((data.usernames || []).join(", "));
-      setMsg(data.on ? "✅ On — they bid all through every round; new rounds start by themselves." : "Off.");
+      const r = await rulesCall({ action: "set", ...data });
+      apply(r.data);
+      setMsg({ text: "✅ Saved — the next bid uses it.", ok: true });
     } catch (e: any) {
-      setMsg(e?.message || "Could not save.");
+      setMsg({ text: e?.message || "Could not save.", ok: false });
     } finally {
       setBusy(false);
     }
   };
+  const chip = (label: string, sel: boolean, onClick: () => void) => (
+    <button
+      key={label}
+      type="button"
+      disabled={busy || !loaded}
+      onClick={onClick}
+      className={`flex-1 rounded-[10px] px-2 py-2 text-[13px] font-extrabold disabled:opacity-60 ${sel ? "bg-[#8E24AA] text-white" : "bg-[#F1F5FB] text-[#334155]"}`}
+    >
+      {label}
+    </button>
+  );
+  const bids = Math.floor(40_000 / gap) + 1;
+  const most = bids * 12_000;
   return (
-    <Section title="🤖 Auto players" hint="These IDs bet every round by themselves (a random character) and a new round starts when one ends. A small 🎰 shows after their name. Their own coins are used; an ID with too few coins sits out.">
-      <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="lion, wow" className={input} />
-      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Bet each round (min 100)" className={input} inputMode="numeric" />
+    <Section title="⚙️ Bid rules" hint="Live — the next bid uses it. App & web follow the server.">
+      <p className="text-[11px] font-extrabold tracking-wide text-[#5B6B8C]">LIMIT PER ROUND</p>
       <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={() => save(true)} className={`flex-1 rounded-xl py-2.5 text-sm font-extrabold text-white disabled:opacity-60 ${on ? "bg-[#16A34A]" : "bg-[#2563EB]"}`}>
-          {on ? "✓ On — save changes" : "Turn on"}
-        </button>
-        <button type="button" disabled={busy || !on} onClick={() => save(false)} className="flex-1 rounded-xl bg-[#FEE2E2] py-2.5 text-sm font-extrabold text-[#B91C1C] disabled:opacity-50">
-          Turn off
-        </button>
+        {([[500_000, "500,000"], [600_000, "600,000"], [0, "No limit"]] as const).map(([v, l]) => chip(l, cap === v, () => cap !== v && save({ roundCap: v })))}
       </div>
-      {msg && <p className="text-xs text-[#475569]">{msg}</p>}
+      <p className="text-[11px] font-extrabold tracking-wide text-[#5B6B8C]">TIME BETWEEN BIDS</p>
+      <div className="flex gap-1.5">
+        {[700, 750, 800, 820, 850].map((v) => chip(`${(v / 1000).toFixed(2)} s`, gap === v, () => gap !== v && save({ gapMs: v })))}
+      </div>
+      <p className="text-xs text-[#5B6B8C]">
+        Up to <b>{bids} bids</b> in 40 s · {cap > 0 ? `max ${Math.min(cap, most).toLocaleString("en-US")}` : `max ~${most.toLocaleString("en-US")}`} with 12k bids
+      </p>
+      {msg && <p className={`text-xs ${msg.ok ? "text-[#2E7D32]" : "text-[#B91C1C]"}`}>{msg.text}</p>}
     </Section>
+  );
+}
+
+// 🎰 Luxury Bet tabs (2026-12-11, design C): ⚙️ Bid rules | 🎚️ Level | 🔍 Payout.
+// The open tab is the open secret tool (luxury_bet:rules / :level, lb_audit). Same as the app.
+export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string; canBet: boolean; canAudit: boolean; onTab: (k: string) => void }) {
+  const tabs = [
+    ...(canBet
+      ? [
+          ["luxury_bet:rules", "⚙️ Bid rules"],
+          ["luxury_bet:level", "🎚️ Level"],
+        ]
+      : []),
+    ...(canAudit ? [["lb_audit", "🔍 Payout"]] : []),
+  ] as [string, string][];
+  if (!tabs.length) return null;
+  const want = open === "luxury_bet" ? "luxury_bet:rules" : open;
+  const cur = tabs.some(([k]) => k === want) ? want : tabs[0][0];
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {tabs.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => k !== cur && onTab(k)}
+            className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-extrabold ${k === cur ? "bg-[#8E24AA] text-white" : "bg-[#F3EAE2] text-[#5B3A26]"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {cur === "luxury_bet:rules" && <LuxuryBetRulesCard />}
+      {cur === "luxury_bet:level" && <LuxuryBetControlCard />}
+      {cur === "lb_audit" && <LuxuryBetAuditCard />}
+    </div>
   );
 }

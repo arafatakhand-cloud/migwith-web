@@ -5,6 +5,7 @@ import { EmoteEditor, type EmoteEditorHandle } from "./EmoteEditor";
 import { EmojiPicker } from "./EmojiPicker";
 import { withEmotes } from "./Emote";
 import { useIsClassic } from "../../lib/uiStyle";
+import { MediaChooser } from "./MediaChooser";
 
 // The chat text bar, same as the app's: a navy bar with ⋮ (more: gifts),
 // 🖼️ photo and 🎤 voice as round buttons, a white rounded box with 😊 inside,
@@ -112,6 +113,7 @@ export function ChatBar({
   attachment?: { src: string; onRemove: () => void; onEdit?: () => void } | null;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const classic = useIsClassic();
   // ➤ the paper plane flies off and comes back on every send
   const [fly, setFly] = useState(0);
@@ -225,22 +227,24 @@ export function ChatBar({
             style={{ background: classic ? "linear-gradient(90deg, #FF9D2E, #F07A00)" : "linear-gradient(90deg, #5B8DEF, #8B6CF0, #3FB6F2)" }}
           >
             <div className="chat-field keep-round flex min-h-[34px] items-end gap-1 rounded-[19.5px] bg-white py-[2px] pl-[2px] pr-1">
-              <label
+              {/* 📷 Camera · 🎥 Record · 🖼 Gallery (MediaChooser) */}
+              <button
+                type="button"
                 title={photo.title}
+                onClick={() => setMediaOpen(true)}
                 className={`glass-shine flex h-[28px] w-[28px] shrink-0 cursor-pointer items-center justify-center rounded-full text-sm ${photo.disabled || photo.uploading ? "pointer-events-none opacity-40" : ""}`}
                 style={classic ? CLASSIC_BTN_BG : PHOTO_BG}
               >
                 {photo.uploading ? "⏳" : <PhotoGlyph />}
-                <input
-                  type="file"
-                  accept={photo.accept || "image/*"}
-                  className="hidden"
-                  onChange={(e) => {
-                    photo.onFile(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              </button>
+              <MediaChooser
+                open={mediaOpen}
+                onClose={() => setMediaOpen(false)}
+                onFile={photo.onFile}
+                accept={photo.accept || "image/*"}
+                allowPhoto={(photo.accept || "image/*").includes("image")}
+                allowVideo={(photo.accept || "").includes("video")}
+              />
               {/* 🙂 the box shows emotes as pictures (EmoteEditor); Enter sends. */}
               <EmoteEditor
                 ref={inputRef}

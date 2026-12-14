@@ -82,6 +82,8 @@ function BlogWrite() {
   const [loaded, setLoaded] = useState(false);
   const area = useRef<EmoteEditorHandle>(null);
   const photoInput = useRef<HTMLInputElement>(null);
+  const camPhotoInput = useRef<HTMLInputElement>(null);
+  const camVideoInput = useRef<HTMLInputElement>(null);
   const draftKey = user ? `migwith.feedDraft.${user.uid}` : "";
   // 📷 my profile photo (looked up with the name colours)
   // @mention (M1): typing @ + letters shows matching friends under the text
@@ -269,6 +271,8 @@ function BlogWrite() {
   return (
     <PageShell light>
       <input ref={photoInput} type="file" accept="image/*" multiple hidden onChange={(e) => (upload(e.target.files), (e.target.value = ""))} />
+      <input ref={camPhotoInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (upload(e.target.files), (e.target.value = ""))} />
+      <input ref={camVideoInput} type="file" accept="video/*" capture="environment" hidden onChange={(e) => (e.target.files?.[0] && setVideoEdit(e.target.files[0]), (e.target.value = ""))} />
       <input ref={videoInput} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => (e.target.files?.[0] && setVideoEdit(e.target.files[0]), (e.target.value = ""))} />
       {videoEdit && (
         <VideoEditor
@@ -505,11 +509,20 @@ function BlogWrite() {
           )}
           <div className="np-bar flex h-[58px] items-center gap-0.5 rounded-[22px] px-2">
             <Tool label="Add photos" onClick={() => photoInput.current?.click()}>
-              📷
+              🖼️
+            </Tool>
+            {/* 📸 take a photo / 🎥 record a video right now (the phone opens its camera) */}
+            <Tool label="Take a photo" onClick={() => camPhotoInput.current?.click()}>
+              📸
             </Tool>
             {videoOn && feedVideo.allowed && (
               <Tool label="Add video" onClick={() => videoInput.current?.click()}>
                 🎬
+              </Tool>
+            )}
+            {videoOn && feedVideo.allowed && (
+              <Tool label="Record a video" onClick={() => camVideoInput.current?.click()}>
+                🎥
               </Tool>
             )}
             <Tool label="Feeling" onClick={() => setFeel(!feel)}>

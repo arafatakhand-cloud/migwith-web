@@ -42,7 +42,7 @@ import { useBadgeImages } from "../../../lib/badgeImages";
 import { RainbowName } from "../../_components/RainbowName";
 import { useSpecialColors } from "../../../lib/specialColor";
 import { useIsClassic } from "../../../lib/uiStyle";
-import { getBlockedNames, getProfileDetails, setBlocked, useBlockSets } from "../../../lib/blocks";
+import { getBlockedNames, getProfileDetails, setBlocked, UNBLOCKABLE_TEXT, useBlockSets } from "../../../lib/blocks";
 
 // 👀 opening someone's profile tells them (once a day, unless I visit quietly — the server decides)
 const profileViewCall = httpsCallable<{ action: "view"; username: string }, { told?: boolean }>(functions, "profileView");
@@ -488,7 +488,7 @@ export default function ProfilePage() {
       }
     } catch (err) {
       console.error(err);
-      setError("Something went wrong. Please try again.");
+      setError((err as Error)?.message === UNBLOCKABLE_TEXT ? UNBLOCKABLE_TEXT : "Something went wrong. Please try again.");
     } finally {
       setBusy("");
     }

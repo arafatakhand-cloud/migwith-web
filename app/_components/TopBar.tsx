@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PRESENCE_HEARTBEAT_MS, roomHref, roomListName } from "../../lib/rooms";
 import { touchOpenRooms, useOpenRooms } from "../../lib/openRooms";
+import { useOpenChats } from "../../lib/openChats";
+import { CallTabPill } from "./CallTabPill";
 import { useGlowingRoomTabs } from "../../lib/roomTabGlow";
 import { useSession } from "./AppSession";
 import { HeaderAuth } from "./AuthControls";
@@ -26,6 +28,7 @@ import {
   swipeState,
 } from "./SwipeBody";
 import { PillGlyphIcon, PillTabStrip, type PillColors, type PillTabItem } from "./PillTabs";
+import { useDarkTheme } from "./SideMenuQ";
 
 // The app's top bar: ☰ menu and the pill tab strip (Lobby, Rooms, the page you
 // are on, the open rooms, an open chat) — only the open tab shows its name.
@@ -56,6 +59,8 @@ const PAGE_NAMES: [string, string][] = [
 ];
 
 export function TopBar() {
+  // 🌙 must stay the FIRST hook, before any early return (React error #310 otherwise)
+  const darkBar = useDarkTheme();
   const pathname = usePathname() || "/";
   const { user, loading, badges } = useSession();
   const [open, setOpen] = useState(false);
@@ -64,6 +69,8 @@ export function TopBar() {
 
   // Rooms you are in: one tab each, like the app.
   const openRooms = useOpenRooms(uid);
+  // 💬 open private chats stay as tabs (like the app) until closed
+  const savedChats = useOpenChats(uid);
   const currentRoom = pathname.startsWith("/room/") ? decodeURIComponent(pathname.slice("/room/".length)) : null;
   // 🔦 open room tabs with something new in them glow red ⇄ green
   const glowingRooms = useGlowingRoomTabs(uid, openRooms, currentRoom);
@@ -81,6 +88,9 @@ export function TopBar() {
   // so on Alerts etc. a swipe did nothing.)
   const router = useRouter();
   const swipeChat = pathname.startsWith("/chat/") ? pathname : null;
+  const chatHere = swipeChat ? decodeURIComponent(swipeChat.slice("/chat/".length)) : "";
+  const openChats = chatHere && !savedChats.some((f) => f.toLowerCase() === chatHere.toLowerCase()) ? [...savedChats, chatHere] : savedChats;
+  const chatHref = (f: string) => `/chat/${encodeURIComponent(f)}`;
   const swipePage =
     !swipeChat && !pathname.startsWith("/room/") && pathname !== "/" && pathname !== "/rooms" && pathname !== "/feed" && PAGE_NAMES.some(([p]) => pathname.startsWith(p))
       ? pathname
@@ -89,13 +99,18 @@ export function TopBar() {
     // 📰 Feed is the first tab, before Lobby
     ...(uid ? ["/feed"] : []),
     "/",
+    // 💬 2026-12-09: the Rooms tab sits right after the Lobby (swipe Lobby ⇄ Rooms)
+    ...(uid ? ["/rooms"] : []),
     ...(swipePage ? [swipePage] : []),
     ...openRooms.map((r) => roomHref(r)),
-    ...(swipeChat ? [swipeChat] : []),
+    ...openChats.map(chatHref),
   ];
   const here = currentRoom ? roomHref(currentRoom) : pathname;
-  const orderRef = useRef({ order, here });
-  orderRef.current = { order, here };
+  // 2026-12-11: a page you opened (Secret, Settings, Alerts, Wallet …) closes with its ← /
+  // Back only — a sideways swipe no longer takes you away from it by accident (like the app).
+  const pageOpen = !!swipePage;
+  const orderRef = useRef({ order, here, pageOpen });
+  orderRef.current = { order, here, pageOpen };
   // The tabs next to this one load ahead, so a swipe opens them at once.
   const orderKey = order.join("|");
   // ⚡ Every open tab is fetched ahead (fully), and again every 4 minutes, so
@@ -191,7 +206,7 @@ export function TopBar() {
       swipeState.touchedAt = Date.now();
     };
     const onMove = (e: TouchEvent) => {
-      if (!start || start.mode === "scroll" || orderRef.current.order.indexOf(orderRef.current.here) < 0) return;
+      if (!start || start.mode === "scroll" || orderRef.current.pageOpen || orderRef.current.order.indexOf(orderRef.current.here) < 0) return;
       const cx = e.touches[0].clientX;
       const dx = cx - start.x;
       const dy = e.touches[0].clientY - start.y;
@@ -283,6 +298,7 @@ export function TopBar() {
       }
       // A right drag the message took for reply isn't a room slide; a quick flick it left alone is.
       if (s.reply && dx > 0 && swipeReplyClaim.at >= s.t) return;
+      if (orderRef.current.pageOpen) return; // an opened page closes with ← / Back only
       if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
       if (next) router.push(next);
     };
@@ -448,6 +464,8 @@ export function TopBar() {
   const pillTabs = (roomsLabel: string): PillTabItem[] => [
     ...(uid ? [{ key: "feed", glyph: "news" as const, label: "Feed", selected: onFeed, href: "/feed" }] : []),
     { key: "home", glyph: "friends", label: "Lobby", selected: onHome, href: "/" },
+    // 💬 2026-12-09 (miglife): the chat rooms have their own page now (no longer under the Lobby)
+    ...(uid ? [{ key: "rooms", glyph: "chat" as const, label: "Rooms", selected: onRooms, href: "/rooms" }] : []),
     ...(title ? [{ key: "page", glyph: "list" as const, label: title, selected: true }] : []),
     ...openRooms.map((r) => ({
       key: `r_${r}`,
@@ -458,7 +476,14 @@ export function TopBar() {
       alert: glowingRooms.has(r),
       notranslate: true,
     })),
-    ...(chatWith ? [{ key: `c_${chatWith}`, glyph: "list" as const, label: chatWith, selected: true, notranslate: true }] : []),
+    ...openChats.map((f) => ({
+      key: `c_${f}`,
+      glyph: "list" as const,
+      label: f,
+      selected: !!chatWith && f.toLowerCase() === chatWith.toLowerCase(),
+      href: chatHref(f),
+      notranslate: true,
+    })),
   ];
   // 🔔 something new (alerts / messages / requests): the ☰ glows red ⇄ green —
   // it is always on screen, unlike the Lobby tab that slides away.
@@ -491,6 +516,7 @@ export function TopBar() {
             <span className={hasUnread ? "pill-alert-blink" : undefined}>☰</span>
           </button>
           <PillTabStrip items={pillTabs("Rooms")} colors={colors} className="min-w-0 flex-1" />
+          <CallTabPill />
         </div>
         {menu}
       </>
@@ -500,32 +526,38 @@ export function TopBar() {
   // ✨ MODERN: a blue → violet bar (the Home profile card's colours), a round
   // ☰ button, and white icons with the open tab as a white pill, its name blue.
   // 🎨 Modern Light / Dark: one flat brand blue (same as the app's top bar)
+  // 🍑 2026-12-08 (like the app): the Peach light bar is orange, the open tab's name green
+  // 🍑 C "Light Peach" (miglife 2026-12-10, like the app): a light peach bar with brown icons
+  // (dark mode keeps its black bar and white icons). darkBar is read at the top of TopBar.
+  const barInk = darkBar ? "#FFFFFF" : "#5A2A0C";
   const colors: PillColors = {
     pillTop: "#FFFFFF",
     pillBottom: "#FFFFFF",
-    pillText: "#2F55C8",
-    idleIcon: "#FFFFFF",
-    idleTile: "#2B4BC0",
-    activeIcon: "#2F55C8",
+    pillText: "#1E6E54",
+    idleIcon: barInk,
+    idleTile: darkBar ? "#C85A10" : "#FFCFAA",
+    activeIcon: "#1E6E54",
   };
   return (
     <>
       <div className="topbar-6d-wrap">
       <div
         className="topbar-6d flex items-center px-2 py-1.5 sm:px-4"
-        style={{ background: "#3358D4" }}
+        style={{ background: "linear-gradient(90deg,#FFD9BC,#FFC59A)" }}
       >
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Menu"
-          className={`glass-shine btn-6d mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/35 bg-white/[0.18] lg:hidden ${
-            hasUnread ? "pill-alert-blink" : "text-white"
-          }`}
+          className={`glass-shine btn-6d mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border lg:hidden ${
+            darkBar ? "border-white/35 bg-white/[0.18]" : "border-[#5A2A0C]/20 bg-white/60"
+          } ${hasUnread ? "pill-alert-blink" : darkBar ? "text-white" : "text-[#5A2A0C]"}`}
         >
           <PillGlyphIcon glyph="menu" selected={false} tile="#FFFFFF" />
         </button>
         <PillTabStrip items={pillTabs("Chat Rooms")} colors={colors} className="min-w-0 flex-1" />
+        {/* 📞 a put-away call: the green tab brings it back */}
+        <CallTabPill />
         {/* No 🔔 / বাংলা here, like the app (alerts: the ☰ glows; language: Settings). */}
       </div>
       </div>

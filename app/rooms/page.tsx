@@ -1,6 +1,6 @@
 import { RoomsList } from "./RoomsList";
 
-// /rooms: every chat room on one page (the Lobby shows the top 5 of each list, the rest under ⌄).
+// /rooms: the chat rooms (2026-12-09, like the app): each list shows its top 5, the rest under ⌄.
 export default function RoomsPage() {
-  return <RoomsList full />;
+  return <RoomsList />;
 }

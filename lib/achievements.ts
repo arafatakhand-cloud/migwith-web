@@ -68,6 +68,9 @@ export const ACH_SERIES: AchSeries[] = [
   { id: "recv", field: "giftsReceived", title: "Crowd Favorite", emoji: "💝", steps: GIFT_STEPS, category: "GIFT", goal: "Receive %s gifts" },
   { id: "spender", field: "coinsGifted", title: "Big Spender", emoji: "💰", steps: [1_000_000, 10_000_000], category: "GIFT", goal: "Send gifts worth %s coins in total" },
   { id: "shower", field: "showers", title: "Shower King", emoji: "🌧️", steps: [10, 100], category: "GIFT", goal: "Send %s gift showers" },
+  // 🔥 2026-12-10 Super Combo
+  { id: "combo", field: "combos", title: "Combo Master", emoji: "🔥", steps: [10, 100], category: "GIFT", goal: "Send %s Super Combos" },
+  { id: "combobig", field: "maxCombo", title: "Combo Legend", emoji: "🚀", steps: [100, 500], category: "GIFT", goal: "Send a ×%s Super Combo" },
   { id: "contest", field: "contestWins", title: "Gift Contest Champion", emoji: "🏆", steps: [1], category: "GIFT", goal: "Win 1st place in a Gift Contest", soloMetal: 3 },
   // 🎮 Games
   { id: "luxury", field: "luxuryWins", title: "Lucky Star", emoji: "⭐", steps: [10, 100, 1000], category: "GAMES", goal: "Win %s Luxury rounds" },

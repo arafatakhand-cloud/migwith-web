@@ -99,7 +99,7 @@ export type LuxuryBetState = {
   inFlight: number;
   lastBet: { character: string; amount: number } | null;
   start: () => void;
-  /** typedTries > 0: a typed "!b" — waits its turn (that many tries) instead of being dropped. */
+  /** typedTries > 0: a typed "!b" — waits its turn (that many tries) instead of being dropped; < 0: a tap waiting its turn (silent). */
   bet: (character: string, amount: number, typedTries?: number) => void;
   /** 2x: places my bets of this round again, so every bet is doubled. */
   double: () => void;
@@ -123,9 +123,16 @@ export function useLuxuryBet(
   const [now, setNow] = useState(() => serverNow());
   const [starting, setStarting] = useState(false);
   const [inFlight, setInFlight] = useState(0);
+  // the same count, read at once (a fast second tap must not wait for a re-render)
+  const inFlightRef = useRef(0);
+  const waitingTaps = useRef(0);
+  // ⚙️ the phone waits 30 ms more than the server's time between bids; cap 0 = no limit
+  const rules = useRef({ gap: 850, cap: 0 });
   const [lastBet, setLastBet] = useState<{ character: string; amount: number } | null>(null);
   const lastTick = useRef(0);
   const lastBetSentAt = useRef(0);
+  // the round in which "500,000 reached" was already said (like the app)
+  const limitTold = useRef(0);
   const [doubling, setDoubling] = useState(false);
   const doublingRef = useRef(false);
   const doubleDoneAt = useRef(0);
@@ -143,6 +150,12 @@ export function useLuxuryBet(
       setPhase(String(snap.get("phase") || "IDLE"));
       setPhaseEndsAt(Number(snap.get("phaseEndsAt") || 0));
       setRound(Number(snap.get("roundNumber") || 0));
+      // ⚙️ Bid rules from the server (set in miGlife secret): limit per round + time between bids
+      const r = (snap.get("rules") || {}) as { gapMs?: number; roundCap?: number };
+      const g = Number(r.gapMs);
+      if (g >= 500 && g <= 2000) rules.current.gap = g + 30;
+      const c = Number(r.roundCap);
+      if (Number.isFinite(c) && c >= 0 && r.roundCap !== undefined) rules.current.cap = c;
     });
   }, [enabled, uid]);
 
@@ -208,24 +221,59 @@ export function useLuxuryBet(
   };
 
   const bet = (character: string, amount: number, typedTries = 0) => {
+    // 🙈 2026-12-08 (like the app, miglife: "hide Betting is closed / Max 500,000"): a TAP
+    // on a tile never writes these lines any more — it simply does nothing. Only a typed
+    // "!b" command still gets the reason.
+    const typed = typedTries > 0;
     if (!running || phase !== "BETTING" || secondsLeft <= 0) {
-      noteRef.current(`${LB_BOT}: Betting is closed. Type !start to start a new round.`);
+      if (typed) noteRef.current(`${LB_BOT}: Betting is closed. Type !start to start a new round.`);
       return;
     }
     if (amount < 100 || amount > 12000) {
       noteRef.current(`${LB_BOT}: Bet amount must be 100-12000 coins.`);
       return;
     }
-    // Fast taps are dropped silently (the server takes one bet per ~0.8 s).
-    // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
-    const t = Date.now();
-    if (inFlight > 0 || doublingRef.current || t - lastBetSentAt.current < 850) {
-      if (typedTries > 0) {
-        const wait = Math.max(300, 900 - (t - lastBetSentAt.current));
-        setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
+    // ⚡ 2026-12-08: ONE double-tap = ONE bid of EXACTLY the chosen amount, at most
+    // 500,000 a round: a bid that would go over it is not placed (a typed one says so once).
+    const already = Object.values(myBets).reduce((a, b) => a + (Number(b) || 0), 0);
+    const cap = rules.current.cap;
+    if (cap > 0 && already + amount > cap) {
+      if (typed && limitTold.current !== round) {
+        limitTold.current = round;
+        const left = Math.max(0, cap - already);
+        noteRef.current(
+          left >= 100
+            ? `${LB_BOT}: Max ${cap.toLocaleString("en-US")} coins per round — only ${left.toLocaleString("en-US")} left. Choose a smaller amount.`
+            : `${LB_BOT}: Max ${cap.toLocaleString("en-US")} coins per round reached. Wait for the next round.`
+        );
       }
       return;
     }
+    // One bid a second (the server takes one per 1 s per player): a tap made while a bid
+    // is on its way, or within 1.05 s of the last, is skipped — never kept waiting, so the
+    // tile only shows coins that are really placed.
+    // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
+    // ⚡ 2026-12-11 (players: "the bet button feels soft"): a tap made in the wait used to be
+    // dropped — felt, never placed. Now it waits its turn too (up to 3 waiting taps), and the
+    // wait follows the server (⚙️ Bid rules in miGlife secret: 0.70 – 0.85 s, +30 ms).
+    const t = Date.now();
+    if (inFlightRef.current > 0 || doublingRef.current || t - lastBetSentAt.current < rules.current.gap) {
+      const wait = Math.max(250, rules.current.gap + 50 - (t - lastBetSentAt.current));
+      if (typedTries > 0) {
+        setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
+      } else if (typedTries < -1) {
+        // a waiting tap (negative = silent, like a tap): try again a moment later
+        setTimeout(() => betLatest.current?.(character, amount, typedTries + 1), wait);
+      } else if (typedTries === 0 && !doublingRef.current && waitingTaps.current < 3) {
+        waitingTaps.current += 1;
+        setTimeout(() => {
+          waitingTaps.current = Math.max(0, waitingTaps.current - 1);
+          betLatest.current?.(character, amount, -8);
+        }, wait);
+      }
+      return;
+    }
+    inFlightRef.current += 1;
     lastBetSentAt.current = t;
     setInFlight((n) => n + 1);
     betCall({
@@ -247,14 +295,17 @@ export function useLuxuryBet(
         if (String(e?.code || "").includes("resource-exhausted")) return;
         noteRef.current(`${LB_BOT}: ${e?.message || "Bet failed."}`);
       })
-      .finally(() => setInFlight((n) => Math.max(0, n - 1)));
+      .finally(() => {
+        inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+        setInFlight((n) => Math.max(0, n - 1));
+      });
   };
 
   betLatest.current = bet;
 
   // 2x — every character I bet on this round gets the same amount again
   // (Prince 36k → 72k), in bids of up to 12,000, one after another (the server
-  // takes one bid per ~0.8 s), never past 500,000 for the round.
+  // takes one bid per ~0.8 s). No limit per round any more (2026-12-11).
   const double = () => {
     if (doublingRef.current || Date.now() - doubleDoneAt.current < 2000) return;
     if (!running || phase !== "BETTING" || secondsLeft <= 0) {
@@ -267,7 +318,8 @@ export function useLuxuryBet(
       return;
     }
     const total = mine.reduce((a, [, v]) => a + Number(v), 0);
-    let room = Math.max(0, 500_000 - total);
+    const cap = rules.current.cap;
+    let room = cap > 0 ? Math.max(0, cap - total) : Number.MAX_SAFE_INTEGER;
     const queue: [string, number][] = [];
     for (const [character, v] of mine) {
       let left = Math.min(Number(v), room);
@@ -279,7 +331,7 @@ export function useLuxuryBet(
       }
     }
     if (queue.length === 0) {
-      noteRef.current(`${LB_BOT}: You already reached 500,000 for this round.`);
+      noteRef.current(`${LB_BOT}: You already reached ${cap.toLocaleString("en-US")} for this round.`);
       return;
     }
     doublingRef.current = true;
@@ -297,7 +349,7 @@ export function useLuxuryBet(
           // so a 2x never stops halfway (it used to: 40k → 52k instead of 80k)
           let sent = false;
           for (let attempt = 0; attempt < 4 && !sent; attempt++) {
-            const wait = (attempt === 0 ? 1200 : 1600) - (Date.now() - lastBetSentAt.current);
+            const wait = (attempt === 0 ? rules.current.gap + 20 : rules.current.gap + 400) - (Date.now() - lastBetSentAt.current);
             if (wait > 0) await sleep(wait);
             if (serverNow() >= endsAtRef.current) break;
             lastBetSentAt.current = Date.now();

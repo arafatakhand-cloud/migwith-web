@@ -16,7 +16,7 @@ import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";
 import { OFFICIAL_COUNTRY_ROOMS, isAutoRoomDescription, officialRoomDefaultDescription } from "./rooms";
 // 🔒 /block uses the private block list (user_blocks/{uid}) — same as profile + Settings.
-import { setBlocked } from "./blocks";
+import { setBlocked, UNBLOCKABLE_TEXT } from "./blocks";
 
 // Room commands the app has that live outside the moderator list (RoomPage.kt):
 //   /block, /unblock                — hide someone's messages for yourself
@@ -179,7 +179,13 @@ export function handleExtraCommand(clean: string, ctx: ExtraContext): boolean {
                   : `${ctx.roomName}: ${arg} has been unblocked.`
               )
         )
-        .catch(() => ctx.note(`${ctx.roomName}: Could not ${on ? "block" : "unblock"} ${arg}. Please try again.`));
+        .catch((e) =>
+          ctx.note(
+            e?.message === UNBLOCKABLE_TEXT
+              ? `${ctx.roomName}: ${UNBLOCKABLE_TEXT}`
+              : `${ctx.roomName}: Could not ${on ? "block" : "unblock"} ${arg}. Please try again.`
+          )
+        );
       return true;
     }
     case "/luxconfig":

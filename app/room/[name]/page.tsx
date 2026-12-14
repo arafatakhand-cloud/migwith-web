@@ -186,6 +186,8 @@ import { GiftImg } from "../../_components/GiftImg";
 import { useBlockSets } from "../../../lib/blocks";
 import { flashToast } from "../../../lib/flashToast";
 import { onRoomSoundLine, previewSound, setSoundsMuted, soundsMuted } from "../../../lib/soundMig";
+import { ComboCard, ComboShow, LegendComboBanner } from "../../_components/SuperCombo";
+import { GiftCardVoucher } from "../../_components/GiftCardVoucher";
 
 // 🔒 Same words as the app's toasts for a locked room / a level too low.
 const ROOM_LOCKED_MSG = "This room is locked by an admin/mod.";
@@ -583,6 +585,11 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     updateDoc(ref, updates).catch(() => setDoc(ref, { reactions: { [emoji]: [uid] } }, { merge: true }).catch(() => {}));
   };
 
+  // ⏳ "Wait 1s to send another gift": only here, gone again after 2 s (miglife)
+  const flashNote = (t: string) => {
+    note(t);
+    window.setTimeout(() => setLocalNotes((n) => n.filter((x) => x.text !== t || !x.text.startsWith("⏳ Wait "))), 2_000);
+  };
   const note = (t: string) =>
     setLocalNotes((n) => [
       ...n,
@@ -874,6 +881,27 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
             soundUrl: String(d.get("soundUrl") || ""),
             giftName: String(d.get("giftName") || ""),
             moderationColor: String(d.get("moderationColor") || ""),
+            ...(d.get("type") === "combo"
+              ? {
+                  combo: {
+                    id: String(d.get("comboId") || ""),
+                    count: Number(d.get("count") || 0),
+                    tier: String(d.get("tier") || "bronze"),
+                    icon: String(d.get("giftIcon") || "🎁"),
+                    imageUrl: String(d.get("giftImageUrl") || ""),
+                    giftName: String(d.get("giftName") || ""),
+                    from: String(d.get("fromUsername") || d.get("sender") || ""),
+                    to: String(d.get("toUsername") || ""),
+                    joiners: ((d.get("joiners") as unknown[]) || []).map(String),
+                    joinUntil: Number(d.get("joinUntil") || 0),
+                    // 🍀 the combo lucky draw (server: settleComboLucky)
+                    luckyDone: d.get("luckyDone") === true,
+                    luckyWinner: String(d.get("luckyWinner") || ""),
+                    luckyAmount: Number(d.get("luckyAmount") || 0),
+                    unitPrice: Number(d.get("unitPrice") || 0),
+                  },
+                }
+              : {}),
             reactions: Object.fromEntries(
               Object.entries((d.get("reactions") || {}) as Record<string, unknown>)
                 .map(([e, uids]) => [e, Array.isArray(uids) ? uids.filter((u): u is string => typeof u === "string") : []] as const)
@@ -892,6 +920,25 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       }
     );
   }, [user, roomName, chatRetry]);
+
+  // 🔥 Super Combo "🙏 Say thanks" → a normal chat line from me
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ to: string; gift: string; count: number }>).detail;
+      if (!user || !profile || !d?.to) return;
+      void addDoc(collection(db, "room_messages", roomName, "messages"), {
+        text: `${profile.username}: 🙏 Thanks @${d.to} for the ${d.gift} ×${d.count} combo! 🔥`,
+        type: "chat",
+        sender: profile.username,
+        senderUid: user.uid,
+        giftName: "",
+        createdAt: serverTimestamp(),
+        clientCreatedAt: Date.now(),
+      }).catch(() => {});
+    };
+    window.addEventListener("migwith:combo-thanks", h);
+    return () => window.removeEventListener("migwith:combo-thanks", h);
+  }, [user, profile, roomName]);
 
   // Who is in the room.
   useEffect(() => {
@@ -2034,10 +2081,13 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           { roomId: string; targets: string[]; giftName: string; message: string; postRoomLine: boolean },
           { sentTo?: string[]; giftName?: string; giftIcon?: string; failed?: { target?: string; reason?: string }[]; roomLinePosted?: boolean }
         >(functions, "sendGiftShower");
-        // at least 2 s between two Gift Showers (a quick second one waits its turn)
+        // ⏳ at least 2 s after the last gift / Gift Shower — sooner is not sent
+        const showerWait = giftWaitSeconds();
+        if (showerWait > 0) return flashNote(`⏳ Wait ${showerWait}s to send another Gift Shower`);
+        markGiftSend();
         // ⚡ postRoomLine: the server writes the room line together with the payment
         stickToBottom.current = true;
-        queueGiftShower(() => sendShower({ roomId: roomName, targets: everyone, giftName, message, postRoomLine: true }))
+        sendShower({ roomId: roomName, targets: everyone, giftName, message, postRoomLine: true })
           .then(({ data }) => {
             const sent = data?.sentTo || [];
             const shownGift = data?.giftName || giftName;
@@ -2067,6 +2117,9 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           });
         return;
       }
+      const giftWait = giftWaitSeconds();
+      if (giftWait > 0) return flashNote(`⏳ Wait ${giftWait}s to send another gift`);
+      markGiftSend();
       stickToBottom.current = true;
       httpsCallable<
         { roomId: string; target: string; giftName: string; message: string; postRoomLine: boolean },
@@ -2089,6 +2142,16 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           if (String(e?.message || "").includes("You are not in this room")) return (setAutoLeft(true), setNotInRoomOpen(true), note(`${roomName} : You are not in ${roomName} chat room`));
           setPopup({ title: "🎁 Gift not sent", text: `That gift could not be sent.\n\n${giftErrorText(e)}` });
         });
+      return;
+    }
+
+    // 💬 /p username (or /pm) — opens a private chat with that ID as a tab (like the app)
+    if (/^\/pm?(\s|$)/i.test(clean)) {
+      const who = (clean.split(/\s+/)[1] || "").replace(/^@/, "").trim();
+      if (!who) return note("💬 Usage: /p username — open a private chat");
+      if (who.toLowerCase() === myName) return note("💬 You can't message yourself.");
+      setText("");
+      router.push(`/chat/${encodeURIComponent(who)}`);
       return;
     }
 
@@ -2266,7 +2329,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       }
       const line = {
         // the quote keeps only the replied line: an older "↩ name: …" quote line is dropped, so replies never nest
-        text: `${profile.username}: ${replyTo ? `↩ ${replyTo.sender}: ${replyTo.snippet.replace(/^↩ [^\n]*\n/, "")}\n` : ""}${clean}`,
+        text: `${profile.username}: ${replyTo ? `↩ ${replyTo.sender}: ${replyTo.snippet.replace(/^↩ [^\n]*\n/, "").replace(/\s+/g, " ").trim()}\n` : ""}${clean}`,
         sender: profile.username,
         senderUid: user.uid,
         type: "chat",
@@ -2766,6 +2829,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   // 👉 2026-11-25: my own lines on the right, everyone else's on the left (not in the Classic style)
                   mineRight={!classic}
                   roomName={roomName}
+                  myName={myName}
                   gameRoom={gameRoom}
                   colorOf={colorOf}
                   roomRoleColor={roomRoleColor}
@@ -3147,6 +3211,9 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         </div>
       </div>
 
+      {/* 🔥 Super Combo: the count-up show for a new combo, and the LEGEND banner */}
+      <ComboShow messages={messages} />
+      <LegendComboBanner />
       {/* 🚪 (2026-11) taken out of the room: no gift panel — the "You are not in this room" page shows instead */}
       {giftTarget !== null && !autoLeft && (
         <GiftPanel
@@ -3615,6 +3682,15 @@ function gameBotLine(text: string): ReactNode | null {
   const body = text.slice(name.length);
   const parts: ReactNode[] = [];
   if (name === "LowCard Bot") {
+    // 🃏 2026-12-09 (miglife): the winner line gets the same green card as Cricket
+    if (/game over!/i.test(body) && / WINS /.test(body)) {
+      return (
+        <span className="block rounded-[14px] px-3 py-2" style={{ background: "linear-gradient(180deg,#2E7D32,#1B5E20)", border: "2px solid #D4B24C" }}>
+          <span className="font-bold" style={{ color: "#FFE082" }}>{name}</span>
+          <span className="font-extrabold" style={{ color: "#FFFFFF" }}>{body.replace(/^:\s*/, ": 🏆 ")}</span>
+        </span>
+      );
+    }
     // "…: 10♥" — the card sits at the very end, glued to the last word.
     const m = body.match(/(10|[2-9JQKA])([♠♥♦♣])$/);
     if (m && m.index !== undefined) {
@@ -3641,6 +3717,16 @@ function gameBotLine(text: string): ReactNode | null {
       last = i + m[0].length;
     }
     parts.push(body.slice(last));
+    // 🏏 2026-12-09 (like the app, miglife picked J): the winner line on the game box's
+    // green with a gold rim — gold "Cricket Bot", white bold words, 🏆
+    if (/game over!/i.test(body) && / wins /i.test(body)) {
+      return (
+        <span className="block rounded-[14px] px-3 py-2" style={{ background: "linear-gradient(180deg,#2E7D32,#1B5E20)", border: "2px solid #D4B24C" }}>
+          <span className="font-bold" style={{ color: "#FFE082" }}>{name}</span>
+          <span className="font-extrabold" style={{ color: "#FFFFFF" }}>{body.replace(/^:\s*/, ": 🏆 ")}</span>
+        </span>
+      );
+    }
   } else parts.push(body);
   return (
     <>
@@ -3765,21 +3851,17 @@ function luxuryBetLine(text: string): ReactNode | null {
   );
 }
 
-// 🎁 Gift Showers go out at least 2 s apart (the app does the same): one sent
-// sooner waits until 2 s after the last one, then goes. Its room line is
-// posted when the server answers, so the lines come 2 s apart too.
-const GIFT_SHOWER_GAP_MS = 2_000;
-let giftShowerChain: Promise<unknown> = Promise.resolve();
-let lastGiftShowerAt = 0;
-function queueGiftShower<T>(run: () => Promise<T>): Promise<T> {
-  const next = giftShowerChain.then(async () => {
-    const wait = lastGiftShowerAt + GIFT_SHOWER_GAP_MS - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastGiftShowerAt = Date.now();
-    return run();
-  });
-  giftShowerChain = next.catch(() => {});
-  return next;
+// 🎁 2026-12-13 (miglife): a gift or a Gift Shower at least 2 s after the last one
+// (the app does the same). Sooner → NOT sent; only the sender sees
+// "⏳ Wait 1s to send another …" in the room.
+const GIFT_SEND_GAP_MS = 2_000;
+let lastGiftSendAt = 0;
+function giftWaitSeconds(): number {
+  const w = lastGiftSendAt + GIFT_SEND_GAP_MS - Date.now();
+  return w > 0 ? Math.ceil(w / 1000) : 0;
+}
+function markGiftSend() {
+  lastGiftSendAt = Date.now();
 }
 
 // Gift announcement: pink, "[level]" tags in amber, the gift's own icon
@@ -3801,7 +3883,7 @@ function giftLine(text: string, giftIcon: string, giftImage: string, fontPx: num
       seg.split(giftIcon).forEach((piece, i) => {
         if (i > 0)
           out.push(
-            // 🎁 A (miglife): the gift on a small white 6D tile that fits inside the line (the big one covered the next line)
+            // 🎁 2026-12-08 (like the app): only the gift picture, no white tile behind it (globals.css)
             <span key={`g${k++}`} className="gift-tile gift-tile-sm">
               {giftImage ? (
                 <GiftImg src={giftImage} fallback={<span className="gift-tile-emo">{giftIcon}</span>} className="h-[2.4em] w-[2.4em] object-contain" />
@@ -3876,7 +3958,10 @@ function MessageRow({
   onShowReactors,
   mentionsMe = false,
   onQuoteJump,
+  myName = "",
 }: {
+  /** 🔥 my own name (Super Combo: Join / Say thanks) */
+  myName?: string;
   /** ↩ 2026-12-03: tap a reply's quote → the chat scrolls to the original line, which glows */
   onQuoteJump?: (author: string, snippet: string) => void;
   m: ChatMessage;
@@ -4124,6 +4209,30 @@ function MessageRow({
     );
   }
 
+  // 🔥 Super Combo card (reactions work like a gift line)
+  if (m.type === "combo" && m.combo) {
+    const canReact = !m.local && !!m.id;
+    return (
+      <div className="relative" style={{ WebkitTouchCallout: canReact ? "none" : undefined }} {...holdFor(canReact)}>
+        {picker && (
+          <ReactionPicker
+            mineSide={false}
+            reactions={m.reactions || {}}
+            myUid={myUid}
+            copyText=""
+            onPick={(e) => {
+              setPicker(false);
+              onReact(e);
+            }}
+            onClose={() => setPicker(false)}
+          />
+        )}
+        <ComboCard c={m.combo} roomName={roomName} myName={myName} time={time} />
+        {reactionRow(false)}
+      </div>
+    );
+  }
+
   if (m.type === "gift") {
     // 🎁 A gift line can get reactions (like the app) — a Gift Shower can't.
     const giftReact = !m.local && !!m.id && !m.text.includes("GIFT SHOWER");
@@ -4159,6 +4268,10 @@ function MessageRow({
       </div>
     );
   }
+
+  // 🎁 Gift Card voucher: 3 Magic Boxes (GiftCardVoucher)
+  const giftCardCode = /Type \/pick (\d{4,8})/i.exec(m.text)?.[1];
+  if (giftCardCode) return <GiftCardVoucher roomId={roomName} code={giftCardCode} text={m.text} createdAtMs={m.createdAtMs || 0} />;
 
   // Lucky voucher drops (written by the server, no "name:" in front): small pink line.
   const splitByUid = m.sender && m.text.startsWith(`${m.sender}: `);
@@ -4246,6 +4359,14 @@ function MessageRow({
   // ⏰ "Room : You have been auto left …" / "Room : You are not in Room chat room":
   // a plain full-width line (no card), the room's name in red — like the app.
   const outNote = m.local ? /^(.+?) : (You have been auto left|You are not in )/.exec(m.text) : null;
+  // ⏳ "Wait 1s to send another gift" — only the sender sees it (style B, like the app)
+  if (m.local && m.text.startsWith("⏳ Wait ")) {
+    return (
+      <div className="w-full px-1 italic leading-snug text-[#B45309]" style={{ fontSize: fontPx - 1 }}>
+        {m.text}
+      </div>
+    );
+  }
   if (outNote) {
     return (
       <div className="w-full px-1 leading-snug" style={{ fontSize: fontPx }}>

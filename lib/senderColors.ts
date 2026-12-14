@@ -156,8 +156,10 @@ function colorFor(name: string, p: Profile | undefined, atMs?: number): string {
   if (isMainFounderName(name) || ["owner", "ceo", "executive", "executive_board"].includes(p.role)) {
     return p.shopColor || USER_BLUE;
   }
+  // 🎨 2026-12-10 (miglife): a Style Studio colour shows for EVERY ID — also Admin / Staff /
+  // Mentor / Merchant (their role colour only when they have none)
   if (["admin", "administrator", "superadmin", "staff", "mentor", "merchant", "country_representative"].includes(p.role)) {
-    return roleColor(p.role);
+    return p.shopColor || roleColor(p.role);
   }
   // ⚽ Supporter Colours no longer colour the name in chat — the team shows
   // as a badge on "has entered / has left", the people list and the profile.

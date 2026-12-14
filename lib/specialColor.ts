@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { collection, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "./firebase";
 import { isMainFounderName } from "./founder";
 import { todayKey } from "./xp";
@@ -50,8 +50,8 @@ export const SPECIAL_COLOR_STYLE_NAMES = [
 /** 🎂 The birthday colour (style 6): on for the whole birthday (24 hours). */
 export const BIRTHDAY_STYLE = 6;
 
-type Holders = { until: Map<string, number>; style: Map<string, number>; bdayDate: string; bday: Set<string> };
-let holders: Holders = { until: new Map(), style: new Map(), bdayDate: "", bday: new Set() };
+type Holders = { until: Map<string, number>; style: Map<string, number>; bdayDate: string; bday: Set<string>; rainbow: Set<string> };
+let holders: Holders = { until: new Map(), style: new Map(), bdayDate: "", bday: new Set(), rainbow: new Set() };
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => {
   subs.add(f);
@@ -93,6 +93,19 @@ export function useSpecialColorListener(uid: string | undefined) {
       () => {}
     );
   }, [uid]);
+  // 🌈 2026-12-10: IDs miglife gave the miGlife rainbow (Secret → miGlife Rainbow names)
+  useEffect(() => {
+    if (!uid) return;
+    return onSnapshot(
+      doc(db, "app_settings", "rainbow_names"),
+      (snap) => {
+        const names = ((snap.get("names") as unknown[]) || []).map((n) => String(n).trim().toLowerCase()).filter(Boolean);
+        holders = { ...holders, rainbow: new Set(names) };
+        subs.forEach((f) => f());
+      },
+      () => {}
+    );
+  }, [uid]);
 }
 
 const key = (name?: string | null) => (name || "").trim().toLowerCase();
@@ -118,13 +131,14 @@ export const BANGLADESH_STYLE = 7;
 
 /** A coloured name: VIP / miglife, the "bangladesh" ID, or the birthday colour for the day. */
 export function specialColorHas(h: Holders, name?: string | null): boolean {
-  return specialColorPaid(h, name) || birthdayToday(h, name) || BANGLADESH_NAMES.has(key(name));
+  return specialColorPaid(h, name) || birthdayToday(h, name) || BANGLADESH_NAMES.has(key(name)) || h.rainbow.has(key(name));
 }
 
 /** 0 = miglife's original rainbow, 1-5 = the buyer's own animation, 6 = 🎂 birthday. */
 export function specialColorStyle(h: Holders, name?: string | null): number {
   const n = key(name);
   if (isMainFounderName(n)) return 0;
+  if (h.rainbow.has(n)) return 0;
   if (BANGLADESH_NAMES.has(n)) return BANGLADESH_STYLE;
   if (!specialColorPaid(h, n) && birthdayToday(h, n)) return BIRTHDAY_STYLE;
   return h.style.get(n) ?? 1;

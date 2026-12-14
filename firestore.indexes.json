@@ -4,9 +4,32 @@
       "collectionGroup": "emails",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "mailboxUsername", "order": "ASCENDING" },
-        { "fieldPath": "mailboxType", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "mailboxUsername",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "mailboxType",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "private_messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "chatId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     }
   ],

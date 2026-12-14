@@ -1,8 +1,32 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
+import { isMainFounderName } from "./founder";
+
+// 🛡 2026-12-08 (like the app, miglife): nobody can block an Admin, Staff or Founder account
+// (room /block, the profile's Block button, the private chat ⋮ menu and Settings → Blocked
+// users all go through setBlocked / saveBlockedNames, which ask this first).
+export const UNBLOCKABLE_TEXT = "Admin, Staff and Founder accounts can't be blocked.";
+const UNBLOCKABLE_ROLES = new Set(["admin", "administrator", "staff", "superadmin", "ceo", "owner", "founder"]);
+export async function isUnblockable(name: string): Promise<boolean> {
+  const clean = name.trim();
+  if (!clean) return false;
+  if (isMainFounderName(clean)) return true;
+  try {
+    const users = collection(db, "users");
+    let snap = await getDocs(query(users, where("usernameLower", "==", clean.toLowerCase()), limit(1)));
+    if (snap.empty) snap = await getDocs(query(users, where("username", "==", clean), limit(1)));
+    const d = snap.docs[0];
+    if (!d) return false;
+    if (isMainFounderName(String(d.get("username") || ""))) return true;
+    const all = [d.get("role"), d.get("membershipRole"), d.get("memberType"), ...((d.get("roles") as unknown[]) || [])];
+    return all.some((r) => UNBLOCKABLE_ROLES.has(String(r || "").trim().toLowerCase().replace(/[\s-]/g, "_")));
+  } catch {
+    return false;
+  }
+}
 
 // 🔒 My block list lives in user_blocks/{uid} { names } — only I can read it
 // (it used to be users/{uid}.blockedUsers, which everyone signed in could
@@ -55,6 +79,11 @@ export function useBlockSets(uid?: string | null): { mine: Set<string>; by: Set<
 }
 
 export async function saveBlockedNames(uid: string, names: string[]): Promise<void> {
+  // 🛡 a name newly added here must not be an Admin, Staff or Founder account
+  const before = new Set((await getBlockedNames(uid).catch(() => [] as string[])).map((n) => n.toLowerCase()));
+  for (const n of names) {
+    if (!before.has(n.toLowerCase()) && (await isUnblockable(n))) throw new Error(UNBLOCKABLE_TEXT);
+  }
   await setDoc(blocksRef(uid), { names, updatedAt: serverTimestamp() });
 }
 

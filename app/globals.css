@@ -688,6 +688,7 @@ html[data-theme="glass"] :is(main[data-shell], [data-shell-copy]) .bg-white:not(
 }
 /* the butterfly pictures and pages' own light backgrounds give way to the sky */
 html[data-theme="glass"] .rooms-butterfly,
+html[data-theme="glass"] .rooms-bg,
 html[data-theme="glass"] .lobby-butterfly {
   display: none;
 }
@@ -1619,6 +1620,9 @@ html.is-swiping :is([data-swipe-body], [data-shell-copy]) * {
 .story-item:hover { transform: translateY(-2px); }
 .story-item:active { transform: scale(0.94); }
 .story-new { animation: storyPulse 2.2s ease-out infinite; }
+/* 📖 2026-12-09 (miglife picked C): a story's caption on a white card with dark words, so it
+   reads on any photo (white words on the old white glass vanished on a light photo) */
+.story-caption { background: #FFFFFF; color: #2B1406 !important; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); }
 .story-glass { background: rgba(255, 255, 255, 0.22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.4); }
 @media (prefers-reduced-motion: reduce) {
   .story-ring::before, .story-item, .story-new { animation: none !important; transition: none !important; }
@@ -1631,8 +1635,8 @@ html.is-swiping :is([data-swipe-body], [data-shell-copy]) * {
 
 /* 🎨 Chat name colours: the true colour on the dark chat background, a darker one
    on the light chat backgrounds (where a neon / pale name is hard to read). */
-.chat-name { color: var(--name-dark); }
-html:not([data-theme="dark_night"]) .chat-name { color: var(--name-light); }
+/* 🎨 2026-12-13 (miglife): an ID keeps the SAME colour in dark mode as in light mode */
+.chat-name { color: var(--name-light); }
 /* Admin name: plain amber #F39C12, no border (miglife picked "Y1" — the brown edge looked blurry) */
 .admin-edge { -webkit-text-stroke: 0; text-shadow: none; }
 
@@ -1808,6 +1812,11 @@ html[data-theme="dark_night"] .lb-glass {
 .gift-tile-sm { margin: 0 0.2em 0.3em; padding: 0.1em; border-radius: 0.45em; box-shadow: 0 2px 0 #c9d6ea, 0 3px 0 #b3c3dc, 0 4px 0 #9fb2cf, 0 6px 6px rgba(0, 0, 0, 0.18); }
 .gift-tile-sm img { width: 1.6em !important; height: 1.6em !important; border-radius: 0.35em; }
 .gift-tile-sm .gift-tile-emo { font-size: 1.15em; }
+/* 🎁 2026-12-08 (like the app, miglife): only the gift / feel picture in the line — no
+   white tile, no layers behind it (the white box stood out on the dark chat) */
+.gift-tile.gift-tile-sm { margin: 0 0.15em; padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
+.gift-tile.gift-tile-sm img { width: 1.7em !important; height: 1.7em !important; border-radius: 0; object-fit: contain; }
+.gift-tile.gift-tile-sm .gift-tile-emo { font-size: 1.3em; width: auto; height: auto; }
 
 /* 💻 Hacker Breach entry effect (EntryEffects.tsx → HackerBreachShow) */
 .hkx { font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -1857,7 +1866,8 @@ html[data-theme="dark_night"] .lb-glass {
 html[data-theme] .topbar-6d .btn-6d.glass-shine { box-shadow: none !important; }
 .topbar-6d .pill-6d { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
 header[data-topbar]:has(.topbar-6d-wrap) {
-  background: #3358D4;
+  /* 🍑 C "Light Peach" (2026-12-10, like the app) */
+  background: linear-gradient(90deg, #FFD9BC, #FFC59A);
   border-bottom: 0;
   box-shadow: none;
 }
@@ -1880,7 +1890,7 @@ html[data-theme="dark_night"] :is(.divide-\[\#EEF2F8\], .divide-\[\#EEF2F6\], .d
 
 /* 🌙 Modern Dark: pages whose light colours are written inline (miglife's video 2026-11-24) */
 html[data-theme="dark_night"] { --ink-strong: #E4E6EB; }
-html[data-theme="modern_light"] { --chip-surface: #FFFFFF; }
+html[data-theme="modern_light"], html[data-theme="peach_light"] { --chip-surface: #FFFFFF; }
 html[data-theme="dark_night"] .wl-page { background: #18191B !important; }
 html[data-theme="dark_night"] .wl-hero { background: linear-gradient(135deg, #22305A, #121212 60%) !important; border-color: #262626 !important; box-shadow: none !important; }
 html[data-theme="dark_night"] .wl-hero > svg { opacity: .25; }
@@ -1900,7 +1910,7 @@ html[data-theme="dark_night"] .ric-card .text-\[\#0E9F8E\] { color: #5EEAD4 !imp
 html[data-theme="dark_night"] .ric-card .bg-\[\#E0F6F2\] { background: #10241F !important; }
 html[data-theme="dark_night"] .room-announce { background: #2A1A1F !important; }
 html[data-theme="dark_night"] .room-announce :is(p, a) { color: #F8D7DD !important; }
-html[data-theme="modern_light"] .ric-card { box-shadow: none !important; border-color: #E3E8F2 !important; }
+html[data-theme="modern_light"] .ric-card, html[data-theme="peach_light"] .ric-card { box-shadow: none !important; border-color: #E3E8F2 !important; }
 
 /* ⚫ Modern Dark = flat black (miglife 2026-11-24): black page, #121212 cards, no blue
    tint, no 3D lips, a black top bar */
@@ -1973,3 +1983,36 @@ html[data-theme="dark_night"] :is(main[data-shell], [data-shell-copy]):has([data
 @keyframes reply-card-in { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 1; } }
 .reply-card { animation: reply-card-in .22s ease-out; }
 html[data-theme="dark_night"] .reply-card { background: #242528 !important; }
+
+/* 🍑 2026-12-08 login design H (like the app): peach fields, the "mig" pill, the "life" friends */
+.login-page .peach-field { background: #FFF7F0; border: 1.5px solid #F6DCC6; transition: border-color .15s, box-shadow .15s; }
+.login-page .peach-field:focus-within { border-color: #F2711C; box-shadow: 0 0 0 4px rgba(242,113,28,.16); }
+.login-page .peach-field input::placeholder { color: #9A7258; font-weight: 400; }
+.login-page .peach-icon { color: #9A5F35; }
+.login-page .peach-field:focus-within .peach-icon { color: #F2711C; }
+@keyframes login-shake { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-10px) } 40% { transform: translateX(10px) } 60% { transform: translateX(-8px) } 80% { transform: translateX(8px) } }
+.login-shake { animation: login-shake .35s ease; }
+@keyframes login-pill-drop { 0% { transform: translateY(-260px) } 55% { transform: translateY(14px) } 75% { transform: translateY(-6px) } 100% { transform: translateY(0) } }
+.login-pill-drop { animation: login-pill-drop .9s cubic-bezier(.3,.7,.4,1) both; }
+@keyframes login-badge-spin { from { transform: scale(0) rotate(-180deg) } 70% { transform: scale(1.12) rotate(10deg) } to { transform: scale(1) rotate(0) } }
+.login-badge-spin { animation: login-badge-spin .55s cubic-bezier(.3,.7,.4,1) .65s both; }
+@keyframes login-peek { from { transform: translateY(100%) } 70% { transform: translateY(-6%) } to { transform: translateY(0) } }
+.login-peek { animation: login-peek .5s cubic-bezier(.3,.7,.4,1) both; }
+@keyframes login-blink { 0%,92%,97%,100% { transform: scaleY(1) } 94.5% { transform: scaleY(.15) } }
+.login-blink { animation: login-blink 4s linear infinite; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .login-pill-drop,.login-badge-spin,.login-peek,.login-blink,.login-shake { animation: none } }
+
+/* 🌙 the Rooms page's soft peach background (inline colours are not re-themed): dark page in Dark mode */
+html[data-theme="dark_night"] .rooms-bg {
+  background: #18191B !important;
+}
+
+/* ⭕ Lobby round stat buttons (2026-12-09): white circle, dark in Dark mode */
+.lobby-round-stat { background: #FFFFFF; }
+.lobby-round-label { color: #2B1406; }
+html[data-theme="dark_night"] .lobby-round-stat { background: #1E1F23; }
+html[data-theme="dark_night"] .lobby-round-label { color: #F1F1F3; }
+
+/* 🔥 Super Combo: gifts flying up during the count-up show */
+@keyframes comboFly { 0% { transform: translateY(40px) scale(.6) rotate(-20deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-120px) scale(1.15) rotate(20deg); opacity: 0; } }
+.combo-fly { animation: comboFly 1.6s ease-out infinite; }

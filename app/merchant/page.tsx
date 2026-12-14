@@ -2,6 +2,7 @@
 
 import { countryFlag, countryInfoFor } from "../../lib/countries";
 import { useEffect, useState } from "react";
+import { useDarkTheme } from "../_components/SideMenuQ";
 import {
   addDoc,
   collection,
@@ -288,75 +289,10 @@ export default function MerchantPage() {
       </div>
     );
   } else {
-    // 🧭 the Merchant journey: 4 coloured steps on a path, an example and the start button
-    // 🎨 each step is a Community-page card in its own colour
-    const steps: [string, string, string, string, string][] = [
-      ["1", "🧑‍🏫", "Pick a mentor", "Choose who will approve you", "#1E63D6"],
-      ["2", "✉️", "Send your request", "Add a short message (optional)", "#6A5BEA"],
-      ["3", "✅", "Get approved", "You're a Merchant for 30 days", "#B04BD6"],
-      ["4", "🏷️", "Tag users & earn", "5,000-coin tag · 2.5% on their spending · paid every night", "#16A34A"],
-    ];
-    body = (
-      <div>
-        <div
-          className="flex items-center gap-3 rounded-[20px] border p-3.5"
-          style={{ borderColor: "#E9801A38", background: "linear-gradient(90deg,#FFFFFF,#FFFFFF,#E9801A1A)", boxShadow: "0 3px 10px #E9801A1F" }}
-        >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl" style={{ background: "linear-gradient(135deg, #F7C948, #E9801A)" }}>
-            🧳
-          </span>
-          <div>
-            <p className="text-lg font-black text-[#0B2A5B]">Your Merchant journey</p>
-            <p className="text-xs text-[#5B6B8C]">4 steps · mentor approval required</p>
-          </div>
-        </div>
-
-        <ol className="mt-3 space-y-2.5">
-          {steps.map(([n, icon, title, sub, color]) => (
-            <li
-              key={n}
-              className="flex items-center gap-3 rounded-[18px] border px-3 py-2.5"
-              style={{ borderColor: `${color}38`, background: `linear-gradient(90deg, #FFFFFF, #FFFFFF, ${color}1A)`, boxShadow: `0 3px 10px ${color}1F` }}
-            >
-              <span
-                className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border text-[21px]"
-                style={{ background: `linear-gradient(135deg, ${color}3D, ${color}12)`, borderColor: `${color}4D` }}
-              >
-                {icon}
-                <span
-                  className="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-black text-white shadow"
-                  style={{ background: color }}
-                >
-                  {n}
-                </span>
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-bold text-[#0B2A5B]">{title}</span>
-                <span className="block text-xs text-[#5B6B8C]">{sub}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-
-        <div
-          className="mt-3 flex items-center gap-3 rounded-[18px] border px-3.5 py-3"
-          style={{ borderColor: "#16A34A38", background: "linear-gradient(90deg,#FFFFFF,#FFFFFF,#16A34A1A)", boxShadow: "0 3px 10px #16A34A1F" }}
-        >
-          <span className="text-2xl">💚</span>
-          <p className="text-[13px] text-[#0B2A5B]">
-            <b>Example:</b> your users spend 🪙100,000 → you get <b className="text-[#16A34A]">🪙2,500</b>
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setStep("PICK")}
-          className="mt-4 w-full rounded-2xl bg-gradient-to-r from-[#1E63D6] via-[#6A5BEA] to-[#B04BD6] py-3.5 text-[15px] font-black text-white shadow-[0_8px_18px_rgba(106,91,234,.35)] transition active:scale-[.98]"
-        >
-          Start step 1 →
-        </button>
-      </div>
-    );
+    // 🧭 2026-12-09 the Merchant journey like the app (PartnerJourney.kt): an orange journey
+    // card, 4 numbered steps on a line, a green EXAMPLE card and the "Start step 1 →" button.
+    // Peach on cream in Light, the screenshot's dark look in Dark (inline colours).
+    body = <JourneyIntro onStart={() => setStep("PICK")} />;
   }
 
   return (
@@ -367,5 +303,100 @@ export default function MerchantPage() {
         {body}
       </section>
     </PageShell>
+  );
+}
+
+function JourneyIntro({ onStart }: { onStart: () => void }) {
+  const dark = useDarkTheme();
+  const c = dark
+    ? { card: "#1B1B1F", line: "#2C2C32", ink: "#F4F4F6", muted: "#A3A3AD", stepLine: "#3A3A40", chipBg: "#2A2A30", chipText: "#E8E8EC", heroBg: "#2A1C10", heroLine: "#6B4522", heroTitle: "#FFD29A", heroSub: "#C9B6A2", exBg: "#0F2419", exLine: "#1F6B42", exLabel: "#6EE7A8", exBig: "#FFFFFF", exGet: "#4ADE80" }
+    : { card: "#FFFFFF", line: "#F6DCC6", ink: "#2B1406", muted: "#6E4122", stepLine: "#F2C9A6", chipBg: "#FFF1E4", chipText: "#5A3418", heroBg: "#FFF1E4", heroLine: "#F2C9A6", heroTitle: "#8A3D06", heroSub: "#6E4122", exBg: "#EAF8F0", exLine: "#A7DFC0", exLabel: "#15803D", exBig: "#2B1406", exGet: "#16A34A" };
+  const STEP = ["#2F6FD6", "#7B4FE0", "#A742C8", "#1F8A45"];
+  const steps: [string, string, string[]][] = [
+    ["Pick a mentor", "Choose who will approve you", []],
+    ["Send your request", "Add a short message (optional)", []],
+    ["Get approved", "You're a Merchant for 30 days", []],
+    ["Tag users & earn", "", ["5,000-coin tag", "2.5% on spending", "Paid every night"]],
+  ];
+  const Coin = () => (
+    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0" aria-hidden>
+      <circle cx="10" cy="10" r="10" fill="#F5B800" />
+      <circle cx="10" cy="10" r="6.2" fill="#FFD84D" stroke="#D99A00" strokeWidth="1.6" />
+    </svg>
+  );
+  return (
+    <div>
+      <div className="flex items-center gap-3.5 rounded-[22px] p-3.5" style={{ background: c.heroBg, border: `1px solid ${c.heroLine}` }}>
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl" style={{ background: "#EE861E" }}>
+          <svg viewBox="0 0 24 24" className="h-[26px] w-[26px]" aria-hidden>
+            <rect x="3" y="8" width="18" height="12" rx="3" fill="#fff" />
+            <rect x="8.5" y="4" width="7" height="5" rx="1.5" fill="none" stroke="#fff" strokeWidth="2" />
+            <path d="M3 13 H21" stroke="#EE861E" strokeWidth="1.6" />
+          </svg>
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-[18px] font-extrabold" style={{ color: c.heroTitle }}>Your Merchant journey</p>
+          <p className="truncate text-[13px]" style={{ color: c.heroSub }}>4 steps · mentor approval required</p>
+        </div>
+      </div>
+
+      <ol className="mt-3.5">
+        {steps.map(([title, text, chips], i) => (
+          <li key={title} className="flex gap-3.5">
+            <span className="flex w-[34px] shrink-0 flex-col items-center">
+              <span className="flex h-[34px] w-[34px] items-center justify-center rounded-full text-[15px] font-extrabold text-white" style={{ background: STEP[i] }}>{i + 1}</span>
+              {i < steps.length - 1 && <span className="mb-1 mt-1.5 w-0.5 flex-1 rounded-sm" style={{ background: c.stepLine }} />}
+            </span>
+            <div className={`min-w-0 flex-1 rounded-[18px] px-3.5 py-3 ${i < steps.length - 1 ? "mb-2.5" : ""}`} style={{ background: c.card, border: `1px solid ${c.line}` }}>
+              <p className="truncate text-[16px] font-bold" style={{ color: c.ink }}>{title}</p>
+              {text && <p className="mt-0.5 text-[13.5px]" style={{ color: c.muted }}>{text}</p>}
+              {chips.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {chips.map((x) => (
+                    <span key={x} className="rounded-[10px] px-[9px] py-[5px] text-[12.5px] font-semibold" style={{ background: c.chipBg, color: c.chipText }}>{x}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="mt-4 rounded-[22px] p-3.5" style={{ background: c.exBg, border: `1px solid ${c.exLine}` }}>
+        <div className="flex items-center gap-3">
+          <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px]" style={{ background: "#22A564" }}>
+            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden>
+              <path d="M12 20.5 C4 15 2 11 2.5 8 C3 4.5 8 3 12 7 C16 3 21 4.5 21.5 8 C22 11 20 15 12 20.5 Z" fill="#fff" />
+            </svg>
+          </span>
+          <span className="text-[13px] font-extrabold tracking-[1.4px]" style={{ color: c.exLabel }}>EXAMPLE</span>
+        </div>
+        <div className="mt-3 flex items-end">
+          <div className="min-w-0 flex-1">
+            <p className="text-[12.5px]" style={{ color: c.muted }}>Your users spend</p>
+            <p className="flex items-center gap-2 text-[22px] font-extrabold" style={{ color: c.exBig }}><Coin />100,000</p>
+          </div>
+          <svg viewBox="0 0 24 24" className="mb-1.5 h-6 w-6" fill="none" stroke={c.exGet} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 12 H19 M13 6 L19 12 L13 18" />
+          </svg>
+          <div className="min-w-0 flex-1 text-right">
+            <p className="text-[12.5px]" style={{ color: c.muted }}>You get</p>
+            <p className="flex items-center justify-end gap-2 text-[24px] font-extrabold" style={{ color: c.exGet }}><Coin />2,500</p>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onStart}
+        className="sticky bottom-3 mt-4 flex h-14 w-full items-center justify-center gap-2.5 rounded-[28px] text-[16px] font-extrabold text-white transition active:scale-[.98]"
+        style={{ background: "linear-gradient(90deg,#2F6FD6,#7B4FE0,#A742C8)" }}
+      >
+        Start step 1
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M4 12 H19 M13 6 L19 12 L13 18" />
+        </svg>
+      </button>
+    </div>
   );
 }

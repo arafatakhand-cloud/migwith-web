@@ -6,19 +6,18 @@ import Link from "next/link";
 import { PageTitle, PastelCard } from "../_components/LightCards";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { useIsClassic } from "../../lib/uiStyle";
+import { DiscoverPeach } from "../_components/DiscoverPeach";
 
 // Discover (modern): ☀️ the Community page's light look — tabs, then
 // ANNOUNCEMENTS / SHOP / EVENTS / COMMUNITY as pastel cards. Classic keeps its rows.
 // 💎 Luxury Festival: everyone sees the Luxury Bet top 25; miglife also sets its time.
 type Item = { icon: string; title: string; subtitle: string; color: string; tint: string; href?: string; note?: string; tab: Tab };
-const LIVE = new Set(["Luxury Festival", "Gift Contest", "Game Contest", "Lucky User"]);
+const LIVE = new Set(["Luxury Festival", "Gift Contest", "Combo King", "Game Contest", "Lucky User"]);
 type Tab = "events" | "shop" | "community";
 const ITEMS: Item[] = [
   { icon: "📰", title: "Feed", subtitle: "Read and share stories", color: "#2563EB", tint: "#E6F0FC", href: "/feed", tab: "community" },
   { icon: "📢", title: "Announcements", subtitle: "miGlife news & updates", color: "#3984D9", tint: "#FFF3D6", href: "/announcements", tab: "community" },
   { icon: "🎁", title: "Gift Gallery", subtitle: "Send gifts to your friends", color: "#E5484D", tint: "#FFE6F2", href: "/gifts", tab: "shop" },
-  { icon: "🎟", title: "Season Pass", subtitle: "30 levels, free & gold rewards", color: "#EA580C", tint: "#FFF1E6", href: "/season", tab: "events" },
-  { icon: "🎯", title: "Daily Missions", subtitle: "Finish missions, earn Season Points", color: "#2563EB", tint: "#EAF2FF", href: "/missions", tab: "events" },
   { icon: "💭", title: "FeelMig", subtitle: "Share how you feel in a room", color: "#2563EB", tint: "#E6F0FC", href: "/feels", tab: "shop" },
   { icon: "🔊", title: "SoundMig", subtitle: "Play a short sound in your room", color: "#059669", tint: "#E3F8EE", href: "/soundmig", tab: "shop" },
   { icon: "👥", title: "Community", subtitle: "Staff, Mentors & Merchants", color: "#7B3FC7", tint: "#EDE6FF", href: "/members", tab: "community" },
@@ -26,6 +25,7 @@ const ITEMS: Item[] = [
   { icon: "💎", title: "Luxury Festival", subtitle: "Live festival · top players by spend", color: "#D9A400", tint: "#E3F2FF", href: "/luxury-festival", tab: "events" },
   { icon: "🎁", title: "Gift Contest", subtitle: "Live contest · top gifters", color: "#E5484D", tint: "#FFE6F2", href: "/gift-contest", tab: "events" },
   { icon: "🎮", title: "Game Contest", subtitle: "Live contest · top players", color: "#2F6FD6", tint: "#E6EEFF", href: "/ludo-contest", tab: "events" },
+  { icon: "🔥", title: "Combo King", subtitle: "Today's top Super Combo senders", color: "#E0452B", tint: "#FDE9E4", href: "/combo-king", tab: "events" },
   { icon: "🍀", title: "Lucky User", subtitle: "Random time · a lottery among the chatters", color: "#1E8C4E", tint: "#E3F7EA", href: "/lucky", tab: "events" },
   { icon: "👑", title: "VIP Subscription", subtitle: "Rainbow name · picture & voice share", color: "#B04BD6", tint: "#FFF1C9", href: "/special-colour", tab: "shop" },
   { icon: "🎨", title: "Style Studio", subtitle: "Premium username colors", color: "#12AFC7", tint: "#FFE9DE", href: "/style-studio", tab: "shop" },
@@ -34,6 +34,10 @@ const ITEMS: Item[] = [
   { icon: "✨", title: "Entry Effects", subtitle: "Everyone sees it when you enter a room · 30 days", color: "#FF6F00", tint: "#F3E8FF", href: "/entry-effects", tab: "shop" },
   { icon: "🎵", title: "Music Library", subtitle: "A tune plays on your profile · 30 days", color: "#8B4DFF", tint: "#EDE6FF", href: "/profile-songs", tab: "shop" },
   { icon: "🏪", title: "miGlife Partner", subtitle: "Become or manage a Merchant", color: "#7B3FC7", tint: "#E6F0FC", href: "/merchant", tab: "community" },
+  // 🧭 2026-12-08: Daily Spin and Play Zone moved here from the menu; Verification & VIP is new
+  { icon: "🎲", title: "Daily Spin", subtitle: "Spin every day", color: "#A855F7", tint: "#F3E8FF", href: "#spin", tab: "events" },
+  { icon: "🎮", title: "Play Zone", subtitle: "Ludo, Lowcard & more", color: "#E53935", tint: "#FFE6E6", href: "/games", tab: "events" },
+  { icon: "✔️", title: "Verification & VIP", subtitle: "Ask for the blue tick or VIP", color: "#1D9BF0", tint: "#E6F4FE", href: "/verify-vip", tab: "community" },
 ];
 const TABS: [Tab | "all", string][] = [
   ["all", "All"],
@@ -68,6 +72,14 @@ export default function ExplorePage() {
             </div>
           )}
         </section>
+      </PageShell>
+    );
+  }
+  // 🍑 2026-12-08: the app's Peach Discover (numbers, PLAY / CONTESTS cards, icon grids)
+  if (ready) {
+    return (
+      <PageShell light>
+        <DiscoverPeach items={items.map((i) => ({ title: i.title, subtitle: i.subtitle, href: i.href || "#", icon: i.icon }))} />
       </PageShell>
     );
   }

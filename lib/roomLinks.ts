@@ -18,6 +18,13 @@ export function findRoomLinks(text: string): RoomLink[] {
     const start = m.index ?? 0;
     // the part after "@" in an email address is not a link
     if (raw.length < 4 || raw.split("/")[0].includes("@") || /[@\w.-]/.test(text[start - 1] || "")) continue;
+    // 🆔 2026-12-10 BUG FIX (like the app): an ID with a dot ("mig.me") is not a website —
+    // a bare name (no http:// or www.) is skipped when it is someone's name:
+    // "mig.me: hi" or "mig.me [50] has left".
+    if (!/^(https?:\/\/|www\.)/i.test(raw) && !raw.includes("/")) {
+      const after = text.slice(start + raw.length);
+      if (after.startsWith(":") || after.startsWith(" [") || after.startsWith("[")) continue;
+    }
     out.push({ start, end: start + raw.length, url: /^https?:\/\//i.test(raw) ? raw : `https://${raw}` });
   }
   return out;

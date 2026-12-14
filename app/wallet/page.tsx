@@ -57,7 +57,7 @@ const transferCoins = httpsCallable<{ toUid: string; amount: number; operationId
 
 
 type ActCat = "gifts" | "games" | "transfers" | "others";
-type Item = { key: string; timeMs: number; title: string; amount: number; icon: string; gift?: boolean; cat?: ActCat; round?: Round };
+type Item = { key: string; timeMs: number; title: string; amount: number; icon: string; gift?: boolean; cat?: ActCat; round?: Round; refund?: boolean };
 // 🎲 One game round in Activity (C, miglife 2026-12-04), the same as the app's WalletRound
 type Round = { game: string; number: number; bets: [string, number][]; win: number; refund: number; winners: string[]; bidCount: number };
 
@@ -102,11 +102,26 @@ function giftItems(gifts: { id: string; data: DocumentData }[]): Item[] {
   // 🗂 Folded: all gifts to the same person in the same room become ONE line
   // (count, total coins, the latest time), so a long list stays short.
   const groups = new Map<string, { id: string; time: number; room: string; to: string; total: number; count: number; names: Set<string> }>();
+  const combos: Item[] = [];
   for (const g of gifts) {
     const time = ms(g.data.createdAt);
     if (time <= 0) continue;
     const room = String(g.data.roomId || "").startsWith("private_") || !g.data.roomId ? "private chat" : String(g.data.roomId);
     const to = String(g.data.toUsername || "user");
+    // 🔥 2026-12-12: a Super Combo (count > 1, or a join) is its own line, not folded into "Sent Rose to …"
+    const n = Number(g.data.count || 1);
+    if (n > 1) {
+      combos.push({
+        key: `combo_${g.id}`,
+        timeMs: time,
+        title: `🔥 Combo ${String(g.data.giftName || "Gift")} ×${n} to ${to} in ${room}`,
+        amount: -Math.abs(num(g.data.cost)),
+        icon: "🔥",
+        gift: true,
+        cat: "gifts" as const,
+      });
+      continue;
+    }
     const k = `${room}|${to.toLowerCase()}`;
     const cur = groups.get(k) || { id: g.id, time: 0, room, to, total: 0, count: 0, names: new Set<string>() };
     cur.total += Math.abs(num(g.data.cost));
@@ -118,7 +133,7 @@ function giftItems(gifts: { id: string; data: DocumentData }[]): Item[] {
     }
     groups.set(k, cur);
   }
-  return Array.from(groups.values()).map((v) => ({
+  const folded: Item[] = Array.from(groups.values()).map((v) => ({
     key: `gift_${v.room}_${v.to}`,
     timeMs: v.time,
     title:
@@ -130,6 +145,7 @@ function giftItems(gifts: { id: string; data: DocumentData }[]): Item[] {
     gift: true,
     cat: "gifts" as const,
   }));
+  return folded.concat(combos);
 }
 
 // Luxury Bot pays each winning character separately; shown as one line per round.
@@ -223,6 +239,7 @@ function txItem(id: string, t: DocumentData): Item | null {
     title = `Luxury Bot${r} — bid ${character ? character + " " : ""}${short(Math.abs(raw))} coins`;
   else if (type === "payout" && source === "lowcard") title = "LowCard winning payout";
   else if (source === "lucky_user") title = "🍀 Lucky User reward";
+  else if (source === "launch_bonus") title = "🎉 App Launch & Victory Day Bonus";
   else if (type === "payout" || type === "bot_payout" || type === "winning_payout") title = "Daily Luxury Bot winning payout";
   else if (type.includes("spin") || type.includes("daily_reward") || type === "reward")
     title = reason || `Daily spin reward: ${short(Math.abs(raw))} coins`;
@@ -250,7 +267,9 @@ function txItem(id: string, t: DocumentData): Item | null {
             : amount >= 0
               ? "↙"
               : "↗";
-  return { key: id, timeMs: time, title, amount, icon, cat: txCat(type, source) };
+  // 🔄 2026-12-10 (miglife): a GAME refund gives a bet back — not income, it comes off "Out"
+  const refund = type === "refund" && source !== "room_park" && (round > 0 || (source !== "" && source !== "color"));
+  return { key: id, timeMs: time, title, amount, icon, cat: txCat(type, source), refund };
 }
 
 export default function WalletPage() {
@@ -488,16 +507,22 @@ export default function WalletPage() {
   const summary = useMemo(() => {
     let inSum = 0;
     let outSum = 0;
+    let refunds = 0;
     let since = Date.now();
     for (const it of shownItems) {
-      // 🎲 a game round counts its real coins in (win + refund) and out (bids)
+      // 🎲 a game round: its win in, its bids out — a refund comes off the bids (not spending)
       if (it.round) {
-        inSum += it.round.win + it.round.refund;
-        outSum += it.round.bets.reduce((a, [, c]) => a + c, 0);
-      } else if (it.amount >= 0) inSum += it.amount;
+        const bets = it.round.bets.reduce((a, [, c]) => a + c, 0);
+        inSum += it.round.win + Math.max(0, it.round.refund - bets);
+        outSum += Math.max(0, bets - it.round.refund);
+      } else if (it.refund && it.amount > 0) refunds += it.amount;
+      else if (it.amount >= 0) inSum += it.amount;
       else outSum += -it.amount;
       since = Math.min(since, it.timeMs);
     }
+    // 🔄 refunds come off "Out"; a refund for a bet older than this list goes to "In" (Net stays the same)
+    inSum += Math.max(0, refunds - outSum);
+    outSum = Math.max(0, outSum - refunds);
     return { inSum, outSum, net: inSum - outSum, since };
   }, [shownItems]);
   const grouped = useMemo(() => {

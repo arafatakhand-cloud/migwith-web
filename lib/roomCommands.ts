@@ -575,7 +575,7 @@ export function handleRoomCommand(clean: string, ctx: CommandContext): boolean {
   }
 
   // 🏷 /checktag username — is this user tagged (Merchant or Mentor)? Only you see the answer.
-  if (command === "/checktag") {
+  if (command === "/checktag" || command === "/tagcheck") {
     const who = (parts[1] || "").replace(/^@/, "").trim();
     if (!who) {
       ctx.note("ℹ Use /checktag [username] — e.g. /checktag sailor");

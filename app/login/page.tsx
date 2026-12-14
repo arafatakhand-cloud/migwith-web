@@ -12,7 +12,7 @@ import {
 import { doc, updateDoc } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase";
 import { AndroidDownload } from "../_components/AndroidDownload";
-import { ChatBubbleRow, MigLoginLogo, requestWelcomeSplash } from "../_components/LoginWelcome";
+import { requestWelcomeSplash } from "../_components/LoginWelcome";
 import { migAliasEmail } from "../../lib/migAlias";
 import { setThemeMode, useThemeMode, type ThemeMode } from "../../lib/theme";
 
@@ -42,6 +42,14 @@ export default function LoginPage() {
     }
   }, []);
   const [error, setError] = useState("");
+  // 🫨 a login error shakes the two fields (like the app)
+  const [shake, setShake] = useState(false);
+  useEffect(() => {
+    if (!error) return;
+    setShake(true);
+    const t = setTimeout(() => setShake(false), 400);
+    return () => clearTimeout(t);
+  }, [error]);
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
@@ -134,99 +142,112 @@ export default function LoginPage() {
   };
 
   return (
-    // 🫧 / 🔵 the look follows the theme (globals.css: .login-page under the Glass theme)
-    <main className="login-page relative min-h-dvh overflow-x-hidden bg-gradient-to-b from-[#6CCFF6] via-[#36B1EC] to-[#1A8FD6] text-white">
+    // 🍑 2026-12-08 (like the app, login design H + E): a cream page with a peach band on
+    // top, the big blue "mig" pill with its orange "life" badge, and everything else in one
+    // white card that the little "life" friends peek over. The same on every theme (inline
+    // colours, so the Dark theme does not repaint it).
+    <main className="login-page relative min-h-dvh overflow-x-hidden" style={{ background: P.bg, color: P.ink }}>
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0" style={{ height: 330, background: P.top, borderBottomLeftRadius: "50% 40px", borderBottomRightRadius: "50% 40px" }} />
       <FitToScreen>
-        {/* mig + life bubble */}
-        <Link href="/welcome" aria-label="About MIGlife" className="relative mt-4 block">
-          <MigLoginLogo />
+        <Link href="/welcome" aria-label="About miGlife" className="relative mt-2 block">
+          <MigPillLogo />
         </Link>
 
-        <p className="login-ink mt-5 text-[24px] font-extrabold tracking-tight text-white">Join the Fun!</p>
-        <p className="login-sub mt-1 text-[13px] text-white/75">Log in to continue chatting</p>
+        <p className="mt-5 text-[25px] font-extrabold tracking-tight" style={{ color: P.ink }}>Join the Fun!</p>
+        <p className="mt-1 text-[14px]" style={{ color: P.muted }}>Log in to continue chatting</p>
 
-        {/* the app's five chat bubbles, bobbing one after another (same as the app) */}
-        <div className="mt-5 w-full">
-          <ChatBubbleRow scale={0.68} even />
+        <div className="relative mt-6 w-full rounded-[24px] bg-white px-4 pb-[18px]" style={{ boxShadow: "0 12px 30px -10px rgba(200,112,48,.35)" }}>
+          {/* the little "life" friends peek up over the fields */}
+          <div className="flex justify-center"><MascotRow /></div>
+
+          {/* a real form, so the browser recognises the ID + password and offers to save / fill them */}
+          <form
+            className={`space-y-1.5 ${shake ? "login-shake" : ""}`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleLogin();
+            }}
+          >
+            <label className="peach-field flex h-[52px] items-center gap-3 rounded-[14px] px-3.5">
+              <PersonIcon />
+              <input
+                id="identifier"
+                type="text"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                placeholder="Username"
+                autoComplete="username"
+                aria-label="Username"
+                className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none"
+                style={{ color: "#1E1208", caretColor: P.orange }}
+              />
+            </label>
+            <label className="peach-field flex h-[52px] items-center gap-3 rounded-[14px] px-3.5">
+              <LockIcon />
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
+                autoComplete="current-password"
+                aria-label="Password"
+                className="min-w-0 flex-1 bg-transparent text-[17px] font-semibold outline-none"
+                style={{ color: "#1E1208", caretColor: P.orange }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="shrink-0 p-1"
+                style={{ color: "#BE9A80" }}
+              >
+                <EyeIcon open={showPassword} />
+              </button>
+            </label>
+            <button type="submit" hidden aria-hidden tabIndex={-1} />
+          </form>
+
+          <div className="mt-2.5 flex w-full items-center justify-between gap-3">
+            <AppSwitch checked={rememberMe} onChange={setRememberMe} label="Remember me" />
+            <AppSwitch checked={offline} onChange={setOffline} label="Login as offline" right />
+          </div>
+
+          {error && (
+            <p className="mt-2.5 text-center text-[15px]" style={{ color: "#C7341A" }}>{error}</p>
+          )}
+
+          {/* a round orange button with a darker orange edge under it */}
+          <button
+            type="button"
+            onClick={handleLogin}
+            disabled={loading}
+            className="mt-[18px] block h-[58px] w-full rounded-[26px] pb-1.5 transition active:translate-y-[2px] disabled:opacity-60"
+            style={{ background: P.orangeDeep }}
+          >
+            <span className="flex h-full w-full items-center justify-center rounded-[26px] text-[17px] font-bold text-white" style={{ background: P.orange }}>
+              {loading ? "…" : "Login"}
+            </span>
+          </button>
+          <Link
+            href="/register"
+            className="mt-3 flex h-[54px] w-full items-center justify-center rounded-[26px] text-[17px] font-bold transition active:scale-[.98]"
+            style={{ background: P.soft, color: P.link }}
+          >
+            Create Account
+          </Link>
+          <div className="mt-3.5 text-center">
+            <Link href="/forgot-password" className="text-[15px] font-semibold" style={{ color: P.link }}>
+              Forgot password?
+            </Link>
+          </div>
         </div>
 
-        {/* clean white fields with an icon, like a modern login form */}
-        {/* a real form, so the browser recognises the ID + password and offers to save / fill them */}
-        <form
-          className="mt-6 w-full space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleLogin();
-          }}
-        >
-          <label className="login-field flex items-center gap-3 rounded-[14px] border border-white/70 bg-white/95 px-4 shadow-sm transition focus-within:border-[#2563EB] focus-within:ring-4 focus-within:ring-[#2563EB]/15">
-            <PersonIcon />
-            <input
-              id="identifier"
-              type="text"
-              value={loginId}
-              onChange={(e) => setLoginId(e.target.value)}
-              placeholder="Username"
-              autoComplete="username"
-              aria-label="Username"
-              className="min-w-0 flex-1 bg-transparent py-3.5 text-[16px] text-[#0F1D3A] caret-[#2563EB] outline-none placeholder:text-[#8494B2]"
-            />
-          </label>
-          <label className="login-field flex items-center gap-3 rounded-[14px] border border-white/70 bg-white/95 px-4 shadow-sm transition focus-within:border-[#2563EB] focus-within:ring-4 focus-within:ring-[#2563EB]/15">
-            <LockIcon />
-            <input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              autoComplete="current-password"
-              aria-label="Password"
-              className="min-w-0 flex-1 bg-transparent py-3.5 text-[16px] text-[#0F1D3A] caret-[#2563EB] outline-none placeholder:text-[#8494B2]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="shrink-0 p-1 text-[#8494B2]"
-            >
-              <EyeIcon open={showPassword} />
-            </button>
-          </label>
-          <button type="submit" hidden aria-hidden tabIndex={-1} />
-        </form>
-
-        <div className="mt-4 flex w-full items-center justify-between gap-3 px-0.5">
-          <AppSwitch checked={rememberMe} onChange={setRememberMe} label="Remember me" />
-          <AppSwitch checked={offline} onChange={setOffline} label="Login as offline" right />
-        </div>
-
-        {error && (
-          <div className="mt-4 w-full rounded-xl border border-red-300/40 bg-red-500/20 px-4 py-2.5 text-sm text-red-100">{error}</div>
-        )}
-
-        <button
-          type="button"
-          onClick={handleLogin}
-          disabled={loading}
-          className="login-main mt-5 w-full rounded-[14px] border border-white/20 bg-gradient-to-b from-[#24508C] to-[#14325C] py-3.5 text-[17px] font-bold tracking-wide text-white shadow-[0_10px_22px_-10px_rgba(20,50,92,.9)] transition active:scale-[.98] disabled:opacity-60"
-        >
-          {loading ? "…" : "Login"}
-        </button>
-        <Link
-          href="/register"
-          className="login-alt mt-3 block w-full rounded-[14px] border border-white bg-white py-3.5 text-center text-[17px] font-bold text-[#1D4ED8] shadow-[0_4px_10px_rgba(0,0,0,.10)] transition active:scale-[.98]"
-        >
-          Create Account
-        </Link>
-        <Link href="/forgot-password" className="login-link mt-4 text-[15px] font-semibold text-white">
-          Forgot password?
-        </Link>
         {/* ── APPEARANCE ── */}
-        <div className="login-sub mb-3 mt-6 flex w-full items-center gap-2.5 text-[11px] font-bold tracking-[0.16em] text-white/65">
-          <span className="login-rule h-px flex-1 bg-white/25" />
+        <div className="mb-3 mt-6 flex w-full items-center gap-2.5 text-[11px] font-bold tracking-[0.16em]" style={{ color: P.muted }}>
+          <span className="h-px flex-1" style={{ background: P.line }} />
           APPEARANCE
-          <span className="login-rule h-px flex-1 bg-white/25" />
+          <span className="h-px flex-1" style={{ background: P.line }} />
         </div>
         {/* ☀️ / 🌙 / 📱 Light, Dark or Auto (same choice as Settings › Appearance) */}
         <LoginThemeChoice />
@@ -237,18 +258,79 @@ export default function LoginPage() {
   );
 }
 
+// 🍑 the login page's colours (the app's PeachBg / PeachTop / PeachOrange …)
+const P = {
+  bg: "#FFFAF5",
+  top: "#FFE7D3",
+  orange: "#F2711C",
+  orangeDeep: "#B94F0B",
+  soft: "#FFF1E6",
+  line: "#F6DCC6",
+  ink: "#2B1406",
+  text: "#33200F",
+  muted: "#6E4122",
+  link: "#B54500",
+};
+
+/** 🎈 the big blue "mig" pill; it drops in and bounces, then the orange "life" badge spins in. */
+function MigPillLogo() {
+  return (
+    <div className="relative h-[132px] w-[226px] login-pill-drop">
+      <div
+        className="absolute bottom-1 left-0 flex h-[106px] w-[196px] items-center justify-center rounded-[53px] pb-1.5 text-[60px] font-black tracking-[-1px] text-white"
+        style={{ background: "linear-gradient(180deg,#5BA0E4,#3C77BA)", boxShadow: "0 14px 24px -10px rgba(40,80,140,.55)" }}
+      >
+        mig
+      </div>
+      <div
+        className="login-badge-spin absolute right-0 top-0 flex h-[66px] w-[66px] items-center justify-center rounded-full text-[21px] font-black text-white"
+        style={{ background: "linear-gradient(180deg,#F08A3C,#C9601F)", border: "3px solid #8A3E12" }}
+      >
+        life
+      </div>
+    </div>
+  );
+}
+
+/** 🎈 six little "life" friends (plain shapes, our own) peek up one by one and blink now and then. */
+function MascotRow() {
+  const bodies = ["#F6C744", "#C9B8FF", "#4FB6E8", "#9BD86A", "#F39A3B", "#FAD4DC"];
+  const mouths = [0, 1, 2, 0, 1, 1]; // 0 grin · 1 smile · 2 "o"
+  const mouthPath = (m: number) =>
+    m === 0 ? "M16 33 L36 33 Q34 42 26 42 Q18 42 16 33 Z" : m === 1 ? "M17 34 Q26 44 35 34 Z" : "M22 35 Q26 31 30 35 Q26 41 22 35 Z";
+  return (
+    <div className="flex items-end gap-0.5" aria-hidden>
+      {bodies.map((body, i) => (
+        <div key={i} className="h-[44px] w-[50px] overflow-hidden">
+          <svg viewBox="0 0 52 46" className="login-peek h-full w-full" style={{ animationDelay: `${900 + i * 120}ms` }}>
+            <ellipse cx="26" cy="38" rx="24" ry="26" fill={body} />
+            <ellipse cx="26" cy="11" rx="12" ry="7" fill="#E0752B" />
+            <text x="26" y="14" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff">life</text>
+            <g className="login-blink" style={{ animationDelay: `${i * 280}ms` }}>
+              <ellipse cx="19" cy="28" rx="3.2" ry="3.2" fill="#1B2240" />
+              <ellipse cx="33" cy="28" rx="3.2" ry="3.2" fill="#1B2240" />
+            </g>
+            <path d={mouthPath(mouths[i])} fill="#C0392B" stroke="#1B2240" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Two-part picker (Modern | Classic, Glass | Blue): the chosen half is a white pill. */
 function LoginSegment({ options, value, onPick }: { options: [string, string][]; value: string; onPick: (id: string) => void }) {
   return (
-    <div className="login-seg mb-2 flex w-full rounded-xl border border-white/25 bg-white/15 p-[3px]">
+    <div className="mb-2 flex w-full rounded-xl p-[3px]" style={{ background: P.soft, border: `1px solid ${P.line}` }}>
       {options.map(([id, label]) => (
         <button
           key={id}
           type="button"
           onClick={() => onPick(id)}
           className={`flex-1 whitespace-nowrap rounded-[9px] py-2 text-[14px] transition ${
-            value === id ? "login-seg-on bg-white font-bold text-[#1D4ED8] shadow-[0_2px_6px_-2px_rgba(30,60,120,.35)]" : "login-ink font-medium text-white/90"
+            value === id ? "bg-white font-bold shadow-[0_2px_6px_-2px_rgba(200,112,48,.4)]" : "font-medium"
           }`}
+          style={{ color: value === id ? "#C85500" : "#5E3B20" }}
         >
           {label}
         </button>
@@ -295,7 +377,7 @@ function FitToScreen({ children }: { children: React.ReactNode }) {
     <section
       ref={ref}
       style={{ zoom }}
-      className="relative z-10 mx-auto flex w-full max-w-sm flex-col items-center px-6 pb-5 pt-6"
+      className="relative z-10 mx-auto flex w-full max-w-sm flex-col items-center px-[18px] pb-5 pt-6"
     >
       {children}
     </section>
@@ -322,7 +404,8 @@ function LoginThemeChoice() {
 function AppSwitch({ checked, onChange, label, right }: { checked: boolean; onChange: (v: boolean) => void; label: string; right?: boolean }) {
   const sw = (
     <span
-      className={`login-sw relative h-[21px] w-9 shrink-0 rounded-full transition-colors ${checked ? "login-sw-on bg-[#1D4ED8]" : "bg-white/35"}`}
+      className="relative h-[21px] w-9 shrink-0 rounded-full transition-colors"
+      style={{ background: checked ? P.orange : "#F1D8C4" }}
     >
       <span
         className={`absolute top-[2.5px] h-4 w-4 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.3)] transition-all ${checked ? "left-[17.5px]" : "left-[2.5px]"}`}
@@ -335,7 +418,8 @@ function AppSwitch({ checked, onChange, label, right }: { checked: boolean; onCh
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="login-ink flex items-center gap-2.5 text-left text-[14.5px] text-white"
+      className="flex items-center gap-2 whitespace-nowrap text-left text-[14px] font-semibold"
+      style={{ color: P.text }}
     >
       {!right && sw}
       {label}
@@ -344,7 +428,7 @@ function AppSwitch({ checked, onChange, label, right }: { checked: boolean; onCh
   );
 }
 
-const ICON = "h-[22px] w-[22px] shrink-0 text-[#6B7FA6]";
+const ICON = "peach-icon h-[22px] w-[22px] shrink-0";
 function PersonIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={ICON} aria-hidden>

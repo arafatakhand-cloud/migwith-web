@@ -30,9 +30,11 @@ type SendGiftResponse = {
 };
 
 const sendGiftCall = httpsCallable<
-  { roomId: string; target: string; giftName: string; message: string; postRoomLine: boolean },
+  { roomId: string; target: string; giftName: string; message: string; postRoomLine: boolean; count?: number },
   SendGiftResponse
 >(functions, "sendGift");
+// 🔥 Super Combo: the same gift N times in one go (full price each)
+const COMBO_OPTIONS = [1, 10, 50, 100, 500];
 
 // 🎁 (miglife 2026-12-04) The whole gift catalog from the server's memory copy
 // (giftCatalogList — on miGlife's VPS one live watch keeps it fresh), instead of
@@ -107,6 +109,7 @@ export function GiftPanel({
   const [target, setTarget] = useState(initialTarget);
   const [selected, setSelected] = useState<Gift | null>(null);
   const [message, setMessage] = useState("");
+  const [combo, setCombo] = useState(1);   // 🔥 Super Combo ×N
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -131,8 +134,8 @@ export function GiftPanel({
       setError("Pick a gift.");
       return;
     }
-    if (balance !== null && balance < selected.price) {
-      setError(`Not enough coins for ${selected.name}.`);
+    if (balance !== null && balance < selected.price * combo) {
+      setError(combo > 1 ? `Not enough coins for ${selected.name} ×${combo}.` : `Not enough coins for ${selected.name}.`);
       return;
     }
 
@@ -145,6 +148,7 @@ export function GiftPanel({
         message: message.trim().slice(0, 200),
         // ⚡ in a room the server writes the gift line together with the payment
         postRoomLine: true,
+        ...(combo > 1 ? { count: combo } : {}),
       });
       awardUserXp(uid, 5, "gift", 30_000); // +5 XP for a gift, like the app
       onSent({
@@ -258,6 +262,21 @@ export function GiftPanel({
           })}
         </div>
 
+        {/* 🔥 Super Combo */}
+        <p className="mt-3 text-[11px] font-black tracking-wider text-amber-300">🔥 SUPER COMBO</p>
+        <div className="mt-1.5 flex gap-1.5">
+          {COMBO_OPTIONS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setCombo(n)}
+              className={`flex-1 rounded-xl py-2 text-sm font-black ${combo === n ? "bg-gradient-to-r from-amber-400 to-orange-500 text-white" : "bg-white/5 text-amber-200"}`}
+            >
+              ×{n}
+            </button>
+          ))}
+        </div>
+
         {/* Message */}
         <input
           value={message}
@@ -290,7 +309,9 @@ export function GiftPanel({
             {sending
               ? "Sending…"
               : selected
-                ? `Send ${selected.name} · 🪙 ${selected.price.toLocaleString()}`
+                ? combo > 1
+                  ? `Send combo ×${combo} 🔥 · 🪙 ${(selected.price * combo).toLocaleString()}`
+                  : `Send ${selected.name} · 🪙 ${selected.price.toLocaleString()}`
                 : "Pick a gift"}
           </button>
         </div>
