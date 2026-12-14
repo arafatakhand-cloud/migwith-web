@@ -8,7 +8,8 @@ import { useFounderPerms } from "../../../lib/founder";
 import { FounderShell, card } from "../_Shell";
 
 // 🛑 Game stop (miglife only). ON: no game, join, bet or room bot can start for anyone —
-// on the web and in the phone app. OFF: the games open again.
+// on the web and in the phone app — and the House Bots switch is turned off. OFF: the
+// games open again and House Bots go back to the setting they had before.
 // Server: secretSetGameControl. Games already running finish on their own.
 const setGameControl = httpsCallable<{ paused: boolean }, { paused: boolean }>(functions, "secretSetGameControl");
 
@@ -56,7 +57,7 @@ export default function GameStopPage() {
           {paused && by && <p className="mt-1 text-xs text-[#6B7280]">Stopped by {by}</p>}
         </div>
         <p className="text-xs text-[#5B6B8C]">
-          While stopped: no Luxury Bet, LowCard, Cricket, Teen Patti, Ludo, Royale, 29, Trivia, Horse, Liar or room bot can start, and nobody can join or bet. Games that are already running finish on their own.
+          While stopped: no Luxury Bet, LowCard, Cricket, Teen Patti, Ludo, Royale, 29, Trivia, Horse, Liar or room bot can start, and nobody can join or bet. House Bots are turned off too. Games that are already running finish on their own.
         </p>
         {paused ? (
           <button
