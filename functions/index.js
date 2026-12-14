@@ -28476,8 +28476,7 @@ async function vercelCall(method, path, body) {
 }
 
 // 🛑 Game stop (miglife secret → Game stop). paused: true → no new game / join / bet /
-// room bot anywhere (assertGamesOpen), and the House Bots switch is turned off (its old
-// setting is kept, so resume puts it back). paused: false → the games open again.
+// room bot anywhere (assertGamesOpen). paused: false → the games open again.
 exports.secretSetGameControl = functionsV1.https.onCall(async (data, context) => {
   await assertSecretOpen(context && context.auth);
   const uid = requireAuth(context);
@@ -28485,28 +28484,13 @@ exports.secretSetGameControl = functionsV1.https.onCall(async (data, context) =>
   const me = await db.collection("users").doc(uid).get();
   if (!isMainFounderName(me.get("username"))) throw new E("permission-denied", "Only miglife can do this.");
   const paused = !!(data && data.paused);
-  const ctlRef = db.collection("app_settings").doc("game_control");
-  const botsRef = db.collection("app_settings").doc("house_bots");
-  await db.runTransaction(async (tx) => {
-    const ctl = await tx.get(ctlRef);
-    const bots = await tx.get(botsRef);
-    if (paused) {
-      // keep the house bots' old on/off only the first time (a second Stop must not forget it)
-      const alreadyPaused = ctl.exists && ctl.get("paused") === true;
-      const before = alreadyPaused ? ctl.get("houseBotsEnabledBefore") : (bots.exists ? bots.get("enabled") === true : false);
-      tx.set(botsRef, { enabled: false }, { merge: true });
-      tx.set(ctlRef, {
-        paused: true,
-        houseBotsEnabledBefore: before === true,
-        pausedAt: FieldValue.serverTimestamp(),
-        pausedBy: normalizeUsername(me.get("username")),
-      }, { merge: true });
-    } else {
-      const restore = ctl.exists ? ctl.get("houseBotsEnabledBefore") === true : false;
-      if (ctl.exists && ctl.get("paused") === true) tx.set(botsRef, { enabled: restore }, { merge: true });
-      tx.set(ctlRef, { paused: false, resumedAt: FieldValue.serverTimestamp(), resumedBy: normalizeUsername(me.get("username")) }, { merge: true });
-    }
-  });
+  const who = normalizeUsername(me.get("username"));
+  await db.collection("app_settings").doc("game_control").set(
+    paused
+      ? { paused: true, pausedAt: FieldValue.serverTimestamp(), pausedBy: who }
+      : { paused: false, resumedAt: FieldValue.serverTimestamp(), resumedBy: who },
+    { merge: true }
+  );
   return { paused };
 });
 
