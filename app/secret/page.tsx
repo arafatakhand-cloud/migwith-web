@@ -465,6 +465,7 @@ export default function SecretPage() {
           { icon: "🎆", label: "Cricket Win Effect", hint: "Fireworks ON / OFF for each room", tint: "#FF6F00", key: "cricket_winfx", ok: f.can("win_effects") },
           { icon: "🃏", label: "LowCard Win Effect", hint: "Fireworks ON / OFF for each room", tint: "#7C3AED", key: "lowcard_winfx", ok: f.can("win_effects") },
           { icon: "🏆", label: "Daily Game Rewards", hint: "Luxury Top 10 · LowCard & Cricket Top 3 · paid at 12 am", tint: "#D4AF37", key: "daily_rewards", ok: f.can("daily_rewards") },
+          { icon: "🛑", label: "Game Stop", hint: "All games & bots stop for everyone (miglife only)", tint: "#EF4444", href: "/secret/game-stop", ok: f.isMigwith },
           { icon: "🎲", label: "House Bots", hint: "Rafi• Nila•… keep LowCard & Cricket playing", tint: "#0F9D58", href: "/secret/house-bots", ok: f.can("house_bots") },
         ],
       ],

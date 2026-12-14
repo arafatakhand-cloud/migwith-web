@@ -777,6 +777,16 @@ exports.getServerTime = functionsV1.https.onCall(async (data, context) => {
   return { now: Date.now() };
 });
 
+// 🛑 Game stop (miglife secret → Game stop): app_settings/game_control { paused }.
+// While paused no new game, join, bet or room bot can start (web and the phone app
+// both call these functions). Games already running finish through their watchdogs.
+async function assertGamesOpen() {
+  const snap = await db.collection("app_settings").doc("game_control").get();
+  if (snap.exists && snap.get("paused") === true) {
+    throw new functionsV1.https.HttpsError("failed-precondition", "Games are stopped by miGlife right now. Please try again later.");
+  }
+}
+
 function requireAuth(context) {
   if (!context.auth) {
     throw new functionsV1.https.HttpsError(
@@ -4729,6 +4739,7 @@ exports.approveMerchantRole = functionsV1.https.onCall(async (data, context) => 
 // (minInstances: 3 removed — the room is gone, no need to keep 3 servers warm 24/7.)
 exports.placeLuxuryBotBet = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   if (LUXURY_BOT_REMOVED) {
     throw new functionsV1.https.HttpsError("failed-precondition", "Luxury Bot Official has been removed. Play Luxury Bet instead.");
   }
@@ -10920,6 +10931,7 @@ function lowCardRefundList(game, players) {
 
 exports.joinLowCardGame = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const roomId = cleanRoomIdForBot((data && data.roomId) || LOWCARD_ROOM_ID);
   const lowCardRoomOk = await roomBotActive("lowcard", roomId);
   const operationId = String((data && data.operationId) || "").trim();
@@ -12445,6 +12457,7 @@ exports.roomBotControl = functionsV1.https.onCall(async (data, context) => {
   const roomId = cleanRoomIdForBot(data && data.roomId);
   let bot = String((data && data.bot) || "").trim().toLowerCase();
   const action = String((data && data.action) || "").trim().toLowerCase();
+  if (action === "start") await assertGamesOpen();   // 🛑 Game stop: no new room bot
   const E = functionsV1.https.HttpsError;
   if (!roomId) throw new E("invalid-argument", "Missing room.");
   if (action !== "start" && action !== "stop") throw new E("invalid-argument", "Use start or stop.");
@@ -12876,6 +12889,7 @@ exports.setPublicRoomMod = functionsV1.https.onCall(async (data, context) => {
 
 exports.startLuxuryRound = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   if (LUXURY_BOT_REMOVED) {
     throw new functionsV1.https.HttpsError("failed-precondition", "Luxury Bot Official has been removed. Play Luxury Bet instead.");
   }
@@ -12957,6 +12971,7 @@ exports.startLuxuryRound = functionsV1.https.onCall(async (data, context) => {
 
 exports.startLowCardRound = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const roomId = await requireRoomBot("lowcard", data && data.roomId, LOWCARD_ROOM_ID);
   const gameRef = db.collection("room_game").doc(roomId);
 
@@ -15383,6 +15398,7 @@ exports.cricketReview = functionsV1.https.onCall(async (data, context) => {
 
 exports.startCricketGame = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const roomId = await requireRoomBot("cricket", data && data.roomId, CRICKET_ROOM_ID);
   const operationId = String((data && data.operationId) || "").trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(operationId)) {
@@ -15461,6 +15477,7 @@ exports.startCricketGame = functionsV1.https.onCall(async (data, context) => {
 
 exports.joinCricketGame = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const roomId = await requireRoomBot("cricket", data && data.roomId, CRICKET_ROOM_ID);
   const operationId = String((data && data.operationId) || "").trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(operationId)) {
@@ -16218,6 +16235,7 @@ function tpAfterMove(T, tx, game, players, hands, userSnaps, lines, t, movedIdx)
 
 exports.startTeenPatti = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const operationId = String((data && data.operationId) || "").trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(operationId)) {
     throw new functionsV1.https.HttpsError("invalid-argument", "Missing operationId.");
@@ -16286,6 +16304,7 @@ exports.startTeenPatti = functionsV1.https.onCall(async (data, context) => {
 
 exports.joinTeenPatti = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const operationId = String((data && data.operationId) || "").trim();
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(operationId)) {
     throw new functionsV1.https.HttpsError("invalid-argument", "Missing operationId.");
@@ -17326,6 +17345,7 @@ function ludoValidOpId(data) {
 
 exports.startLudo = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const operationId = ludoValidOpId(data);
   const roomId = ludoRoomOf(data && data.roomId);
   const free = ludoIsFree(roomId);
@@ -17401,6 +17421,7 @@ exports.startLudo = functionsV1.https.onCall(async (data, context) => {
 
 exports.joinLudo = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const operationId = ludoValidOpId(data);
   const roomId = ludoRoomOf(data && data.roomId);
   const wanted = ludoTableOf(data && data.table);
@@ -17523,6 +17544,7 @@ exports.ludoInvite = functionsV1.https.onCall(async (data, context) => {
 // refunded for lack of players). The house funds the bot's entry.
 exports.ludoAddBot = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const operationId = ludoValidOpId(data);
   const roundNumber = Number(data && data.roundNumber);
@@ -18612,6 +18634,7 @@ function royaleIdleLine() { return "Play MIG Royale. Type !start to start the ga
 
 exports.startRoyale = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const userSnap = await db.collection("users").doc(uid).get();
   const username = String(userSnap.get("username") || "Player");
   const serverSeed = crypto.randomBytes(32).toString("hex");
@@ -18646,6 +18669,7 @@ exports.startRoyale = functionsV1.https.onCall(async (data, context) => {
 
 exports.royaleBet = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const option = String((data && data.option) || "").toLowerCase().replace(/[\s_-]/g, "");
   const amount = Number(data && data.amount);
   const operationId = ludoValidOpId(data);
@@ -19043,6 +19067,7 @@ function ngIdleLine() { return "Type !start (or !start 500) to start a round · 
 
 exports.numGuessStart = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const raw = Number(data && data.entry);
   const entry = raw > 0 ? Math.floor(raw) : NG_DEFAULT_ENTRY;
@@ -19254,6 +19279,7 @@ function hrMakeRace() {
 
 exports.horseStart = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const me = await db.collection("users").doc(uid).get();
   const name = String(me.get("username") || "Player");
   return db.runTransaction(async (tx) => {
@@ -19277,6 +19303,7 @@ exports.horseStart = functionsV1.https.onCall(async (data, context) => {
 
 exports.horseBet = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const horse = Number(data && data.horse);
   const amount = Number(data && data.amount);
@@ -19478,6 +19505,7 @@ function rtPayout(prize, amt) {
 
 exports.royalTreasureStart = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const me = await db.collection("users").doc(uid).get();
   const name = String(me.get("username") || "Player");
   return db.runTransaction(async (tx) => {
@@ -19502,6 +19530,7 @@ exports.royalTreasureStart = functionsV1.https.onCall(async (data, context) => {
 
 exports.royalTreasureBet = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const chest = Number(data && data.chest);
   const amount = Number(data && data.amount);
@@ -19764,6 +19793,7 @@ async function ldPay(uid, amount, txId, fields) {
 
 exports.liarStart = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const raw = Number(data && data.entry);
   const entry = raw > 0 ? Math.floor(raw) : LD_DEFAULT_ENTRY;
@@ -19802,6 +19832,7 @@ exports.liarStart = functionsV1.https.onCall(async (data, context) => {
 
 exports.liarJoin = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const userRef = db.collection("users").doc(uid);
   return db.runTransaction(async (tx) => {
@@ -20443,6 +20474,7 @@ async function lbRequireAccess(uid) {
 // calls never wait for a cold start ("…" on the ▶ button for seconds).
 exports.startLuxuryBet = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   if (data && data.warm === true) return { ok: true, warm: true };
   // The three reads at once instead of one after another.
   const [, userSnap, g0] = await Promise.all([
@@ -20489,6 +20521,7 @@ exports.startLuxuryBet = functionsV1.https.onCall(async (data, context) => {
 // writes after the bet go out together.
 exports.placeLuxuryBet = functionsV1.runWith({ concurrency: 40, cpu: 1 }).https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   if (data && data.warm === true) return { ok: true, warm: true }; // ⚡ wake-up only
   await lbRequireAccess(uid);
   const character = lbCanon((data && data.character) || "");
@@ -21498,6 +21531,7 @@ function tnFromDoc(d) {
 // ---------- callables ----------
 exports.tnStart = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const operationId = ludoValidOpId(data);
   const asked = tnSplit(tnRoomOf(data && data.roomId));
   const base = asked.base;
@@ -21573,6 +21607,7 @@ exports.tnStart = functionsV1.https.onCall(async (data, context) => {
 
 exports.tnJoin = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const operationId = ludoValidOpId(data);
   const wantSeat = Number(data && data.seat);
   const asked = tnSplit(tnRoomOf(data && data.roomId));
@@ -21648,6 +21683,7 @@ exports.tnJoin = functionsV1.https.onCall(async (data, context) => {
 // { roomId (table), seat }
 exports.tnAddBot = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const wantSeat = Number(data && data.seat);
   const roomId = tnRoomOf(data && data.roomId);
@@ -23535,6 +23571,7 @@ function triviaOptionsLine(options) { return options.map((o, i) => `${TRIVIA_LET
 
 exports.triviaStart = functionsV1.https.onCall(async (data, context) => {
   const uid = requireAuth(context);
+  await assertGamesOpen();   // 🛑 Game stop (miglife secret): no new game, join or bet
   const E = functionsV1.https.HttpsError;
   const lang = String((data && data.lang) || "en") === "bn" ? "bn" : "en";
   const roomId = triviaRoomOf(data && data.roomId);
@@ -28437,6 +28474,41 @@ async function vercelCall(method, path, body) {
   if (!res.ok) throw new functionsV1.https.HttpsError("internal", "Vercel: " + ((json && json.error && json.error.message) || res.status));
   return json;
 }
+
+// 🛑 Game stop (miglife secret → Game stop). paused: true → no new game / join / bet /
+// room bot anywhere (assertGamesOpen), and the House Bots switch is turned off (its old
+// setting is kept, so resume puts it back). paused: false → the games open again.
+exports.secretSetGameControl = functionsV1.https.onCall(async (data, context) => {
+  await assertSecretOpen(context && context.auth);
+  const uid = requireAuth(context);
+  const E = functionsV1.https.HttpsError;
+  const me = await db.collection("users").doc(uid).get();
+  if (!isMainFounderName(me.get("username"))) throw new E("permission-denied", "Only miglife can do this.");
+  const paused = !!(data && data.paused);
+  const ctlRef = db.collection("app_settings").doc("game_control");
+  const botsRef = db.collection("app_settings").doc("house_bots");
+  await db.runTransaction(async (tx) => {
+    const ctl = await tx.get(ctlRef);
+    const bots = await tx.get(botsRef);
+    if (paused) {
+      // keep the house bots' old on/off only the first time (a second Stop must not forget it)
+      const alreadyPaused = ctl.exists && ctl.get("paused") === true;
+      const before = alreadyPaused ? ctl.get("houseBotsEnabledBefore") : (bots.exists ? bots.get("enabled") === true : false);
+      tx.set(botsRef, { enabled: false }, { merge: true });
+      tx.set(ctlRef, {
+        paused: true,
+        houseBotsEnabledBefore: before === true,
+        pausedAt: FieldValue.serverTimestamp(),
+        pausedBy: normalizeUsername(me.get("username")),
+      }, { merge: true });
+    } else {
+      const restore = ctl.exists ? ctl.get("houseBotsEnabledBefore") === true : false;
+      if (ctl.exists && ctl.get("paused") === true) tx.set(botsRef, { enabled: restore }, { merge: true });
+      tx.set(ctlRef, { paused: false, resumedAt: FieldValue.serverTimestamp(), resumedBy: normalizeUsername(me.get("username")) }, { merge: true });
+    }
+  });
+  return { paused };
+});
 
 exports.founderVercel = functionsV1.runWith({ timeoutSeconds: 120 }).https.onCall(async (data, context) => {
   await assertSecretOpen(context && context.auth);   // 🔒 miGlife secret must be open

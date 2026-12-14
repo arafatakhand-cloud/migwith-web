@@ -627,6 +627,14 @@ service cloud.firestore {
     //
     // =========================================================
 
+    // 🛑 Game stop (miglife secret → Game stop): { paused }. Written only by the
+    // secretSetGameControl Cloud Function; every signed-in user reads it.
+    match /app_settings/game_control {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+
     match /app_settings/media_sharing_permissions {
 
       allow read: if signedIn();
