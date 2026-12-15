@@ -19,7 +19,7 @@ import { countryFlag, countryInfoFor, countryWithFlag } from "../../lib/countrie
 // through the changeManagementRole function like the app.
 
 type Coins = { amount?: number; ok?: boolean; already?: boolean; error?: string } | null;
-const changeManagementRole = httpsCallable<{ targetUid: string; role: string; operationId: string }, { coins?: Coins }>(
+const changeManagementRole = httpsCallable<{ targetUid: string; role: string; operationId: string; days?: number }, { coins?: Coins }>(
   functions,
   "changeManagementRole"
 );
@@ -154,7 +154,7 @@ const NAME_COLORS: Record<string, string> = {
   top: "#FFD54F",
 };
 
-type Member = { uid: string; name: string; photo: string; level: number; country: string; gender: string; roles: string[]; mentorUntilMs: number; repCountry: string; status: string };
+type Member = { uid: string; name: string; photo: string; level: number; country: string; gender: string; roles: string[]; mentorUntilMs: number; eliteUntilMs: number; repCountry: string; status: string };
 
 const norm = (v: string) => v.trim().toLowerCase().replace(/[-\s]/g, "_");
 
@@ -175,6 +175,7 @@ function toMember(uid: string, d: DocumentData): Member {
     status: String(d.statusMessage || "").trim(),
     mentorUntilMs:
       d.mentorUntil && typeof d.mentorUntil.toMillis === "function" ? d.mentorUntil.toMillis() : Number(d.mentorUntil || 0) || 0,
+    eliteUntilMs: d.eliteUntil && typeof d.eliteUntil.toMillis === "function" ? d.eliteUntil.toMillis() : 0,
   };
 }
 
@@ -194,6 +195,8 @@ export default function MembersPage() {
   const classicUi = useIsClassic();
   const isFounder = isMainFounderName(username);
   const [target, setTarget] = useState("");
+  // 💠 Honor Members: for how many days (0 = no limit) — like the app
+  const [honorDays, setHonorDays] = useState(30);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
@@ -261,7 +264,7 @@ export default function MembersPage() {
       if (!m) throw new Error("User not found. Enter Username, MIG ID or UID.");
       if (m.uid === user?.uid) throw new Error("You cannot change your own management role.");
       if (m.roles.some((r) => PROTECTED.has(r))) throw new Error("FOUNDER account cannot be changed here.");
-      const res = await changeManagementRole({ targetUid: m.uid, role: add ? selected.id : "user", operationId: crypto.randomUUID() });
+      const res = await changeManagementRole({ targetUid: m.uid, role: add ? selected.id : "user", operationId: crypto.randomUUID(), days: add && selected.id === "elite_user" ? honorDays : 0 });
       setMessage(`${selected.title} ${add ? "added" : "removed"}: ${m.name}${coinsNote(res.data?.coins)}`);
       setTarget("");
       setReload((n) => n + 1);
@@ -323,6 +326,7 @@ export default function MembersPage() {
                     {message}
                   </p>
                 )}
+                {selected.id === "elite_user" && <HonorDaysPicker days={honorDays} onPick={setHonorDays} />}
                 {selected.id === "mentor" && <MentorCoinsSetting />}
               </div>
             )}
@@ -396,6 +400,11 @@ export default function MembersPage() {
                             <span className={`block truncate text-xs ${lightCard ? "text-[#38517F]" : "text-white/70"}`}>{about}</span>
                           ) : null;
                         })()}
+                        {selected.id === "elite_user" && (
+                          <span className={`block text-[11px] ${lightCard ? "text-[#8A6A4A]" : "text-white/70"}`}>
+                            💠 Honor Member · {m.eliteUntilMs > 0 ? `until ${fmtDay(m.eliteUntilMs)}${daysLeft(m.eliteUntilMs) > 0 ? ` (${daysLeft(m.eliteUntilMs)} day${daysLeft(m.eliteUntilMs) > 1 ? "s" : ""} left)` : ""}` : "no end date"}
+                          </span>
+                        )}
                         {/* the term is for miGlife; everyone else sees the mentor's status (if any) */}
                         {selected.id === "mentor" &&
                           (isFounder ? (
@@ -553,5 +562,31 @@ function NumberedCard({ c, onClick }: { n: number; c: Category; onClick: () => v
       </span>
       <span className="shrink-0 text-xl leading-none text-[#A9B4C2]">›</span>
     </button>
+  );
+}
+
+// 💠 2026-12-15 (miglife): Honor Members — for how many days. 0 = no limit.
+const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const daysLeft = (ms: number) => Math.ceil((ms - Date.now()) / 86_400_000);
+function HonorDaysPicker({ days, onPick }: { days: number; onPick: (d: number) => void }) {
+  return (
+    <div className="mt-2">
+      <p className="text-[12.5px] font-bold text-[#FFE0C2]">⏳ How long?</p>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {[7, 15, 30, 60, 90, 0].map((d) => (
+          <button
+            key={d}
+            type="button"
+            onClick={() => onPick(d)}
+            className={`rounded-full border px-3 py-1.5 text-[13px] ${d === days ? "border-[#FFD54F] bg-[#FFD54F] font-extrabold text-[#3B2300]" : "border-[#FFE0C2] font-bold text-[#FFE0C2]"}`}
+          >
+            {d === 0 ? "No limit" : `${d} days${d === days ? " ✓" : ""}`}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[12px] text-[#FFE0C2]">
+        {days === 0 ? "No end date · stays until removed." : `Ends ${fmtDay(Date.now() + days * 86_400_000)} · the role goes by itself. Add again to renew.`}
+      </p>
+    </div>
   );
 }
