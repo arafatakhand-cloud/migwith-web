@@ -485,13 +485,13 @@ export function LuxuryBetStartButton({ state }: { state: LuxuryBetState }) {
 export function LuxuryBetWelcomeLine({ state }: { state: LuxuryBetState | null }) {
   const body =
     state && state.running && state.phase === "BETTING" && state.secondsLeft > 0
-      ? `: 🎰 Round in progress — ${state.secondsLeft}s left to bid!`
+      ? `: Round in progress — ${state.secondsLeft}s left to bid!`
       : state && state.running
-        ? ": 🎰 Calculating result… Please wait!"
+        ? ": Calculating result… Please wait!"
         : ": Luxury Bet is here! Type !start to begin. Min: 100 | Max: 12000 coins";
   return (
     <p className="px-1 py-1 text-[14px] leading-[19px]">
-      <span className="font-bold text-[#E6731E]">🎰 Luxury Bet</span>
+      <span className="font-bold text-[#E6731E]">Luxury Bet</span>
       <span className="text-[#1565E8]">{body}</span>
     </p>
   );
@@ -541,7 +541,7 @@ export function LuxuryBetTable({
   }, [state.running]);
 
   if (!state.canSee) {
-    return <p className="p-3 text-[13px] font-bold text-[#D62F72]">🎰 Luxury Bet is not open yet.</p>;
+    return <p className="p-3 text-[13px] font-bold text-[#D62F72]">Luxury Bet is not open yet.</p>;
   }
 
   const open = state.secondsLeft > 0;

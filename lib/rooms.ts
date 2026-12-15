@@ -184,6 +184,8 @@ export const TN_ROOM_DISPLAY_NAME = "🃏 29 Card Official";
 /** The room name people see: no 👻 in front, and the 29 room as "29 Card". */
 export function roomDisplayName(name: string): string {
   const out = name.replace(/^👻\s*/, "");
+  // 🎰 Luxury Bet: the icon stays in the room id, it is just not shown (miglife 2026-12-15)
+  if (out === "🎰 Luxury Bet") return "Luxury Bet";
   return out === "🃏 29 Official" ? TN_ROOM_DISPLAY_NAME : out;
 }
 
@@ -204,7 +206,7 @@ export function officialRoomDefaultDescription(roomName: string): string {
     case "👻 Luxury Bot Official":
       return "🎲 Welcome to the official Luxury Bot room! 🎉\n\nOn behalf of the miGlife team — place your bets, enjoy the game, and play responsibly. ✨";
     case "🎰 Luxury Bet":
-      return "🎰 Welcome to Luxury Bet! 🎉\n\nType !start to open a round, then tap a character twice (or !b k 1000) to bet on King, Queen, Prince, Fairy, Wizard or Angel. Play responsibly! ✨";
+      return "Welcome to Luxury Bet!\n\nType !start to open a round, then tap a character twice (or !b k 1000) to bet on King, Queen, Prince, Fairy, Wizard or Angel. Play responsibly!";
     case "🃏 LowCard Official":
       return "🃏 Welcome to the official LowCard room! 🎉\n\nOn behalf of the miGlife team — join a game, draw your card, and play responsibly. ✨";
     case "🏏 Cricket Official":
@@ -249,6 +251,8 @@ export function isAutoRoomDescription(roomName: string, stored: string): boolean
   // 🎰 an old saved Luxury Bet welcome with the old characters (Laila, Majnu, Romeo …)
   // → the new welcome (King, Queen, Prince, Fairy, Wizard, Angel)
   if (roomName === "🎰 Luxury Bet" && /majnu/i.test(t)) return true;
+  // 🎰 the old saved welcome WITH icons → the new one without them
+  if (roomName === "🎰 Luxury Bet" && t.startsWith("🎰 Welcome to Luxury Bet")) return true;
   if (!isOfficialRoomName(roomName)) return false;
   const n = roomName.trim().toLowerCase();
   const l = t.toLowerCase();
