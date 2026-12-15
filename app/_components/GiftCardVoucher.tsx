@@ -173,6 +173,13 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
             <div className="h-full" style={{ width: `${Math.min(100, Math.max(0, ((endsAt - now) / (windowSec * 1000)) * 100))}%`, background: "linear-gradient(90deg,#FCD34D,#F472B6)" }} />
           </div>
         )}
+        {/* 🍀 2026-12-15 (miglife, design A): not won → a pink "Better luck next time!" box */}
+        {result && !result.won ? (
+          <div className="mt-2.5 rounded-xl border border-[#F472B6] bg-[#F472B626] px-2.5 py-2 text-center">
+            <p className="text-[15px] font-black text-[#F9A8D4]">🍀 Better luck next time!</p>
+            <p className="mt-0.5 text-[11px] text-[#D6C3A3]">{result.people} joined · the next Gift Card comes in about 20 min</p>
+          </div>
+        ) : (
         <p className={`mt-1.5 text-center ${result?.won ? "text-[13px] font-black text-[#4ADE80]" : "text-[11px] text-[#D6C3A3]"}`}>
           {result?.won
             ? `🎉 You won ${result.amount} coins from Box ${result.box + 1}!`
@@ -186,6 +193,7 @@ export function GiftCardVoucher({ roomId, code, text, createdAtMs }: { roomId: s
                   ? "Tap one box · one lucky person wins · picked at random"
                   : "⏰ Closed — the next Gift Card comes in about 20 minutes."}
         </p>
+        )}
         {err && <p className="mt-1 text-center text-[11px] font-bold text-[#F87171]">{err}</p>}
       </div>
     </div>
