@@ -1,6 +1,7 @@
 "use client";
 
 import { StaffMfaDialog, staffMfaRowWanted } from "../_components/StaffMfa";
+import { requestSessionsReset } from "../../lib/sessionReset";
 import { emojiSoundsOn, setEmojiSounds } from "../_components/AnimatedEmoji";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -550,6 +551,7 @@ function PasswordDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
     }
     try {
       await updatePassword(u, next);
+      await requestSessionsReset();   // 🔐 every phone / browser logs out, this one too
       onDone();
     } catch (e: any) {
       setError(e?.message || "Could not change password.");
