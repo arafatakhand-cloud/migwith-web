@@ -37,10 +37,6 @@ const GAME_LABELS: Record<string, string> = {
   royale: "👑 Royale",
   twentynine: "🂡 29",
   luxurybet: "🎰 Luxury Bet",
-  numguess: "🎯 Number Guess",
-  horserace: "🐎 Horse Race",
-  liardice: "🎲 Liar Dice",
-  royaltreasure: "💎 Royal Treasure",
 };
 const gameLabel = (g: string) => GAME_LABELS[g] || g;
 const MEDAL = ["🥇", "🥈", "🥉"];
