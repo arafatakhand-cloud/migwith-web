@@ -148,7 +148,7 @@ const NAME_COLORS: Record<string, string> = {
   admin: "#FFD54F",
   country_representative: "#9E6011",
   staff: "#39FF14",
-  elite_user: "#00FFFF",
+  elite_user: "#0088A8", // Deep Aqua (miglife 2026-12-15)
   mentor: "#FF4D4D",
   merchant: "#C77DFF",
   top: "#FFD54F",

@@ -51,7 +51,7 @@ function roleColor(role: string): string {
       return "#9C27B0";
     case "elite":
     case "elite_user":
-      return "#00E5FF";
+      return "#0088A8"; // 💠 Honor Member = Deep Aqua (miglife 2026-12-15)
     case "country_representative":
       return COUNTRY_REP_COLOR;
     default:
