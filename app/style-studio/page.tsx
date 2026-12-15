@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useColorOverrides } from "../../lib/senderColors";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
@@ -48,6 +49,9 @@ const toggleOwnedColor = httpsCallable<{ colorId: string; active: boolean }, unk
 const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}m` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
 export default function StyleStudioPage() {
+  // 🎨 a Style colour changed on the secret page shows here at once
+  const ovc = useColorOverrides();
+  const catalog = CATALOG.map((c) => (ovc.shop[c.id] ? { ...c, color: ovc.shop[c.id] } : c));
   const ready = useRequireLogin();
   const { user } = useSession();
   const uid = user?.uid;
@@ -85,8 +89,8 @@ export default function StyleStudioPage() {
   }, [uid]);
 
   const now = Date.now();
-  const mine = CATALOG.filter((c) => Number(owned[c.id]?.expiresAt || 0) > now);
-  const available = CATALOG.filter((c) => !mine.includes(c));
+  const mine = catalog.filter((c) => Number(owned[c.id]?.expiresAt || 0) > now);
+  const available = catalog.filter((c) => !mine.includes(c));
 
   const buy = async (c: ShopColor) => {
     setConfirmId(null);
@@ -114,15 +118,15 @@ export default function StyleStudioPage() {
     }
   };
 
-  const confirming = CATALOG.find((c) => c.id === confirmId);
-  const sheet = CATALOG.find((c) => c.id === sheetId);
+  const confirming = catalog.find((c) => c.id === confirmId);
+  const sheet = catalog.find((c) => c.id === sheetId);
 
   return (
     <PageShell light>
       <section className="mx-auto max-w-2xl px-3 lg:max-w-4xl pb-10 sm:px-6">
         <PageTitle title="Style Studio" subtitle="Premium username colors" icon="🎨" />
         <div className="flex items-center justify-between px-1 text-sm">
-          <span className="font-semibold text-[#35507E]">Available colors · {CATALOG.length} styles</span>
+          <span className="font-semibold text-[#35507E]">Available colors · {catalog.length} styles</span>
           <span className="rounded-full bg-[#0B2A5B] px-3 py-1 text-xs font-bold text-[#6FE0A0]">
             🪙 {balance === null ? "…" : short(balance)}
           </span>

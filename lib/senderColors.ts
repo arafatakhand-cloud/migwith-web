@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, onSnapshot, query, where } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "./firebase";
 import { isMainFounderName } from "./founder";
@@ -37,7 +37,71 @@ export const COUNTRY_REP_BADGE = "🌍";
 const ROLE_ALIASES: Record<string, string> = { countryrep: "country_representative", country_rep: "country_representative" };
 const USER_BLUE = "#3984D9";
 
-function roleColor(role: string): string {
+// 🎨 2026-12-15 (miglife): Role & Style colours changed from the secret page
+// (app_settings/shop_overrides: roleColors{role: hex}, colors{id: {hex}}). They win over the
+// built-in colours below and show for everyone at once — no app / site update.
+export const colorOverrides: { role: Record<string, string>; shop: Record<string, string> } = { role: {}, shop: {} };
+const overrideListeners = new Set<() => void>();
+let overridesStarted = false;
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+function startColorOverrides() {
+  if (overridesStarted || typeof window === "undefined") return;
+  overridesStarted = true;
+  let stop: (() => void) | null = null;
+  onAuthStateChanged(auth, (u) => {
+    stop?.();
+    stop = null;
+    if (!u) return;
+    stop = onSnapshot(
+      doc(db, "app_settings", "shop_overrides"),
+      (snap) => {
+        const role: Record<string, string> = {};
+        const shop: Record<string, string> = {};
+        for (const [k, v] of Object.entries((snap.get("roleColors") as Record<string, unknown>) || {})) if (typeof v === "string" && HEX.test(v)) role[k] = v;
+        for (const [k, v] of Object.entries((snap.get("colors") as Record<string, { hex?: unknown }>) || {})) {
+          const h = v && v.hex;
+          if (typeof h === "string" && HEX.test(h)) shop[k] = h;
+        }
+        colorOverrides.role = role;
+        colorOverrides.shop = shop;
+        overrideListeners.forEach((f) => f());
+      },
+      () => {}
+    );
+  });
+}
+/** Re-renders when miglife changes a Role / Style colour. */
+export function useColorOverrides() {
+  const [, setV] = useState(0);
+  useEffect(() => {
+    startColorOverrides();
+    const f = () => setV((n) => n + 1);
+    overrideListeners.add(f);
+    return () => {
+      overrideListeners.delete(f);
+    };
+  }, []);
+  return colorOverrides;
+}
+/** The key a role's colour is saved under (Role colours page). */
+export function roleColorKey(role: string): string {
+  const r = String(role || "").toLowerCase().replace(/[- ]/g, "_");
+  if (["admin", "administrator", "superadmin"].includes(r)) return "admin";
+  if (r === "elite" || r === "elite_user") return "elite_user";
+  if (["country_representative", "countryrep", "country_rep"].includes(r)) return "country_representative";
+  if (["staff", "mentor", "merchant"].includes(r)) return r;
+  return "user";
+}
+/** A Style Studio colour id → its colour now (edited one first). */
+export function shopHex(id: string): string | null {
+  return colorOverrides.shop[id] || SHOP_TEXT_COLORS[id] || null;
+}
+export function roleColor(role: string): string {
+  const o = colorOverrides.role[roleColorKey(role)];
+  if (o) return o;
+  return builtInRoleColor(role);
+}
+export function builtInRoleColor(role: string): string {
   switch (role) {
     case "admin":
     case "administrator":
@@ -59,7 +123,7 @@ function roleColor(role: string): string {
   }
 }
 
-type Profile = { role: string; shopColor: string | null; luckyUntil: number; supporter?: string; supporterUntil?: number; photo?: string; gender?: string };
+type Profile = { role: string; shopColor: string | null; shopId?: string; luckyUntil: number; supporter?: string; supporterUntil?: number; photo?: string; gender?: string };
 
 // Shared by every room, so switching rooms shows the right colours at once.
 const cache = new Map<string, Profile>();
@@ -87,7 +151,7 @@ const savedAt = new Map<string, number>();
     const now = Date.now();
     for (const [k, v] of Object.entries(saved)) {
       if (!v || now - (v.at || 0) >= STORE_MAX_AGE) continue;
-      cache.set(k, { role: v.role, shopColor: v.shopColor, luckyUntil: v.luckyUntil, supporter: v.supporter, supporterUntil: v.supporterUntil, photo: v.photo, gender: v.gender });
+      cache.set(k, { role: v.role, shopColor: v.shopColor, shopId: v.shopId, luckyUntil: v.luckyUntil, supporter: v.supporter, supporterUntil: v.supporterUntil, photo: v.photo, gender: v.gender });
       savedAt.set(k, v.at);
     }
   } catch {}
@@ -154,16 +218,20 @@ function colorFor(name: string, p: Profile | undefined, atMs?: number): string {
     return isFemale(p?.gender) ? LUCKY_PINK : LUCKY_MALE_ORANGE;
   if (!p) return USER_BLUE;
   if (isMainFounderName(name) || ["owner", "ceo", "executive", "executive_board"].includes(p.role)) {
-    return p.shopColor || USER_BLUE;
+    return shopOf(p) || USER_BLUE;
   }
   // 🎨 2026-12-10 (miglife): a Style Studio colour shows for EVERY ID — also Admin / Staff /
   // Mentor / Merchant (their role colour only when they have none)
   if (["admin", "administrator", "superadmin", "staff", "mentor", "merchant", "country_representative"].includes(p.role)) {
-    return p.shopColor || roleColor(p.role);
+    return shopOf(p) || roleColor(p.role);
   }
   // ⚽ Supporter Colours no longer colour the name in chat — the team shows
   // as a badge on "has entered / has left", the people list and the profile.
-  return p.shopColor || roleColor(p.role);
+  return shopOf(p) || roleColor(p.role);
+}
+// the Style Studio colour now (an edited colour shows at once, without looking the person up again)
+function shopOf(p: Profile): string | null {
+  return (p.shopId && p.shopColor && colorOverrides.shop[p.shopId]) || p.shopColor;
 }
 
 function supporterOf(p: Profile | undefined): SupporterTeam | null {
@@ -198,6 +266,7 @@ const forced = new Set<string>();
  *  instead of waiting for the 5-minute refresh. */
 export function useSenderColors(names: string[], hot: string[] = []): (name: string, atMs?: number) => string {
   const [, setTick] = useState(0);
+  useColorOverrides();   // 🎨 a changed Role / Style colour redraws the names
   // Bumped to try again after a failed lookup (5 s) and to refresh everyone
   // every 5 minutes, so a new role / colour shows without reopening (like the app).
   const [round, setRound] = useState(0);
@@ -315,6 +384,7 @@ export function useSenderColors(names: string[], hot: string[] = []): (name: str
             cache.set(name.toLowerCase(), {
               role,
               shopColor,
+              shopId: shopColor ? activeId : "",
               luckyUntil: Number(d.get("luckyUntil") || 0),
               supporter: String(d.get("supporterTeam") || ""),
               supporterUntil: Number(d.get("supporterUntil") || 0),
