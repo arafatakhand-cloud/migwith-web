@@ -1,7 +1,7 @@
 import { getApps, getApp, initializeApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAuth } from "firebase/auth";
-import { doc, getFirestore, onSnapshot } from "firebase/firestore";
+import { doc, getFirestore, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, type Firestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 import { getStorage } from "firebase/storage";
 
@@ -34,7 +34,20 @@ if (typeof window !== "undefined" && appCheckKey) {
 }
 
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// ⚡ 2026-12-15 (miglife: "page load হতে টাইম নেয়"): the browser keeps a copy of what it
+// read (IndexedDB), so a page opened again shows its lists AT ONCE from that copy while
+// the fresh data comes in. Shared by every open tab. A browser without IndexedDB
+// (private window) simply works as before, without the copy.
+function makeDb(): Firestore {
+  if (typeof window === "undefined") return getFirestore(app);
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+  } catch (e) {
+    console.warn("Firestore cache off", e);
+    return getFirestore(app);
+  }
+}
+export const db = makeDb();
 export const storage = getStorage(app);
 
 // Must match FUNCTIONS_REGION in the Cloud Functions index.js.
