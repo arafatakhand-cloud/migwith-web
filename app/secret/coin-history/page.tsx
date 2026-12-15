@@ -5,13 +5,14 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";
 import { FounderShell, card } from "../_Shell";
+import { CoinSummary, DateDialog, rangeLabel, rangeText, type Range, type Totals } from "./_CoinDates";
 
 // 🧾 Coin History: every coin in and out of one ID — the wallet lines (games, wins,
 // transfers, refunds …) AND the gifts / combos it sent (gifts have no wallet line).
 // Server: coinHistory. Founders with Coin Control. Same as the app (CoinHistoryTool).
 
 type Row = { at: number; kind: string; icon: string; title: string; room: string; amount: number; after: number | null };
-type Res = { username: string; balance: number; level: number; rows: Row[]; next: number; totals: { in: number; out: number; gifts: number } };
+type Res = { username: string; balance: number; level: number; rows: Row[]; next: number; totals: Totals; fromMs?: number; toMs?: number };
 const coinHistory = httpsCallable<Record<string, unknown>, Res>(functions, "coinHistory");
 const fmt = (n: number) => Math.abs(n).toLocaleString("en-US");
 const FILTERS: [string, string][] = [
@@ -32,15 +33,17 @@ export default function CoinHistoryPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [range, setRange] = useState<Range | null>(null); // 📅 own dates (null = the chips)
+  const [pickDates, setPickDates] = useState(false);
 
-  const load = async (more: boolean, d = days, nameArg?: string) => {
+  const load = async (more: boolean, d = days, nameArg?: string, rg: Range | null = range) => {
     const name = (more ? res?.username : nameArg ?? q.trim().replace(/^@/, "")) || "";
     if (!name || busy) return;
     setBusy(true);
     setMsg("");
     try {
-      const r = await coinHistory({ username: name, days: d, ...(more && res?.next ? { before: res.next } : {}) });
-      setRes(more && res ? { ...r.data, totals: res.totals } : r.data);
+      const r = await coinHistory({ username: name, days: d, ...(rg ? { from: rg.from, to: rg.to } : {}), ...(more && res?.next ? { before: res.next } : {}) });
+      setRes(more && res ? { ...r.data, totals: res.totals, fromMs: res.fromMs, toMs: res.toMs } : r.data);
       setRows(more ? [...rows, ...r.data.rows] : r.data.rows);
       if (!more && r.data.rows.length === 0) setMsg("Nothing in this time.");
     } catch (e) {
@@ -81,13 +84,27 @@ export default function CoinHistoryPage() {
               [30, "30 days"],
             ] as const
           ).map(([d, l]) =>
-            chip(l, days === d, () => {
-              if (days === d) return;
+            chip(l, !range && days === d, () => {
+              if (days === d && !range) return;
               setDays(d);
-              if (res) load(false, d, res.username);
+              setRange(null);
+              if (res) load(false, d, res.username, null);
             })
           )}
+          {chip(range ? rangeLabel(range) : "📅 Pick date", !!range, () => setPickDates(true))}
         </div>
+        {pickDates && (
+          <DateDialog
+            initial={range}
+            onClose={() => setPickDates(false)}
+            onPick={(r) => {
+              setRange(r);
+              setPickDates(false);
+              const name = res?.username || q.trim().replace(/^@/, "");
+              if (name) load(false, days, name, r);
+            }}
+          />
+        )}
         {res && (
           <>
             <div className="rounded-[14px] border border-[#F0E2D6] bg-white p-3">
@@ -97,20 +114,7 @@ export default function CoinHistoryPage() {
                 </b>
                 <b className="text-[17px] text-[#1565C0]">🪙 {fmt(res.balance)}</b>
               </div>
-              <div className="mt-2 flex gap-1.5 text-center">
-                <div className="flex-1 rounded-[10px] bg-[#E9F7EF] p-1.5">
-                  <div className="text-[10.5px] text-[#2E7D32]">In</div>
-                  <b className="text-[#2E7D32]">+{fmt(res.totals.in)}</b>
-                </div>
-                <div className="flex-1 rounded-[10px] bg-[#FDECEC] p-1.5">
-                  <div className="text-[10.5px] text-[#C62828]">Out</div>
-                  <b className="text-[#C62828]">−{fmt(res.totals.out)}</b>
-                </div>
-                <div className="flex-1 rounded-[10px] bg-[#FFF4E5] p-1.5">
-                  <div className="text-[10.5px] text-[#9A3412]">🎁 Gifts</div>
-                  <b className="text-[#9A3412]">−{fmt(res.totals.gifts)}</b>
-                </div>
-              </div>
+              <CoinSummary t={res.totals} range={rangeText(res.fromMs, res.toMs)} />
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-1">{FILTERS.map(([k, l]) => chip(l, filter === k, () => setFilter(k)))}</div>
             {shown.length > 0 ? (
