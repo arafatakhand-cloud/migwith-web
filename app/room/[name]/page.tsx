@@ -3768,12 +3768,13 @@ function withLbArt(line: string, keyPrefix: string, big: boolean): ReactNode[] {
 function luxuryBetLine(text: string): ReactNode | null {
   const prefix = "🎰 Luxury Bet";
   if (!text.startsWith(`${prefix}:`)) return null;
-  const body = text.slice(prefix.length);
+  // 🎰 the slot icon is not SHOWN (miglife 2026-12-15) — only "Luxury Bet: …"
+  const body = text.slice(prefix.length).replace(/🎰 ?/g, "");
   const lines = body.split("\n");
   return (
     <>
       <span className="font-bold" style={{ color: ROOM_ORANGE }}>
-        {prefix}
+        Luxury Bet
       </span>
       <span style={{ color: BET_BLUE }}>
         {lines.map((line, i) => {
