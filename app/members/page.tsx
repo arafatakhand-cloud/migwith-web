@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { colorOverrides, useColorOverrides } from "../../lib/senderColors";
 import Link from "next/link";
 import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where, type DocumentData } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
@@ -187,7 +188,14 @@ const TOP3 = [
   { medal: "🥉", bg: "linear-gradient(90deg,#FFF1E6,#F8D9C2)", line: "#E3A576", ring: "#E3A576", glow: "#C8784455", ink: "#8A4A1C" },
 ];
 
+// 🎨 a Role colour changed on the secret page wins (lib/senderColors.ts)
+const OVERRIDABLE = new Set(["admin", "staff", "mentor", "merchant", "elite_user", "country_representative"]);
+function nameColorOf(id: string): string {
+  return (OVERRIDABLE.has(id) && colorOverrides.role[id]) || NAME_COLORS[id];
+}
+
 export default function MembersPage() {
+  useColorOverrides();
   const ready = useRequireLogin();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [selected, setSelected] = useState<Category | null>(null);
@@ -297,10 +305,10 @@ export default function MembersPage() {
             {/* ‹ goes back to all the categories */}
             <PageTitle title={selected.title} subtitle={selected.subtitle} icon={selected.icon} onBack={() => setSelected(null)} />
             {canManage && (
-              <div className="mb-2.5 rounded-2xl border bg-[#304477] p-2.5 text-white" style={{ borderColor: NAME_COLORS[selected.id] }}>
+              <div className="mb-2.5 rounded-2xl border bg-[#304477] p-2.5 text-white" style={{ borderColor: nameColorOf(selected.id) }}>
                 <p className="flex items-center gap-1.5 text-sm font-bold text-[#FFD54F]">
                   👑 FOUNDER MANAGEMENT
-                  <span className="ml-auto text-[13px]" style={{ color: NAME_COLORS[selected.id] }}>
+                  <span className="ml-auto text-[13px]" style={{ color: nameColorOf(selected.id) }}>
                     ADD
                   </span>
                 </p>
@@ -310,7 +318,7 @@ export default function MembersPage() {
                     onChange={(e) => setTarget(e.target.value)}
                     placeholder="Username / MIG ID / UID"
                     className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-2.5 text-base text-white outline-none placeholder:text-white/60"
-                    style={{ borderColor: NAME_COLORS[selected.id] }}
+                    style={{ borderColor: nameColorOf(selected.id) }}
                   />
                   <button
                     type="button"
@@ -385,7 +393,7 @@ export default function MembersPage() {
                       <span data-notranslate className="min-w-0 flex-1">
                         <span
                           className={`block truncate font-bold ${podium ? "text-[17px]" : ""}`}
-                          style={{ color: podium ? podium.ink : isTop ? "#0B2A5B" : lightCard ? selected.color : NAME_COLORS[selected.id] || selected.color }}
+                          style={{ color: podium ? podium.ink : isTop ? "#0B2A5B" : lightCard ? selected.color : nameColorOf(selected.id) || selected.color }}
                         >
                           {m.name}
                         </span>
@@ -428,7 +436,7 @@ export default function MembersPage() {
                         (m.repCountry || canManage) &&
                         (() => {
                           const info = countryInfoFor(m.repCountry);
-                          const accent = NAME_COLORS[selected.id] || selected.color;
+                          const accent = nameColorOf(selected.id) || selected.color;
                           return (
                             <button
                               type="button"
