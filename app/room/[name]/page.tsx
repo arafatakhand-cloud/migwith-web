@@ -3003,7 +3003,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   // ▶ next to ⋮, like the app (hidden while recording)
                   extra={luxuryBet && <LuxuryBetStartButton state={luxuryBet} />}
                   voiceActive={voiceActive}
-                  reply={replyTo && { ...replyTo, color: nameColorWithoutLucky(replyTo.sender), onCancel: () => setReplyTo(null) }}
+                  reply={replyTo && { ...replyTo, color: inkOnWhite(roomRoleColor(replyTo.sender)), onCancel: () => setReplyTo(null) }}
                         />
 } />}
                 {teenPatti && profile && <TeenPattiTable state={teenPatti} uid={user.uid} myUsername={profile.username} roomUsers={roomUsers.map((u) => u.username)} />}
@@ -3085,7 +3085,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
               // ▶ next to ⋮, like the app (hidden while recording)
               extra={luxuryBet && <LuxuryBetStartButton state={luxuryBet} />}
               voiceActive={voiceActive}
-              reply={replyTo && { ...replyTo, color: nameColorWithoutLucky(replyTo.sender), onCancel: () => setReplyTo(null) }}
+              reply={replyTo && { ...replyTo, color: inkOnWhite(roomRoleColor(replyTo.sender)), onCancel: () => setReplyTo(null) }}
             />
             )}
           </div>
@@ -4387,7 +4387,9 @@ function MessageRow({
               const qc = quote.indexOf(":");
               const qName = qc > 0 ? quote.slice(0, qc).trim() : "";
               const author = qName.toLowerCase() === "you" ? senderName : qName;
-              const qColor = author ? nameColorWithoutLucky(author) : "#2F80ED";
+              // 🎨 2026-12-15 (miglife: "reply দিলে id clr পরিবর্তন হয়ে যাচ্ছে"): the room's own colour
+              // (owner / Super Mod / Mod, Lucky User …) — exactly the colour of their chat name
+              const qColor = author ? inkOnWhite(roomRoleColor(author, m.createdAtMs)) : "#2F80ED";
               return (
                 <span
                   role={onQuoteJump ? "button" : undefined}
