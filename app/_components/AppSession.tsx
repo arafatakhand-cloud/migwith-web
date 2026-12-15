@@ -11,6 +11,7 @@ import { useSpecialColorListener } from "../../lib/specialColor";
 import { useOnlineHeartbeat } from "../../lib/heartbeat";
 import { useAutoLeave } from "../../lib/autoLeave";
 import { useIpCheck } from "../../lib/ipCheck";
+import { useSessionReset } from "../../lib/sessionReset";
 import { DailySpinPopup } from "./DailySpinPopup";
 import { AlertPopup } from "./AlertPopup";
 
@@ -44,6 +45,8 @@ export function AppSession({ children }: { children: React.ReactNode }) {
   useAutoLeave(uid);
   // 🌐 Reports this browser's IP on every open (like the app); a banned IP / suspended account is signed out.
   useIpCheck(uid);
+  // 🔐 password changed (here or on another device): log out
+  useSessionReset(uid);
   // 🔐 Signed out (e.g. coming back to a tab after the login ran out): straight
   // to the login page instead of a page that keeps showing "Loading…".
   const pathname = usePathname() || "/";
