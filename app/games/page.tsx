@@ -61,10 +61,10 @@ export default function GameListPage() {
         {/* 📟 Classic: plain list lines. */}
         {ready && classic && (
           <div>
-            {RUNNING.filter(([, , , , room]) => room !== LUXURY_BET_ROOM || luxuryBetAccess.canSee).map(([icon, name, sub, color, room]) => (
+            {RUNNING.filter(([, , , , room]) => room !== LUXURY_BET_ROOM || luxuryBetAccess.canSee).map(([, name, sub, color, room]) => (
               <ClassicListRow
                 key={room}
-                icon={icon}
+                icon=""
                 title={name}
                 subtitle={sub}
                 color={color}
@@ -72,8 +72,8 @@ export default function GameListPage() {
                 right={<span className="text-[11px] font-bold text-[#2E9B3A]">● LIVE</span>}
               />
             ))}
-            {SOON.map(([icon, name]) => (
-              <ClassicListRow key={name} icon={icon} title={name} color="#9AA3AE" right={<span className="text-[10px] font-bold text-[#8A97A8]">COMING SOON</span>} />
+            {SOON.map(([, name]) => (
+              <ClassicListRow key={name} icon="" title={name} color="#9AA3AE" right={<span className="text-[10px] font-bold text-[#8A97A8]">COMING SOON</span>} />
             ))}
           </div>
         )}
@@ -82,10 +82,10 @@ export default function GameListPage() {
             <p className="pb-2 text-xs font-bold tracking-[1.2px] text-[#6C87B0]">RUNNING GAMES</p>
             {/* 🎨 the Community page's cards, "● LIVE" where the › is */}
             <div className="space-y-2.5">
-              {RUNNING.filter(([, , , , room]) => room !== LUXURY_BET_ROOM || luxuryBetAccess.canSee).map(([icon, name, sub, color, room]) => (
+              {RUNNING.filter(([, , , , room]) => room !== LUXURY_BET_ROOM || luxuryBetAccess.canSee).map(([, name, sub, color, room]) => (
                 <PastelCard
                   key={room}
-                  icon={icon}
+                  icon=""
                   title={name}
                   subtitle={sub}
                   color={color}
@@ -96,10 +96,10 @@ export default function GameListPage() {
             </div>
             <p className="pb-2 pt-4 text-xs font-bold tracking-[1.2px] text-[#6C87B0]">COMING SOON</p>
             <div className="space-y-2.5 opacity-60">
-              {SOON.map(([icon, name, color]) => (
+              {SOON.map(([, name, color]) => (
                 <PastelCard
                   key={name}
-                  icon={icon}
+                  icon=""
                   title={name}
                   subtitle="Coming soon"
                   color={color}

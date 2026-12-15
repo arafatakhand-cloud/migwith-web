@@ -70,12 +70,17 @@ export function ClassicListRow({
 }) {
   const body = (
     <>
-      <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[17px]"
-        style={{ background: `${color}29`, border: `1px solid ${color}73` }}
-      >
-        {icon}
-      </span>
+      {icon === "" ? (
+        // 🎮 no icon (Games list, miglife 2026-12-15): a thin bar in the game's colour
+        <span className="h-8 w-[5px] shrink-0 rounded-full" style={{ background: color }} />
+      ) : (
+        <span
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[17px]"
+          style={{ background: `${color}29`, border: `1px solid ${color}73` }}
+        >
+          {icon}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold text-[#16315F]">{title}</span>
         {subtitle && <span className="line-clamp-2 block text-xs text-[#6B7788]">{subtitle}</span>}
