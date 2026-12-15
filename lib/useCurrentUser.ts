@@ -25,7 +25,10 @@ function savedKnown(uid: string): { uid: string; username: string } | null {
 function saveKnown(v: { uid: string; username: string } | null) {
   try {
     if (v) localStorage.setItem(KNOWN_KEY, JSON.stringify(v));
-    else localStorage.removeItem(KNOWN_KEY);
+    else {
+      localStorage.removeItem(KNOWN_KEY);
+      localStorage.removeItem("mig_home_v1");   // the Lobby's copy (Dashboard.tsx) goes too on log out
+    }
   } catch {
     // storage blocked: works as before
   }

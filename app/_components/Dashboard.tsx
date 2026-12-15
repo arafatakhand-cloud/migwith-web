@@ -85,11 +85,47 @@ function Avatar({ name, photo, size = "h-11 w-11" }: { name: string; photo: stri
 let lastMe: { uid: string; me: Me } | null = null;
 let lastInfo: { uid: string; info: Record<string, Friend> } | null = null;
 
+// ⚡ 2026-12-15: the same copy is also kept on this phone / browser, so the Lobby shows
+// your card and friends AT ONCE when the site is opened again; fresh data replaces it.
+const HOME_KEY = "mig_home_v1";
+function loadHome(uid: string | undefined) {
+  if (!uid) return;
+  try {
+    const v = JSON.parse(localStorage.getItem(HOME_KEY) || "null");
+    if (!v || v.uid !== uid) return;
+    if (!lastMe && v.me) lastMe = { uid, me: v.me as Me };
+    if (!lastInfo && v.info) lastInfo = { uid, info: v.info as Record<string, Friend> };
+  } catch {
+    // storage blocked / bad copy: load as before
+  }
+}
+let homeSaveTimer: ReturnType<typeof setTimeout> | null = null;
+function saveHome(uid: string) {
+  if (homeSaveTimer) clearTimeout(homeSaveTimer);
+  homeSaveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(HOME_KEY, JSON.stringify({
+        uid,
+        me: lastMe && lastMe.uid === uid ? lastMe.me : null,
+        info: lastInfo && lastInfo.uid === uid ? lastInfo.info : null,
+      }));
+    } catch {
+      // storage full / blocked
+    }
+  }, 800);
+}
+
 export function Dashboard() {
   const { user, username, badges } = useSession();
-  const [me, setMeState] = useState<Me | null>(() => (lastMe && lastMe.uid === user?.uid ? lastMe.me : null));
+  const [me, setMeState] = useState<Me | null>(() => {
+    loadHome(user?.uid);
+    return lastMe && lastMe.uid === user?.uid ? lastMe.me : null;
+  });
   const setMe = (m: Me) => {
-    if (user) lastMe = { uid: user.uid, me: m };
+    if (user) {
+      lastMe = { uid: user.uid, me: m };
+      saveHome(user.uid);
+    }
     setMeState(m);
   };
   const [editing, setEditing] = useState(false);
@@ -100,7 +136,10 @@ export function Dashboard() {
   const [friendSearch, setFriendSearch] = useState("");
   const [info, setInfoState] = useState<Record<string, Friend>>(() => (lastInfo && lastInfo.uid === user?.uid ? lastInfo.info : {}));
   const setInfo = (i: Record<string, Friend>) => {
-    if (user) lastInfo = { uid: user.uid, info: i };
+    if (user) {
+      lastInfo = { uid: user.uid, info: i };
+      saveHome(user.uid);
+    }
     setInfoState(i);
   };
 
