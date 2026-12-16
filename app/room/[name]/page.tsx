@@ -1542,6 +1542,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       }
       return true;
     }).map((m) => {
+      // ✂️ 2026-12-16 (miglife): a person's line shows no empty lines (older lines too)
+      if (m.senderUid && m.senderUid !== "system" && m.type === "chat" && /\n\s*\n/.test(m.text)) m = { ...m, text: collapseBlankLines(m.text) };
       // 🚫 a reply to someone I blocked: the quote ("↩ name: text") is taken off,
       // so their name and words never show (miglife, 2026-11)
       if (!blocked.size || !m.text.includes("↩ ")) return m;
@@ -1879,7 +1881,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   };
 
   const send = async () => {
-    const clean = text.trim();
+    // ✂️ no empty lines in what I send (several Enters in a row → one line break)
+    const clean = collapseBlankLines(text.trim());
     if ((!clean && !pendingPhoto) || !user || !profile || sending) return;
     if (autoLeft) {
       // Nothing sent: the room says why and how to come back in.
@@ -5013,4 +5016,9 @@ function MenuIcon({ name }: { name: MenuIconName }) {
       )}
     </svg>
   );
+}
+
+/** ✂️ two or more line breaks in a row (spaces between them too) become one; no spaces at line ends */
+function collapseBlankLines(s: string): string {
+  return s.replace(/\r\n/g, "\n").replace(/[ \t\u00A0]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim();
 }
