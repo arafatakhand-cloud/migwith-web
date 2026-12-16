@@ -225,16 +225,27 @@ export default function MembersPage() {
       // listed under Merchant while their Merchant Program record runs
       getDocs(collection(db, "mentor_merchants")).catch(() => null),
     ])
-      .then(([base, byRole, links]) => {
+      .then(async ([base, byRole, links]) => {
         const now = Date.now();
         const seen = new Map<string, DocumentData>();
         for (const d of [...base.docs, ...byRole.flatMap((r) => r?.docs || [])]) seen.set(d.id, d.data());
-        const all = [...seen.entries()];
-        const activeMerchants = new Set(
-          (links?.docs || [])
-            .filter((l) => (l.get("expiresAt")?.toMillis?.() || 0) > now)
-            .map((l) => String(l.get("merchantUsername") || "").trim().toLowerCase())
+        const activeLinks = (links?.docs || []).filter((l) => (l.get("expiresAt")?.toMillis?.() || 0) > now);
+        const activeMerchants = new Set(activeLinks.map((l) => String(l.get("merchantUsername") || "").trim().toLowerCase()));
+        // A new Merchant outside the first 500 profiles: ask for them by name, 10 per query.
+        const known = new Set([...seen.values()].map((d) => String(d.username || "").trim().toLowerCase()));
+        const missing = [
+          ...new Set(activeLinks.map((l) => String(l.get("merchantUsername") || "").trim()).filter((n) => n && !known.has(n.toLowerCase()))),
+        ];
+        const nameChunks: string[][] = [];
+        for (let i = 0; i < missing.length; i += 10) nameChunks.push(missing.slice(i, i + 10));
+        const extra = await Promise.all(
+          nameChunks.flatMap((c) => [
+            getDocs(query(collection(db, "profiles"), where("username", "in", c))).catch(() => null),
+            getDocs(query(collection(db, "profiles"), where("usernameLower", "in", c.map((n) => n.toLowerCase())))).catch(() => null),
+          ])
         );
+        for (const r of extra) for (const d of r?.docs || []) seen.set(d.id, d.data());
+        const all = [...seen.entries()];
         setMembers(
           all
             .map(([uid, data]) => toMember(uid, data))
