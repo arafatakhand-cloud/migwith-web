@@ -143,7 +143,7 @@ const ROLE_DOTS: Record<string, [string, string, string, string]> = {
   superadmin: ["👑", "#FDE68A", "#F59E0B", "#B45309"],
   admin: ["A", "#FCD34D", "#F59E0B", "#B45309"],
   staff: ["S", "#4ADE80", "#16A34A", "#15803D"],
-  merchant: ["M", "#C084FC", "#9333EA", "#6B21A8"],
+  merchant: ["MR", "#C084FC", "#9333EA", "#6B21A8"],
   mentor: ["MT", "#F87171", "#DC2626", "#991B1B"],
   country_representative: ["CR", "#D6A15E", "#9E6011", "#6B3F0A"],
   executive_board: ["E", "#F9A8D4", "#DB2777", "#9D174D"],
@@ -285,6 +285,9 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
           snap.docs.forEach((d) => {
             const name = String(d.data().username || "");
             if (d.data().verified === true) found.add(name);
+            // ✔ 2026-12-16 (miglife): every Mentor and Merchant gets the blue tick too
+            const roleNow = [d.data().role, ...(Array.isArray(d.data().roles) ? d.data().roles : [])].map((r) => String(r || "").trim().toLowerCase());
+            if (roleNow.includes("mentor") || roleNow.includes("merchant")) found.add(name);
             if (Number(d.data().vipBadgeUntil || 0) > Date.now()) vips.add(name);
             const b = roleBadgesForDoc(d.data())[0];
             if (b) badges[name] = b;
