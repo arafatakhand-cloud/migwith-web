@@ -222,7 +222,7 @@ export function MenuPanel() {
   return (
     <div className="-m-3 min-h-full" style={{ background: qColors(dark).page }}>
       <QHeader name={username} photo={me?.photo || ""} level={me?.level ?? 1} xp={me?.xp ?? 0} presence={me?.presence || "ONLINE"} onPresence={openPresencePopup} coinsText={me ? coinsText : ""} />
-      <div className="flex flex-col gap-1.5 p-3">
+      <div className="flex flex-col gap-1 px-2.5 py-1.5">
         <QGroup>
           {main.map((it, i) => (
             <div key={it.href}>{i > 0 && <QDivider />}<QRow item={it} /></div>
@@ -242,17 +242,16 @@ export function MenuPanel() {
           <QRow item={{ href: FACEBOOK_GROUP_URL, label: "Facebook group", color: "#1877F2", trailing: "Join" }} />
         </QGroup>
         <InstallMenuButton />
-        <div className="mt-1.5">
+        <div className="mt-1">
           <QGroup>
             <button type="button" onClick={logout} className="w-full text-left">
               <QRowStatic label="Log out" color="#EF4444" />
             </button>
           </QGroup>
         </div>
-        <div className="pb-1.5 pt-2.5 text-center">
-          <p className="text-[12px] font-extrabold" style={{ color: dark ? qColors(dark).headerTop : "#F2711C" }}>miGlife</p>
-          <p className="text-[10px]" style={{ color: qColors(dark).muted }}>Web · web.miglife.app</p>
-        </div>
+        <p className="pb-1 pt-1 text-center text-[10px] font-bold" style={{ color: dark ? qColors(dark).headerTop : "#F2711C" }}>
+          miGlife · Web · web.miglife.app
+        </p>
       </div>
     </div>
   );
