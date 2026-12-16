@@ -48,12 +48,13 @@ const niceMs = (ms: number) =>
   new Date(ms).toLocaleString("en-GB", { timeZone: "Asia/Dhaka", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
 const gifts = (n: number) => (n === 1 ? "1 gift" : `${n} gifts`);
 
-const BG = "radial-gradient(120% 60% at 50% 0%, #A0287A 0%, #4A1150 55%, #1E0A2E 100%)";
-const PINK = "#FF9AD5";
+// 🍑 2026-12-16 (miglife pick 1): the peach page, like the rest of the app
+const BG = "linear-gradient(180deg,#FFE3CC 0%,#FFF4EA 40%,#FCF4EC 100%)";
+const PINK = "#C2410C";
 const PODIUM = [
-  { ring: "linear-gradient(#FFE08A,#E0A100)", step: "linear-gradient(#FF8AD0,#C2287F)", text: "#FFD36E", h: 84 },
-  { ring: "linear-gradient(#E3E8F0,#9AA6B8)", step: "linear-gradient(#C9D2E0,#7E8AA0)", text: "#D6DEEA", h: 58 },
-  { ring: "linear-gradient(#F3B68A,#B8642A)", step: "linear-gradient(#E9A070,#9C5222)", text: "#F3C29E", h: 44 },
+  { ring: "linear-gradient(#FFE08A,#E0A100)", step: "linear-gradient(#FF8AD0,#C2287F)", text: "#B7791F", h: 84 },
+  { ring: "linear-gradient(#E3E8F0,#9AA6B8)", step: "linear-gradient(#C9D2E0,#7E8AA0)", text: "#5B6B8C", h: 58 },
+  { ring: "linear-gradient(#F3B68A,#B8642A)", step: "linear-gradient(#E9A070,#9C5222)", text: "#9C5222", h: 44 },
 ];
 
 export default function GiftContestPage() {
@@ -183,7 +184,7 @@ export default function GiftContestPage() {
 
   return (
     <PageShell light>
-      <div className="min-h-[calc(100dvh-57px)] text-white" style={{ background: BG }}>
+      <div className="min-h-[calc(100dvh-57px)] text-[#3B2416]" style={{ background: BG }}>
         <section className="mx-auto max-w-2xl px-3 pb-10 sm:px-6">
           {/* header */}
           <div className="flex items-center gap-3 py-3">
@@ -191,29 +192,29 @@ export default function GiftContestPage() {
               type="button"
               aria-label="Back"
               onClick={() => (window.history.length > 1 ? router.back() : router.push("/explore"))}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-xl font-bold"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-xl font-bold"
             >
               ‹
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="text-xl font-black">🎁 Gift Contest</h1>
-              <p className="text-[10.5px] font-extrabold tracking-[0.15em] text-[#FFB3DE]">LIVE CONTEST · TOP GIFTERS</p>
+              <p className="text-[10.5px] font-extrabold tracking-[0.15em] text-[#C2410C]">LIVE CONTEST · TOP GIFTERS</p>
             </div>
             <RefreshButton
               onClick={() => setTick((t) => t + 1)}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg font-bold text-white"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-lg font-bold text-[#C2410C] shadow-sm"
             />
           </div>
 
           {canEdit && (
             <div className="mb-3 flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => setOpen("rules")} className="rounded-full bg-[#FFD36E26] px-3 py-1.5 text-[12px] font-extrabold text-[#FFD36E]">
+              <button type="button" onClick={() => setOpen("rules")} className="rounded-full bg-white px-3 py-1.5 text-[12px] font-extrabold text-[#B45309] shadow-sm">
                 ✏️ Prize &amp; rules
               </button>
-              <button type="button" onClick={() => setOpen("admin")} className="rounded-full bg-[#FFD36E26] px-3 py-1.5 text-[12px] font-extrabold text-[#FFD36E]">
+              <button type="button" onClick={() => setOpen("admin")} className="rounded-full bg-white px-3 py-1.5 text-[12px] font-extrabold text-[#B45309] shadow-sm">
                 👑 Admin
               </button>
-              {admin?.problem && <p className="w-full text-[12.5px] font-bold text-[#FFD27A]">⚠️ {admin.problem}</p>}
+              {admin?.problem && <p className="w-full text-[12.5px] font-bold text-[#B45309]">⚠️ {admin.problem}</p>}
             </div>
           )}
           {open === "rules" && <RulesDialog active={active} prize={prize} rules={rules} user={username || ""} onClose={() => setOpen("")} />}
@@ -228,20 +229,20 @@ export default function GiftContestPage() {
           )}
 
           {!loaded ? (
-            <p className="py-16 text-center text-sm text-white/70">Loading…</p>
+            <p className="py-16 text-center text-sm text-[#7A6A5A]">Loading…</p>
           ) : !live && !prize && !rules ? (
             /* no contest right now */
-            <div className="rounded-[20px] border border-dashed border-white/25 bg-white/[.07] px-4 py-6 text-center">
+            <div className="rounded-[20px] border border-dashed border-[#E8C9B0] bg-white px-4 py-6 text-center">
               <p className="text-[40px] leading-none">🎁💤</p>
               <p className="mt-2 text-[15px] font-extrabold">No contest right now</p>
-              <p className="mt-1 text-[12.5px] text-white/75">
+              <p className="mt-1 text-[12.5px] text-[#7A6A5A]">
                 The next Gift Contest is coming soon. Watch Alerts and Announcements — the top gifters win prizes! 🏆
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <Link href="/announcements" className="rounded-full bg-[#FF5CC8] px-3 py-1.5 text-[12px] font-bold text-white">
                   <span className="inline-block -scale-x-100">📢</span> Announcements
                 </Link>
-                <Link href="/gifts" className="rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-bold">
+                <Link href="/gifts" className="rounded-full bg-[#FFF1E6] px-3 py-1.5 text-[12px] font-bold">
                   🎁 Gift Store
                 </Link>
               </div>
@@ -249,25 +250,25 @@ export default function GiftContestPage() {
           ) : (
             <>
               {/* status, countdown, room and gift */}
-              <div className="rounded-[20px] border border-white/10 bg-white/[.08] p-3">
+              <div className="rounded-[20px] border border-[#F0DCCB] bg-white p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold"
-                    style={live ? { background: "rgba(46,229,157,.15)", color: "#7CF5C4" } : { background: "rgba(255,255,255,.1)", color: "#D6CCF0" }}
+                    style={live ? { background: "rgba(46,229,157,.15)", color: "#047857" } : { background: "#F3E8DF", color: "#6B4A33" }}
                   >
                     <i className="h-[7px] w-[7px] rounded-full" style={{ background: live ? "#2EE59D" : "#A99BD0" }} />
                     {live ? "LIVE" : "NOT RUNNING"}
                   </span>
-                  {endMs !== null && <span className="truncate text-[11.5px] text-white/75">ends {niceMs(endMs)}</span>}
+                  {endMs !== null && <span className="truncate text-[11.5px] text-[#7A6A5A]">ends {niceMs(endMs)}</span>}
                 </div>
                 {counting && (
                   <div className="mt-2.5 flex gap-1.5">
                     {parts((startMs !== null && now < startMs ? startMs : endMs!) - now).map(([v, l]) => (
-                      <div key={l} className="flex-1 rounded-xl bg-black/25 py-1.5 text-center">
+                      <div key={l} className="flex-1 rounded-xl bg-[#FFF1E6] py-1.5 text-center">
                         <b className="block text-lg tabular-nums" style={{ color: PINK }}>
                           {v}
                         </b>
-                        <span className="text-[9px] font-bold tracking-wider text-white/70">{l}</span>
+                        <span className="text-[9px] font-bold tracking-wider text-[#7A6A5A]">{l}</span>
                       </div>
                     ))}
                   </div>
@@ -275,12 +276,12 @@ export default function GiftContestPage() {
                 {(admin?.room || admin?.gift) && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {admin?.room && (
-                      <span data-notranslate className="rounded-full bg-white/[.12] px-2.5 py-1 text-[11.5px] font-bold">
+                      <span data-notranslate className="rounded-full bg-[#FFF1E6] px-2.5 py-1 text-[11.5px] font-bold">
                         🏠 {admin.room} room
                       </span>
                     )}
                     {admin?.gift && (
-                      <span data-notranslate className="rounded-full bg-white/[.12] px-2.5 py-1 text-[11.5px] font-bold">
+                      <span data-notranslate className="rounded-full bg-[#FFF1E6] px-2.5 py-1 text-[11.5px] font-bold">
                         🎁 {admin.gift} only
                       </span>
                     )}
@@ -290,8 +291,8 @@ export default function GiftContestPage() {
 
               {prize && (
                 <div className="mt-2.5 rounded-[18px] border border-[#FFD36E55] p-3" style={{ background: "linear-gradient(135deg,rgba(255,211,110,.22),rgba(255,211,110,.06))" }}>
-                  <p className="text-[12px] font-black tracking-wider text-[#FFD36E]">🏆 PRIZE</p>
-                  <p className="mt-1 text-[11px] font-bold text-white/70">Prizes by place</p>
+                  <p className="text-[12px] font-black tracking-wider text-[#B45309]">🏆 PRIZE</p>
+                  <p className="mt-1 text-[11px] font-bold text-[#7A6A5A]">Prizes by place</p>
                   <p className="mt-1 whitespace-pre-wrap text-[13px] leading-5">{prize}</p>
                 </div>
               )}
@@ -309,19 +310,19 @@ export default function GiftContestPage() {
                 />
               )}
               {rules && (
-                <div className="mt-2.5 rounded-[18px] border border-white/10 bg-white/[.06] p-3">
-                  <p className="text-[12px] font-black tracking-wider text-[#8FD3FF]">📜 RULES</p>
-                  <p className="mt-1 whitespace-pre-wrap text-[13px] leading-5 text-white/85">{rules}</p>
+                <div className="mt-2.5 rounded-[18px] border border-[#F0DCCB] bg-white p-3">
+                  <p className="text-[12px] font-black tracking-wider text-[#1E6FB8]">📜 RULES</p>
+                  <p className="mt-1 whitespace-pre-wrap text-[13px] leading-5 text-[#4A3A2E]">{rules}</p>
                 </div>
               )}
 
               {/* standings */}
               {!admin?.room ? (
-                <p className="mt-6 px-1 text-center text-[12.5px] text-white/60">🏆 The top gifters will be announced when the contest ends.</p>
+                <p className="mt-6 px-1 text-center text-[12.5px] text-[#7A6A5A]">🏆 The top gifters will be announced when the contest ends.</p>
               ) : rows === null ? (
-                <p className="mt-6 text-center text-sm text-white/70">Loading…</p>
+                <p className="mt-6 text-center text-sm text-[#7A6A5A]">Loading…</p>
               ) : list.length === 0 ? (
-                <p className="mt-6 text-center text-sm text-white/70">No gifts sent yet — be the first! 🎁</p>
+                <p className="mt-6 text-center text-sm text-[#7A6A5A]">No gifts sent yet — be the first! 🎁</p>
               ) : (
                 <>
                   <div className="mb-3 mt-7 flex items-end gap-2">
@@ -359,16 +360,16 @@ export default function GiftContestPage() {
                         <li key={r.name}>
                           <Link
                             href={`/profile/${encodeURIComponent(r.name)}`}
-                            className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${mine ? "border-[#FF5CC877] bg-[#FF5CC8]/15" : "border-white/10 bg-white/[.07]"}`}
+                            className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${mine ? "border-[#FF5CC877] bg-[#FF5CC8]/15" : "border-[#F0DCCB] bg-white"}`}
                           >
-                            <span className="w-7 text-center text-sm font-black text-[#FFB3DE]">{k + 4}</span>
+                            <span className="w-7 text-center text-sm font-black text-[#C2410C]">{k + 4}</span>
                             <Face name={r.name} url={photos[r.name]} size={38} />
                             <span className="min-w-0 flex-1">
                               <span data-notranslate className="block truncate text-[14.5px] font-bold">
                                 {r.name}
                               </span>
                               {top > 0 && (
-                                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/10">
+                                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white">
                                   <i
                                     className="block h-full rounded-full"
                                     style={{ width: `${Math.max(2, Math.round((r.count / top) * 100))}%`, background: "linear-gradient(90deg,#FF5CC8,#FFD36E)" }}
@@ -398,7 +399,7 @@ export default function GiftContestPage() {
                         <span data-notranslate className="block truncate text-[14.5px] font-bold">
                           You · {list[myIndex].name}
                         </span>
-                        <span className="block text-[11px] text-white/75">
+                        <span className="block text-[11px] text-[#7A6A5A]">
                           {myIndex === 0 ? "👑 You are on top — keep it up!" : `🎁 ${gifts(gap!)} more to reach #${myIndex}`}
                         </span>
                       </span>

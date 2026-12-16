@@ -373,18 +373,18 @@ export function PrizePlaces({ prizes, leaders }: { prizes: number[]; leaders: st
   const list = prizes.map((p, i) => [i, p] as const).filter(([, p]) => p > 0);
   if (!list.length) return null;
   return (
-    <div className="mt-2.5 space-y-1.5 rounded-[18px] border border-[#E9C46A59] bg-white/[.08] p-3">
+    <div className="mt-2.5 space-y-1.5 rounded-[18px] border border-[#E7B98A] bg-white p-3">
       <div className="flex justify-between">
-        <p className="text-[12px] font-black tracking-wider text-[#E9C46A]">🏆 PRIZES BY PLACE</p>
-        <p className="text-[11.5px] font-bold text-white/80">Total {fmt(list.reduce((t, [, p]) => t + p, 0))}</p>
+        <p className="text-[12px] font-black tracking-wider text-[#B45309]">🏆 PRIZES BY PLACE</p>
+        <p className="text-[11.5px] font-bold text-[#7A6A5A]">Total {fmt(list.reduce((t, [, p]) => t + p, 0))}</p>
       </div>
       {list.map(([i, p]) => (
-        <div key={i} className="flex items-center gap-2 rounded-xl bg-white/[.07] px-2.5 py-1.5">
+        <div key={i} className="flex items-center gap-2 rounded-xl bg-[#FFF1E6] px-2.5 py-1.5">
           <b className="w-[62px] shrink-0 text-[13px]">{placeLabel(i)}</b>
-          <b data-notranslate className={`min-w-0 flex-1 truncate text-[13.5px] ${leaders[i] ? "" : "text-white/50"}`}>
+          <b data-notranslate className={`min-w-0 flex-1 truncate text-[13.5px] ${leaders[i] ? "" : "text-[#3B2416]/45"}`}>
             {leaders[i] || "—"}
           </b>
-          <span className="rounded-lg bg-[#2EE59D26] px-2 py-0.5 text-[11.5px] font-extrabold text-[#2EE59D]">wins {fmt(p)}</span>
+          <span className="rounded-lg bg-[#0E9F6E1F] px-2 py-0.5 text-[11.5px] font-extrabold text-[#0E9F6E]">wins {fmt(p)}</span>
         </div>
       ))}
     </div>
@@ -401,10 +401,10 @@ export function PayButton({ paid, paidTotal, ended, preview }: { paid: boolean; 
   const [msg, setMsg] = useState("");
   const total = preview.reduce((t, [, p]) => t + p, 0);
   const [label, color, enabled] = paid
-    ? [`✅ Prizes paid · ${fmt(paidTotal)} coins`, "#2EE59D", false]
+    ? [`✅ Prizes paid · ${fmt(paidTotal)} coins`, "#0E9F6E", false]
     : !ended
-      ? ["💰 Pay winners — after the contest ends", "rgba(255,255,255,.55)", false]
-      : [`💰 Pay winners · ${fmt(total)} coins`, "#FFD36E", true];
+      ? ["💰 Pay winners — after the contest ends", "#9A8A7A", false]
+      : [`💰 Pay winners · ${fmt(total)} coins`, "#B45309", true];
   const pay = async () => {
     setBusy(true);
     try {
@@ -424,12 +424,12 @@ export function PayButton({ paid, paidTotal, ended, preview }: { paid: boolean; 
         disabled={!enabled || busy || preview.length === 0}
         onClick={() => (setAsk(true), setMsg(""))}
         className="w-full rounded-2xl border py-3 text-[14px] font-extrabold"
-        style={{ color, borderColor: color, background: "rgba(255,255,255,.06)" }}
+        style={{ color, borderColor: color, background: "#FFFFFF" }}
       >
         {label}
       </button>
-      {enabled && preview.length === 0 && <p className="mt-1.5 text-[12px] text-white/70">No winners — nobody sent a gift in the contest.</p>}
-      {msg && <p className={`mt-1.5 text-[13px] font-bold ${msg.startsWith("✅") ? "text-[#2EE59D]" : "text-[#FFB4B4]"}`}>{msg}</p>}
+      {enabled && preview.length === 0 && <p className="mt-1.5 text-[12px] text-[#7A6A5A]">No winners — nobody sent a gift in the contest.</p>}
+      {msg && <p className={`mt-1.5 text-[13px] font-bold ${msg.startsWith("✅") ? "text-[#0E9F6E]" : "text-[#DC2626]"}`}>{msg}</p>}
       {ask && (
         <Sheet onClose={() => !busy && setAsk(false)}>
           <b className="block text-[18px]">💰 Pay the winners?</b>
