@@ -433,7 +433,8 @@ function GiftEditor({
             disabled={uploading}
             onClick={() => {
               const cleanPrice = Number(price) || 0;
-              if (!name.trim() || cleanPrice < 5) return;
+              // 2026-12-16 (miglife): a gift can cost 1 coin (was at least 5)
+              if (!name.trim() || cleanPrice < 1) return;
               onSave({
                 name: name.trim(),
                 category: category.trim() || "Special",
