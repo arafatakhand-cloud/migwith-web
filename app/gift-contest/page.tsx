@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { collection, doc, getDocs, onSnapshot, query, Timestamp, where } from "firebase/firestore";
-import { db } from "../../lib/firebase";
+import { httpsCallable } from "firebase/functions";
+import { db, functions } from "../../lib/firebase";
+
+const giftContestStandings = httpsCallable<Record<string, never>, { rows: { name: string; count: number }[] }>(functions, "giftContestStandings");
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { useFounderPerms } from "../../lib/founder";
@@ -129,28 +132,25 @@ export default function GiftContestPage() {
     };
   }, [ready, canEdit]);
 
+  // 📊 2026-12-16: the standings come from the server (giftContestStandings) — the browser's
+  // own room + time query needed an index and came back empty. miGlife is left out (it pays).
+  // They refresh by themselves every minute while the page is open.
+  const roomKey = admin ? `${admin.room}|${admin.gift}|${admin.start?.toMillis() ?? 0}|${admin.end?.toMillis() ?? 0}` : "";
   useEffect(() => {
     if (!admin?.room) return;
-    setRows(null);
-    const parts = [where("roomId", "==", admin.room)];
-    if (admin.start) parts.push(where("createdAt", ">=", admin.start));
-    if (admin.end) parts.push(where("createdAt", "<=", admin.end));
-    getDocs(query(collection(db, "gift_activity"), ...parts))
-      .then((snap) => {
-        const counts = new Map<string, number>();
-        snap.docs.forEach((d) => {
-          if (admin.gift && String(d.get("giftName") || "").trim().toLowerCase() !== admin.gift.trim().toLowerCase()) return;
-          const from = String(d.get("fromUsername") || "").trim();
-          if (from) counts.set(from, (counts.get(from) || 0) + Math.max(1, Number(d.get("count") || 1))); // 🔥 a combo counts ×N
-        });
-        setRows(
-          Array.from(counts, ([name, count]) => ({ name, count }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 20)
-        );
-      })
-      .catch(() => setRows([]));
-  }, [admin, tick]);
+    let gone = false;
+    const load = () =>
+      giftContestStandings({})
+        .then((r) => !gone && setRows((r.data.rows || []).map((x) => ({ name: x.name, count: x.count }))))
+        .catch(() => !gone && setRows((old) => old ?? []));
+    load();
+    const t = setInterval(load, 60_000);
+    return () => {
+      gone = true;
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomKey, tick]);
 
   // Profile pictures of the gifters (by username, 10 per read), each read once.
   const nameKey = (rows || []).map((r) => r.name).join(",");
