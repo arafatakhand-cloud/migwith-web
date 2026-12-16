@@ -285,6 +285,9 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
           snap.docs.forEach((d) => {
             const name = String(d.data().username || "");
             if (d.data().verified === true) found.add(name);
+            // ✔ 2026-12-16 (miglife): every Mentor and Merchant gets the blue tick too
+            const roleNow = [d.data().role, ...(Array.isArray(d.data().roles) ? d.data().roles : [])].map((r) => String(r || "").trim().toLowerCase());
+            if (roleNow.includes("mentor") || roleNow.includes("merchant")) found.add(name);
             if (Number(d.data().vipBadgeUntil || 0) > Date.now()) vips.add(name);
             const b = roleBadgesForDoc(d.data())[0];
             if (b) badges[name] = b;
