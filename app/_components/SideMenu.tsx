@@ -220,7 +220,15 @@ export function MenuPanel() {
     ...(switched ? [{ href: "#return", label: "Return to founder", color: "#0EA5E9", onClick: () => { returnToMiglife(); } }] : []),
   ];
   return (
-    <div className="-m-3 min-h-full" style={{ background: qColors(dark).page }}>
+    // 📏 2026-12-16 (miglife: "fits, but too small"): each row's height comes from the screen's
+    // own height — big rows on a tall phone, a bit smaller on a short one (never under 40px)
+    <div
+      className="-m-3 min-h-full"
+      style={{
+        background: qColors(dark).page,
+        ["--qrow" as string]: `clamp(40px, calc((100dvh - 200px) / ${main.length + news.length + account.length + 2}), 54px)`,
+      }}
+    >
       <QHeader name={username} photo={me?.photo || ""} level={me?.level ?? 1} xp={me?.xp ?? 0} presence={me?.presence || "ONLINE"} onPresence={openPresencePopup} coinsText={me ? coinsText : ""} />
       <div className="flex flex-col gap-1 px-2.5 py-1.5">
         <QGroup>
@@ -249,9 +257,7 @@ export function MenuPanel() {
             </button>
           </QGroup>
         </div>
-        <p className="pb-1 pt-1 text-center text-[10px] font-bold" style={{ color: dark ? qColors(dark).headerTop : "#F2711C" }}>
-          miGlife · Web · web.miglife.app
-        </p>
+
       </div>
     </div>
   );
