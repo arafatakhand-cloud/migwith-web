@@ -72,12 +72,12 @@ export function QHeader({
         : ["#22C55E", "online"];
   const short = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(n));
   const box = dark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.65)";
-  // 🍑 A "Centered" (miglife 2026-12-10, like the app): the photo in the middle with the online
-  // dot, the name, three small boxes (Level · XP · Coins) and a thin XP bar
+  // 📏 A (miglife 2026-12-16, like the app): a short header — photo on the left, the name, the
+  // three numbers in one line and a thin XP bar — so the whole menu fits on one screen
   return (
-    <div className="flex flex-col items-center px-4 pb-4 pt-[22px]" style={{ background: `linear-gradient(180deg,${c.headerTop},${c.headerBottom})`, borderRadius: "0 0 26px 26px" }}>
-      <span className="relative h-[76px] w-[76px]">
-        <Link href="/profile/me" className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-white text-[30px] font-black" style={{ border: "3px solid #FFD27A", color: "#B94F0B" }}>
+    <div className="flex items-center gap-3 px-3.5 pb-2.5 pt-3" style={{ background: `linear-gradient(180deg,${c.headerTop},${c.headerBottom})`, borderRadius: "0 0 20px 20px" }}>
+      <span className="relative h-[52px] w-[52px] shrink-0">
+        <Link href="/profile/me" className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-white text-[22px] font-black" style={{ border: "2.5px solid #FFD27A", color: "#B94F0B" }}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photo} alt="" className="h-full w-full object-cover" />
@@ -85,28 +85,28 @@ export function QHeader({
             (name.slice(0, 1) || "U").toUpperCase()
           )}
         </Link>
-        <button type="button" onClick={onPresence} aria-label={`Status: ${text}`} className="absolute bottom-0.5 right-0.5 h-[17px] w-[17px] rounded-full" style={{ background: dot, border: `3px solid ${c.headerTop}` }} />
+        <button type="button" onClick={onPresence} aria-label={`Status: ${text}`} className="absolute bottom-0 right-0 h-[14px] w-[14px] rounded-full" style={{ background: dot, border: `2.5px solid ${c.headerTop}` }} />
       </span>
-      <Link href="/profile/me" data-notranslate className="mt-2 block max-w-full truncate text-[20px] font-black" style={{ color: c.headerInk }}>{name || "User"}</Link>
-      <p className="text-[12.5px] font-semibold" style={{ color: c.headerSub }}>
-        <button type="button" onClick={onPresence} className="font-semibold">{text}</button>
-        {" · "}
-        <Link href="/profile/me">View profile ›</Link>
-      </p>
-      <div className="mt-3 grid w-full grid-cols-3 gap-2">
-        {([["⭐", `Lv ${lvl}`, "Level", "/level"], ["⚡", short(xp), "XP", "/level"], ["🪙", coinsText || "—", "Coins", "/wallet"]] as const).map(([icon, value, label, href]) => (
-          <Link key={label} href={href} className="rounded-xl py-[7px] text-center" style={{ background: box }}>
-            <span className="block truncate px-1 text-[13.5px] font-black" style={{ color: c.headerInk }}>{icon} {value}</span>
-            <span className="block text-[10.5px] font-semibold" style={{ color: c.headerSub }}>{label}</span>
-          </Link>
-        ))}
+      <div className="min-w-0 flex-1">
+        <Link href="/profile/me" data-notranslate className="block truncate text-[16px] font-black" style={{ color: c.headerInk }}>{name || "User"}</Link>
+        <p className="text-[11px] font-semibold" style={{ color: c.headerSub }}>
+          <button type="button" onClick={onPresence} className="font-semibold">{text}</button>
+          {" · "}
+          <Link href="/profile/me">View profile ›</Link>
+        </p>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {([["⭐", `Lv ${lvl}`, "/level"], ["⚡", short(xp), "/level"], ["🪙", coinsText || "—", "/wallet"]] as const).map(([icon, value, href]) => (
+            <Link key={icon} href={href} className="rounded-lg px-1.5 py-0.5 text-[11px] font-black" style={{ background: box, color: c.headerInk }}>
+              {icon} {value}
+            </Link>
+          ))}
+        </div>
+        <Link href="/level" title={`${pct}% to Level ${lvl + 1}`} className="mt-1.5 block">
+          <span className="block h-1 overflow-hidden rounded-full" style={{ background: dark ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.6)" }}>
+            <span className="block h-full rounded-full" style={{ width: `${Math.max(2, frac * 100)}%`, background: dark ? "#FFC94D" : "#F2711C" }} />
+          </span>
+        </Link>
       </div>
-      <Link href="/level" className="mt-2.5 block w-full">
-        <span className="block h-1.5 overflow-hidden rounded-full" style={{ background: dark ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.6)" }}>
-          <span className="block h-full rounded-full" style={{ width: `${Math.max(2, frac * 100)}%`, background: dark ? "#FFC94D" : "#F2711C" }} />
-        </span>
-        <span className="mt-1 block text-center text-[11px] font-semibold" style={{ color: c.headerSub }}>{pct}% to Level {lvl + 1}</span>
-      </Link>
     </div>
   );
 }
@@ -114,7 +114,7 @@ export function QHeader({
 export function QSectionLabel({ text }: { text: string }) {
   const c = qColors(useDarkTheme());
   return (
-    <p className="pb-0.5 pl-2 pt-2.5 text-[11.5px] font-extrabold tracking-[1.6px]" style={{ color: c.label }}>
+    <p className="pl-2 pt-1 text-[10px] font-extrabold tracking-[1.3px]" style={{ color: c.label }}>
       {text}
     </p>
   );
@@ -124,7 +124,7 @@ export function QGroup({ children }: { children: React.ReactNode }) {
   const dark = useDarkTheme();
   const c = qColors(dark);
   return (
-    <div className="overflow-hidden rounded-[18px] py-1" style={{ background: c.card, border: `1px solid ${c.cardBorder}`, boxShadow: dark ? "none" : "0 3px 8px -4px rgba(200,112,48,.3)" }}>
+    <div className="overflow-hidden rounded-[16px] py-px" style={{ background: c.card, border: `1px solid ${c.cardBorder}`, boxShadow: dark ? "none" : "0 3px 8px -4px rgba(200,112,48,.3)" }}>
       {children}
     </div>
   );
@@ -132,17 +132,17 @@ export function QGroup({ children }: { children: React.ReactNode }) {
 
 export function QDivider() {
   const c = qColors(useDarkTheme());
-  return <div className="ml-16 mr-3 h-px" style={{ background: c.divider }} />;
+  return <div className="ml-[52px] mr-3 h-px" style={{ background: c.divider }} />;
 }
 
 export function QRow({ item, labelColor, chevron = true }: { item: QItem; labelColor?: string; chevron?: boolean }) {
   const c = qColors(useDarkTheme());
   const body = (
     <>
-      <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[11px]" style={{ background: item.color }}>
+      <span className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[8px] [&>svg]:h-[15px] [&>svg]:w-[15px]" style={{ background: item.color }}>
         <QIcon name={qIconKey(item.label)} />
       </span>
-      <span className={`min-w-0 flex-1 truncate text-[15.5px] ${item.active ? "font-extrabold" : "font-bold"}`} style={{ color: labelColor || c.ink }}>
+      <span className={`min-w-0 flex-1 truncate text-[13.5px] ${item.active ? "font-extrabold" : "font-bold"}`} style={{ color: labelColor || c.ink }}>
         {item.label}
       </span>
       {!!item.badge && item.badge > 0 && (
@@ -154,10 +154,10 @@ export function QRow({ item, labelColor, chevron = true }: { item: QItem; labelC
         <span className="rounded-full px-2 py-[3px] text-[10.5px] font-extrabold" style={{ color: "#10B981", background: "rgba(16,185,129,.15)" }}>● LIVE</span>
       )}
       {item.trailing && <span className="whitespace-nowrap text-[13px] font-semibold" style={{ color: c.muted }}>{item.trailing}</span>}
-      {chevron && <span className="text-[20px] font-bold leading-none" style={{ color: c.chevron }}>›</span>}
+      {chevron && <span className="text-[17px] font-bold leading-none" style={{ color: c.chevron }}>›</span>}
     </>
   );
-  const cls = "mx-1.5 my-0.5 flex items-center gap-3 rounded-[14px] px-2 py-2 transition active:scale-[.99]";
+  const cls = "mx-1 my-px flex items-center gap-2.5 rounded-[12px] px-2 py-[3px] transition active:scale-[.99]";
   const style = { background: item.active ? c.selectedBg : "transparent" };
   if (item.href.startsWith("http")) {
     return <a href={item.href} target="_blank" rel="noopener noreferrer" className={cls} style={style}>{body}</a>;
