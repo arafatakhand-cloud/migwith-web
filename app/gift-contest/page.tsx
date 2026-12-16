@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { collection, doc, getDocs, onSnapshot, query, setDoc, Timestamp, where } from "firebase/firestore";
+import { collection, doc, getDocs, onSnapshot, query, Timestamp, where } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { useCurrentUser } from "../../lib/useCurrentUser";
@@ -12,15 +12,16 @@ import { OFFICIAL_COUNTRY_ROOMS, OFFICIAL_GAME_ROOMS } from "../../lib/rooms";
 import { PageShell } from "../_components/PageShell";
 import { RefreshButton } from "../_components/RefreshButton";
 import { Face, profileImageUrl } from "../_components/RankFace";
+import { ContestAdminDialog, PayButton, PrizePlaces, prizesOf, RulesDialog, type ContestValues } from "./_ContestAdmin";
 
 // Explore › Gift Contest, like the app. Everyone reads app_settings/gift_contest
 // (live flag, prize, rules). The standings need the contest room and time window
-// from app_settings/gift_contest_admin, which only migwith can read; editing the
-// contest stays in the app.
+// from app_settings/gift_contest_admin (owner) or the public copy on gift_contest
+// (everyone else). The owner edits it here too (_ContestAdmin.tsx).
 // 🎁 Royal look (like the Luxury Festival): prize and rules cards, the room and
 // gift as chips, the 1-2-3 podium with profile pictures, then the rest.
 
-type Admin = { room: string; gift: string; start: Timestamp | null; end: Timestamp | null };
+type Admin = { room: string; gift: string; start: Timestamp | null; end: Timestamp | null; values: ContestValues; problem: string; paid: boolean; paidTotal: number };
 type Row = { name: string; count: number };
 
 // "YYYY-MM-DD" + hour:minute in Asia/Dhaka (UTC+6, no DST), same as the app and functions.
@@ -62,80 +63,9 @@ export default function GiftContestPage() {
   // 🎁 Gift Contest admin (miGlife, or a founder with the Gift Contest tool)
   const founder = useFounderPerms();
   const canEdit = founder.can("gift_contest");
-  const [editOpen, setEditOpen] = useState(false);
-  const [eActive, setEActive] = useState(false);
-  const [ePrize, setEPrize] = useState("");
-  const [eRules, setERules] = useState("");
-  const [eRoom, setERoom] = useState("");
-  const [eGift, setEGift] = useState("");
-  const [eDate, setEDate] = useState("");
-  const [eHour, setEHour] = useState("20");
-  const [eMinute, setEMinute] = useState("0");
-  const [eHours, setEHours] = useState("24");
-  const [saveMsg, setSaveMsg] = useState("");
-  const [giftOptions, setGiftOptions] = useState<string[]>([]);
-  useEffect(() => {
-    if (!canEdit) return;
-    getDocs(collection(db, "gift_catalog"))
-      .then((snap) =>
-        setGiftOptions(
-          snap.docs
-            .filter((d) => d.get("active") !== false)
-            .map((d) => String(d.get("name") || "").trim())
-            .filter(Boolean)
-            .sort()
-        )
-      )
-      .catch(() => setGiftOptions([]));
-  }, [canEdit]);
+  // ✏️ 👑 2026-12-16: the white + pink dialogs (_ContestAdmin.tsx), same as the app
+  const [open, setOpen] = useState<"" | "rules" | "admin">("");
   const roomOptions = [...OFFICIAL_COUNTRY_ROOMS, ...OFFICIAL_GAME_ROOMS];
-  const hourOptions = Array.from({ length: 24 }, (_, i) => String(i));
-  const minuteOptions = ["0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
-  const hoursOptions = ["1", "2", "3", "6", "12", "24", "48", "72"];
-  const selectClass = "rounded-xl bg-white/15 px-3 py-2 text-white outline-none [&>option]:text-black";
-  const [saving, setSaving] = useState(false);
-
-  const openEdit = () => {
-    setEActive(active);
-    setEPrize(prize);
-    setERules(rules);
-    setERoom(admin?.room || "");
-    setEGift(admin?.gift || "");
-    setEditOpen(true);
-    setSaveMsg("");
-  };
-
-  const saveContest = async () => {
-    if (saving) return;
-    setSaving(true);
-    setSaveMsg("");
-    try {
-      await setDoc(
-        doc(db, "app_settings", "gift_contest"),
-        { active: eActive, prizeDescription: ePrize.trim(), rulesText: eRules.trim(), updatedAt: Timestamp.now() },
-        { merge: true }
-      );
-      await setDoc(
-        doc(db, "app_settings", "gift_contest_admin"),
-        {
-          roomName: eRoom.trim(),
-          giftName: eGift.trim(),
-          startDate: eDate.trim(),
-          startHour: Number(eHour) || 0,
-          startMinute: Number(eMinute) || 0,
-          durationHours: Number(eHours) || 24,
-          updatedAt: Timestamp.now(),
-        },
-        { merge: true }
-      );
-      setSaveMsg("✅ Saved.");
-      setEditOpen(false);
-    } catch (e) {
-      setSaveMsg(e instanceof Error ? e.message : "Could not save. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  };
   const [loaded, setLoaded] = useState(false);
   const [admin, setAdmin] = useState<Admin | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -160,27 +90,44 @@ export default function GiftContestPage() {
       },
       () => setLoaded(true)
     );
-    // Readable only by migwith; everyone else gets permission-denied and no standings.
-    const offAdmin = onSnapshot(
-      doc(db, "app_settings", "gift_contest_admin"),
-      (snap) => {
-        const date = String(snap.get("startDate") || "");
-        const start = dhaka(date, Number(snap.get("startHour") || 0), Number(snap.get("startMinute") || 0));
-        const hours = Number(snap.get("durationHours") ?? 24);
-        setAdmin({
-          room: String(snap.get("roomName") || ""),
-          gift: String(snap.get("giftName") || ""),
-          start,
-          end: start && hours > 0 ? Timestamp.fromMillis(start.toMillis() + hours * 3_600_000) : null,
-        });
-      },
-      () => setAdmin(null)
-    );
+    // The room / time / prizes: the owner reads gift_contest_admin; everyone else the
+    // public copy the owner saves on gift_contest (2026-12-16 — before, only miGlife saw
+    // the standings).
+    const readAdmin = (get: (k: string) => unknown, listField: string, problem: string) => {
+      const date = String(get("startDate") || "");
+      const hour = Number(get("startHour") || 0);
+      const minute = Number(get("startMinute") || 0);
+      const start = dhaka(date, hour, minute);
+      const hours = Number(get("durationHours") ?? 24);
+      const room = String(get("roomName") || "");
+      const gift = String(get("giftName") || "");
+      setAdmin({
+        room,
+        gift,
+        start,
+        end: start && hours > 0 ? Timestamp.fromMillis(start.toMillis() + hours * 3_600_000) : null,
+        values: { name: String(get("contestName") || ""), startDate: date, hour, minute, hours: hours || 24, room, gift, prizes: prizesOf(get, listField) },
+        problem,
+        paid: get("prizesDistributed") === true || get("paid") === true,
+        paidTotal: Number(get("paidTotal") || 0),
+      });
+    };
+    const offPublic = canEdit
+      ? () => {}
+      : onSnapshot(doc(db, "app_settings", "gift_contest"), (snap) => readAdmin((k) => snap.get(k), "placePrizes", ""), () => {});
+    const offAdmin = canEdit
+      ? onSnapshot(
+          doc(db, "app_settings", "gift_contest_admin"),
+          (snap) => readAdmin((k) => snap.get(k), "prizes", String(snap.get("payoutProblem") || "")),
+          () => setAdmin(null)
+        )
+      : () => {};
     return () => {
       off();
+      offPublic();
       offAdmin();
     };
-  }, [ready]);
+  }, [ready, canEdit]);
 
   useEffect(() => {
     if (!admin?.room) return;
@@ -192,7 +139,7 @@ export default function GiftContestPage() {
       .then((snap) => {
         const counts = new Map<string, number>();
         snap.docs.forEach((d) => {
-          if (admin.gift && d.get("giftName") !== admin.gift) return;
+          if (admin.gift && String(d.get("giftName") || "").trim().toLowerCase() !== admin.gift.trim().toLowerCase()) return;
           const from = String(d.get("fromUsername") || "").trim();
           if (from) counts.set(from, (counts.get(from) || 0) + Math.max(1, Number(d.get("count") || 1))); // 🔥 a combo counts ×N
         });
@@ -259,63 +206,25 @@ export default function GiftContestPage() {
           </div>
 
           {canEdit && (
-            <div className="mb-3">
-              {!editOpen ? (
-                <button type="button" onClick={openEdit} className="rounded-full bg-white/15 px-4 py-2 text-[13px] font-black">
-                  ✏️ Prize, rules &amp; time
-                </button>
-              ) : (
-                <div className="grid gap-2 rounded-[20px] border border-white/20 bg-white/[.08] p-3 text-[13px]">
-                  <p className="font-black text-[#FFD34D]">👑 Gift Contest settings</p>
-                  <label className="flex items-center gap-2 font-bold">
-                    <input type="checkbox" checked={eActive} onChange={(e) => setEActive(e.target.checked)} /> Contest is live
-                  </label>
-                  <label className="grid gap-1 text-[12px] font-bold">Room
-                    <select value={eRoom} onChange={(e) => setERoom(e.target.value)} className={selectClass}>
-                      <option value="">Choose a room</option>
-                      {roomOptions.map((r) => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-[12px] font-bold">Gift
-                    <select value={eGift} onChange={(e) => setEGift(e.target.value)} className={selectClass}>
-                      <option value="">Choose a gift</option>
-                      {giftOptions.map((g) => <option key={g} value={g}>{g}</option>)}
-                    </select>
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="grid gap-1 text-[12px] font-bold">Date
-                      <input type="date" value={eDate} onChange={(e) => setEDate(e.target.value)} className={selectClass} />
-                    </label>
-                    <label className="grid gap-1 text-[12px] font-bold">Lasts (hours)
-                      <select value={eHours} onChange={(e) => setEHours(e.target.value)} className={selectClass}>
-                        {hoursOptions.map((h) => <option key={h} value={h}>{h} hours</option>)}
-                      </select>
-                    </label>
-                    <label className="grid gap-1 text-[12px] font-bold">Start hour
-                      <select value={eHour} onChange={(e) => setEHour(e.target.value)} className={selectClass}>
-                        {hourOptions.map((h) => <option key={h} value={h}>{h.padStart(2, "0")}</option>)}
-                      </select>
-                    </label>
-                    <label className="grid gap-1 text-[12px] font-bold">Start minute
-                      <select value={eMinute} onChange={(e) => setEMinute(e.target.value)} className={selectClass}>
-                        {minuteOptions.map((m) => <option key={m} value={m}>{m.padStart(2, "0")}</option>)}
-                      </select>
-                    </label>
-                  </div>
-                  <textarea value={ePrize} onChange={(e) => setEPrize(e.target.value)} rows={2} placeholder="Prize" className="rounded-xl bg-white/15 px-3 py-2 text-white outline-none placeholder:text-white/60" />
-                  <textarea value={eRules} onChange={(e) => setERules(e.target.value)} rows={3} placeholder="Rules" className="rounded-xl bg-white/15 px-3 py-2 text-white outline-none placeholder:text-white/60" />
-                  <div className="flex gap-2">
-                    <button type="button" disabled={saving} onClick={saveContest} className="rounded-full bg-[#FFD34D] px-4 py-2 font-black text-[#3A1A2B] disabled:opacity-50">
-                      {saving ? "Saving…" : "Save"}
-                    </button>
-                    <button type="button" onClick={() => setEditOpen(false)} className="rounded-full bg-white/15 px-4 py-2 font-black">
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-              {saveMsg && <p className="mt-2 text-[13px] font-bold">{saveMsg}</p>}
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => setOpen("rules")} className="rounded-full bg-[#FFD36E26] px-3 py-1.5 text-[12px] font-extrabold text-[#FFD36E]">
+                ✏️ Prize &amp; rules
+              </button>
+              <button type="button" onClick={() => setOpen("admin")} className="rounded-full bg-[#FFD36E26] px-3 py-1.5 text-[12px] font-extrabold text-[#FFD36E]">
+                👑 Admin
+              </button>
+              {admin?.problem && <p className="w-full text-[12.5px] font-bold text-[#FFD27A]">⚠️ {admin.problem}</p>}
             </div>
+          )}
+          {open === "rules" && <RulesDialog active={active} prize={prize} rules={rules} user={username || ""} onClose={() => setOpen("")} />}
+          {open === "admin" && (
+            <ContestAdminDialog
+              initial={admin?.values || { name: "", startDate: "", hour: 20, minute: 0, hours: 24, room: "", gift: "", prizes: [0, 0, 0] }}
+              rooms={roomOptions}
+              rulesText={rules}
+              user={username || ""}
+              onClose={() => setOpen("")}
+            />
           )}
 
           {!loaded ? (
@@ -385,6 +294,19 @@ export default function GiftContestPage() {
                   <p className="mt-1 text-[11px] font-bold text-white/70">Prizes by place</p>
                   <p className="mt-1 whitespace-pre-wrap text-[13px] leading-5">{prize}</p>
                 </div>
+              )}
+              <PrizePlaces prizes={admin?.values.prizes || []} leaders={list.map((r) => r.name)} />
+              {/* 💰 miGlife pays the winners (from the house) once the contest has ended */}
+              {username?.trim().toLowerCase() === "miglife" && admin?.room && (
+                <PayButton
+                  paid={admin.paid}
+                  paidTotal={admin.paidTotal}
+                  ended={endMs !== null && now >= endMs}
+                  preview={list
+                    .slice(0, admin.values.prizes.length)
+                    .map((r, i) => [r.name, admin.values.prizes[i] || 0] as [string, number])
+                    .filter(([, p]) => p > 0)}
+                />
               )}
               {rules && (
                 <div className="mt-2.5 rounded-[18px] border border-white/10 bg-white/[.06] p-3">
