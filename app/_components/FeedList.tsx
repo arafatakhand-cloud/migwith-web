@@ -143,7 +143,7 @@ const ROLE_DOTS: Record<string, [string, string, string, string]> = {
   superadmin: ["👑", "#FDE68A", "#F59E0B", "#B45309"],
   admin: ["A", "#FCD34D", "#F59E0B", "#B45309"],
   staff: ["S", "#4ADE80", "#16A34A", "#15803D"],
-  merchant: ["M", "#C084FC", "#9333EA", "#6B21A8"],
+  merchant: ["MR", "#C084FC", "#9333EA", "#6B21A8"],
   mentor: ["MT", "#F87171", "#DC2626", "#991B1B"],
   country_representative: ["CR", "#D6A15E", "#9E6011", "#6B3F0A"],
   executive_board: ["E", "#F9A8D4", "#DB2777", "#9D174D"],
