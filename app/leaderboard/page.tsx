@@ -38,6 +38,11 @@ const RANKINGS: Ranking[] = [
 const ALL_GAMES_LINE = "Cricket, Teen Patti, Ludo, MIG Royale, 29, LowCard and Luxury";
 
 const PERIODS = ["Today", "Yesterday", "This Week", "This Month"];
+// 🏆 design A: each board's own colour (strong enough for white writing), same as the app
+const BOARD_COLOR: Record<string, string> = {
+  cricket: "#16A34A", teenpatti: "#DC2626", ludo: "#2563EB", royale: "#7C3AED", twentynine: "#0F766E",
+  lowcard: "#EA580C", luxury: "#B8860B", gift_sent: "#DB2777", gift_received: "#C026D3", level: "#CA8A04",
+};
 
 type Row = { name: string; score: string; position: number; photoUrl: string; value: number };
 
@@ -243,22 +248,70 @@ export default function LeaderboardPage() {
 
             {!picked ? (
               /* the boards */
-              <div className="grid gap-2.5 md:grid-cols-2">
-                {RANKINGS.map((r) => (
-                  <PastelCard
-                    key={r.id}
-                    icon={r.icon}
-                    title={r.title}
-                    subtitle={r.id === "level" ? "All time" : r.id === "all" ? ALL_GAMES_LINE : "Today · Yesterday · Week · Month"}
-                    color={r.color}
-                    quiet
-                    onClick={() => {
-                      setRanking(r);
-                      setPeriod("Today");
-                      setPicked(true);
-                    }}
-                  />
-                ))}
+              /* 🏆 design A (miglife 2026-12-16): All Games on a bright card, then GAMES / GIFTS —
+                 each board white with its colour on the left and the period buttons (one tap
+                 opens that list). No game icons. Same as the app (LeaderBoardA.kt). */
+              <div>
+                {(() => {
+                  const open = (r: Ranking, p: string) => {
+                    setRanking(r);
+                    setPeriod(p);
+                    setPicked(true);
+                  };
+                  const all = RANKINGS.find((r) => r.id === "all")!;
+                  const board = (r: Ranking) => {
+                    const c = BOARD_COLOR[r.id] || r.color;
+                    const timedBoard = r.id !== "level";
+                    return (
+                      <div key={r.id} role="button" tabIndex={0} onClick={() => open(r, "Today")} className="flex cursor-pointer overflow-hidden rounded-[14px] bg-white shadow-[0_1px_3px_rgba(0,0,0,.08)]">
+                        <i className="w-[6px] shrink-0" style={{ background: c }} />
+                        <div className="min-w-0 px-3 py-2.5">
+                          <b className="block text-[16px] text-[#3B2416]">{r.title}</b>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {(timedBoard ? PERIODS : ["All time"]).map((p, i) => (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={(e) => (e.stopPropagation(), open(r, timedBoard ? p : "Today"))}
+                                className="rounded-full px-2.5 py-1 text-[12px] font-bold"
+                                style={i === 0 ? { background: c, color: "#fff" } : { background: "#F4EDE6", color: "#6B4A33" }}
+                              >
+                                {p.replace("This ", "")}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  };
+                  const games = RANKINGS.filter((r) => r.gameKey && r.id !== "all");
+                  const gifts = RANKINGS.filter((r) => r.gifts);
+                  const others = RANKINGS.filter((r) => !r.gameKey && !r.gifts);
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => open(all, "Today")}
+                        className="relative block w-full rounded-[18px] p-4 text-left text-white shadow-[0_6px_16px_rgba(224,96,26,.35)]"
+                        style={{ background: "linear-gradient(135deg,#F59E0B,#E0601A)" }}
+                      >
+                        <b className="block text-[19px]">{all.title}</b>
+                        <span className="block pr-6 text-[12.5px] opacity-95">{ALL_GAMES_LINE}</span>
+                        <i className="absolute right-4 top-1/2 -translate-y-1/2 text-[26px] not-italic">›</i>
+                      </button>
+                      <p className="mx-1 mb-1.5 mt-3 text-[11.5px] font-black tracking-[0.12em] text-[#9A5B2C]">GAMES</p>
+                      <div className="grid gap-2 md:grid-cols-2">{games.map(board)}</div>
+                      <p className="mx-1 mb-1.5 mt-3 text-[11.5px] font-black tracking-[0.12em] text-[#9A5B2C]">GIFTS</p>
+                      <div className="grid gap-2 md:grid-cols-2">{gifts.map(board)}</div>
+                      {others.length > 0 && (
+                        <>
+                          <p className="mx-1 mb-1.5 mt-3 text-[11.5px] font-black tracking-[0.12em] text-[#9A5B2C]">LEVEL</p>
+                          <div className="grid gap-2 md:grid-cols-2">{others.map(board)}</div>
+                        </>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <>
