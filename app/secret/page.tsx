@@ -440,6 +440,7 @@ export default function SecretPage() {
           { icon: "🌈", label: "miGlife Rainbow names", hint: "Give an ID miGlife's moving rainbow name", tint: "#E91E63", href: "/secret/rainbow-names", ok: f.can("vip") },
           { icon: "🎨", label: "Role & Style colours", hint: "ID colour of each role and Style Studio colour", tint: "#0088A8", href: "/secret/colors", ok: f.isMigwith },
           { icon: "🎁", label: "Voucher", hint: "Coins in each box · winners · how often", tint: "#DB2777", href: "/secret/voucher", ok: f.isMigwith },
+          { icon: "🧑‍🏫", label: "Mentor Trail", hint: "Which Mentor got how much trail, by day", tint: "#C2410C", href: "/secret/mentor-trail", ok: f.isMigwith },
         ],
       ],
       [
