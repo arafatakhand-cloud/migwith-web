@@ -6,6 +6,7 @@ import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from 
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import type { RoomInfo } from "../../lib/roomModeration";
+import { findAppStaffNames, PRIVATE_ROOM_NO_STAFF_MOD } from "../../lib/roomModeration";
 
 // ℹ️ Room Info (the app's PrivateRoomInfoScreen): everyone can read it and open
 // the edit mode (✎); only people allowed to update the room get their change
@@ -315,6 +316,15 @@ export function RoomInfoPage({
       updates.moderators = Array.from(new Set(draft.mods.map(lc).filter((k) => k && !supers.includes(k)))).slice(0, 20);
       // Only the owner (or an app admin) may change the Super Mod list.
       if (perms.canAssignSuperMod) updates.superMods = supers;
+      // 🛡️ names newly added to the lists can't be app Admin or Staff
+      const before = new Set([...info.moderators, ...info.superMods].map(lc));
+      const added = Array.from(new Set([...(updates.moderators as string[]), ...((updates.superMods as string[]) || [])])).filter((k) => !before.has(k));
+      const staff = added.length ? await findAppStaffNames(added) : [];
+      if (staff.length) {
+        updates.moderators = (updates.moderators as string[]).filter((k) => !staff.includes(k));
+        if (updates.superMods) updates.superMods = (updates.superMods as string[]).filter((k) => !staff.includes(k));
+        onNote(`${roomName}: ${staff.join(", ")} — ${PRIVATE_ROOM_NO_STAFF_MOD}`);
+      }
     } else {
       // A public room may have no document yet; the rules want its name then.
       updates.name = roomName;

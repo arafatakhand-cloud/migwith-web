@@ -433,3 +433,12 @@ export function nameColorWithoutLucky(name: string): string {
   return colorFor(name, p ? { ...p, luckyUntil: 0 } : undefined);
 }
 
+
+
+/** 🎨 2026-12-16 (miglife): a bought name colour (Mentor, Merchant, Style Studio) — a private
+ * room's Owner / Super Mod / Mod colour never replaces it. */
+export function keepsBoughtColor(name: string): boolean {
+  const p = cache.get(String(name || "").trim().toLowerCase());
+  if (!p) return false;
+  return !!p.shopColor || p.role === "mentor" || p.role === "merchant";
+}

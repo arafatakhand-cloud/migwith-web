@@ -394,6 +394,37 @@ export async function setEntryLevel(ctx: ModContext, level: number) {
   }
 }
 
+// 🛡️ 2026-12-16 (miglife): in a private room, Admin and Staff can't be made Mod or Super Mod.
+export const PRIVATE_ROOM_NO_STAFF_MOD = "Admin and Staff can't be made Mod or Super Mod in a private room.";
+
+function staffLabelOf(d: DocumentData | undefined): "Admin" | "Staff" | null {
+  if (!d) return null;
+  const all = [d.role, ...(Array.isArray(d.roles) ? d.roles : [])].map(normRole);
+  if (all.some((r) => r === "admin" || r === "administrator" || r === "superadmin")) return "Admin";
+  if (all.includes("staff")) return "Staff";
+  return null;
+}
+
+/** "Admin" / "Staff" for an app Admin or Staff (by uid), else null. */
+export async function appStaffLabel(uid: string): Promise<"Admin" | "Staff" | null> {
+  if (!uid) return null;
+  const snap = await getDoc(doc(db, "profiles", uid)).catch(() => null);
+  return staffLabelOf(snap?.data());
+}
+
+/** Which of these (lowercase) usernames are app Admin or Staff. */
+export async function findAppStaffNames(names: string[]): Promise<string[]> {
+  const out = new Set<string>();
+  for (let i = 0; i < names.length; i += 10) {
+    const chunk = names.slice(i, i + 10);
+    const snap = await getDocs(query(collection(db, "profiles"), where("usernameLower", "in", chunk))).catch(() => null);
+    snap?.docs.forEach((d) => {
+      if (staffLabelOf(d.data())) out.add(String(d.get("usernameLower") || d.get("username") || "").trim().toLowerCase());
+    });
+  }
+  return names.filter((n) => out.has(n));
+}
+
 export async function setModerator(ctx: ModContext, name: string, add: boolean) {
   if (!ctx.perms.isUserRoom) return ctx.note(`${ctx.roomName}: Room mods exist only in private rooms.`);
   if (!ctx.perms.canManagePrivate) return ctx.note(`${ctx.roomName}: Only the room owner or a Super Mod can do that.`);
@@ -405,6 +436,10 @@ export async function setModerator(ctx: ModContext, name: string, add: boolean) 
   if (next.length > 20) return ctx.note(`${ctx.roomName}: A room can have at most 20 moderators.`);
   const target = await lookup(ctx, name).catch(() => null);
   if (!target) return ctx.note(`${ctx.roomName}: User not found: ${name.trim()}`);
+  if (add) {
+    const staff = await appStaffLabel(target.uid);
+    if (staff) return ctx.note(`${ctx.roomName}: ${target.username} is ${staff}. ${PRIVATE_ROOM_NO_STAFF_MOD}`);
+  }
   try {
     await updateDoc(doc(db, "rooms", ctx.roomName), {
       moderators: next,
@@ -430,6 +465,10 @@ export async function setSuperMod(ctx: ModContext, name: string, add: boolean) {
   const mods = add ? ctx.room.moderators.filter((m) => m !== k) : ctx.room.moderators;
   const target = await lookup(ctx, name).catch(() => null);
   if (!target) return ctx.note(`${ctx.roomName}: User not found: ${name.trim()}`);
+  if (add) {
+    const staff = await appStaffLabel(target.uid);
+    if (staff) return ctx.note(`${ctx.roomName}: ${target.username} is ${staff}. ${PRIVATE_ROOM_NO_STAFF_MOD}`);
+  }
   try {
     await updateDoc(doc(db, "rooms", ctx.roomName), {
       superMods: supers,

@@ -69,7 +69,7 @@ import {
   removeOpenRoom,
 } from "../../../lib/openRooms";
 import { readRoomSession, writeRoomSession, type SessionMessage } from "../../../lib/roomSession";
-import { cachedRoleOf, luckyColorOf, nameColorWithoutLucky, noteLuckyAnnouncements, supporterTeamOf, useSenderColors } from "../../../lib/senderColors";
+import { cachedRoleOf, keepsBoughtColor, luckyColorOf, nameColorWithoutLucky, noteLuckyAnnouncements, supporterTeamOf, useSenderColors } from "../../../lib/senderColors";
 import { SupporterBadge } from "../../_components/SupporterBadge";
 import { openReport } from "../../_components/ReportDialog";
 import { PageShell } from "../../_components/PageShell";
@@ -1653,6 +1653,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   };
   const roomRoleColor = (name: string, atMs?: number): string => {
     const k = String(name || "").trim().toLowerCase();
+    // 🎨 bought colours (Mentor, Merchant, Style Studio) stay, also as Owner / Super Mod / Mod
+    if (keepsBoughtColor(k)) return colorOf(name, atMs);
     if (roomInfo.ownerUid) {
       if (roomInfo.ownerName && k === roomInfo.ownerName.toLowerCase()) return "#B45309";
       const past = atMs !== undefined ? roleAtMs(k, atMs) : null;
