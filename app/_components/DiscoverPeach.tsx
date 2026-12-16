@@ -20,7 +20,8 @@ export type DItem = { title: string; subtitle: string; href: string; icon: strin
 const PLAY = ["Daily Spin", "Play Zone"];
 const CONTESTS = ["Luxury Festival", "Gift Contest", "Combo King", "Ludo Contest", "Game Contest", "Lucky User"];
 // 2026-12-09: Season Pass and Daily Missions removed (miglife)
-const PROGRESS = ["Leader Board", "Verification & VIP"];
+// 2026-12-16: Leader Board left out of Discover (miglife) — it is in the menu
+const PROGRESS = ["Verification & VIP"];
 const SHOP = ["Gift Gallery", "VIP Subscription", "Style Studio", "Entry Effects", "Music Library", "Sticker Store", "FeelMig", "SoundMig", "Supporters Badge"];
 const COMMUNITY = ["Announcements", "Feed", "Community", "miGlife Partner"];
 const LIVE = new Set(["Luxury Festival", "Gift Contest", "Combo King", "Ludo Contest", "Game Contest", "Lucky User"]);
@@ -31,10 +32,6 @@ const TILE: Record<string, string> = {
   "Style Studio": "#1E88A8", "Entry Effects": "#EA6A2A", "Music Library": "#7B4FD6", "Sticker Store": "#2E9E4F",
   FeelMig: "#2F6FD6", SoundMig: "#128A6A", "Supporters Badge": "#3A3A3A", Announcements: "#2F6FD6", Feed: "#2F6FD6",
   Community: "#6B2FA0", "miGlife Partner": "#3F4FB8", "Verification & VIP": "#1D9BF0",
-};
-const SHORT: Record<string, string> = {
-  "Daily Spin": "Spin every day", "Play Zone": "Ludo, Lowcard & more", "Luxury Festival": "Top Players by Spend",
-  "Gift Contest": "Top Gifters", "Ludo Contest": "Top Ludo winners", "Game Contest": "Top game winners", "Lucky User": "Every 3 hrs · top chatter", "Combo King": "Today's top Super Combo",
 };
 
 function colors(dark: boolean) {
@@ -70,7 +67,7 @@ export function DiscoverPeach({ items }: { items: DItem[] }) {
       .catch(() => {});
   }, []);
   const pick = (names: string[]) => names.map((n) => items.find((i) => i.title === n)).filter(Boolean) as DItem[];
-  const used = new Set([...PLAY, ...CONTESTS, ...PROGRESS, ...SHOP, ...COMMUNITY]);
+  const used = new Set([...PLAY, ...CONTESTS, ...PROGRESS, ...SHOP, ...COMMUNITY, "Leader Board"]);
   return (
     <div className="min-h-dvh pb-8" style={{ background: c.bg }}>
       <div className="flex items-center gap-3 px-4 pb-[18px] pt-4" style={{ background: c.top, borderRadius: "0 0 28px 28px" }}>
@@ -80,17 +77,19 @@ export function DiscoverPeach({ items }: { items: DItem[] }) {
         <p className="text-[24px] font-black" style={{ color: c.ink }}>Discover</p>
       </div>
       <div className="mx-auto max-w-2xl">
-        <div className="flex gap-2 px-4 pt-3">
-          <Stat c={c} label="Coins" value={coins} href="/wallet" />
-          <Stat c={c} label="Points" value={points} href="/verify-vip" />
-          <Stat c={c} label="Rank" value={rank} href="/verify-vip" />
+        {/* 🧭 B, one column (miglife 2026-12-16): the three numbers in one slim strip, then every
+            section as one white card with rows (icon · name · LIVE · ›), like the side menu */}
+        <div className="mx-4 mt-3 flex overflow-hidden rounded-[14px] py-2" style={{ background: c.card, boxShadow: c.shadow }}>
+          <Stat c={c} label="Coins" value={coins ? `🪙 ${coins}` : null} href="/wallet" />
+          <Stat c={c} label="Points" value={points ? `⭐ ${points}` : null} href="/verify-vip" />
+          <Stat c={c} label="Rank" value={rank ? `🏅 ${rank}` : null} href="/verify-vip" />
         </div>
-        <CardGrid c={c} title="PLAY" items={pick(PLAY)} />
-        <CardGrid c={c} title="CONTESTS" items={pick(CONTESTS)} />
-        <IconGrid c={c} title="PROGRESS" items={pick(PROGRESS)} cols={2} />
-        <IconGrid c={c} title="SHOP" items={pick(SHOP)} cols={4} />
-        <IconGrid c={c} title="COMMUNITY" items={pick(COMMUNITY)} cols={4} />
-        <IconGrid c={c} title="MORE" items={items.filter((i) => !used.has(i.title))} cols={4} />
+        <ListCard c={c} title="PLAY" items={pick(PLAY)} />
+        <ListCard c={c} title="CONTESTS" items={pick(CONTESTS)} />
+        <ListCard c={c} title="PROGRESS" items={pick(PROGRESS)} />
+        <ListCard c={c} title="SHOP" items={pick(SHOP)} />
+        <ListCard c={c} title="COMMUNITY" items={pick(COMMUNITY)} />
+        <ListCard c={c} title="MORE" items={items.filter((i) => !used.has(i.title))} />
       </div>
     </div>
   );
@@ -104,16 +103,36 @@ function fmtCoins(n: number) {
 
 function Stat({ c, label, value, href }: { c: C; label: string; value: string | null; href: string }) {
   return (
-    <Link href={href} className="min-w-0 flex-1 rounded-2xl px-3 py-[9px]" style={{ background: c.card, boxShadow: c.shadow }}>
-      <p className="truncate text-[12px]" style={{ color: c.muted }}>{label}</p>
-      <p className="truncate text-[19px] font-bold" style={{ color: c.ink }}>{value ?? "—"}</p>
+    <Link href={href} className="min-w-0 flex-1 border-l px-3 first:border-l-0" style={{ borderColor: "rgba(200,112,48,.18)" }}>
+      <p className="truncate text-[11px]" style={{ color: c.muted }}>{label}</p>
+      <p className="truncate text-[16px] font-bold" style={{ color: c.ink }}>{value ?? "—"}</p>
     </Link>
   );
 }
 
-function Title({ c, text }: { c: C; text: string }) {
-  return <p className="pb-2.5 pl-[18px] pt-[18px] text-[13px] font-bold tracking-[1.5px]" style={{ color: c.muted }}>{text}</p>;
+/** 🧭 one section: a white card, one row per item (icon · name · LIVE · ›) */
+function ListCard({ c, title, items }: { c: C; title: string; items: DItem[] }) {
+  if (!items.length) return null;
+  return (
+    <>
+      <p className="pb-1.5 pl-5 pt-3 text-[11.5px] font-bold tracking-[1.4px]" style={{ color: c.muted }}>{title}</p>
+      <div className="mx-4 overflow-hidden rounded-[16px]" style={{ background: c.card, boxShadow: c.shadow }}>
+        {items.map((f, i) => (
+          <div key={f.title}>
+            {i > 0 && <div className="ml-14 mr-3 h-px" style={{ background: "rgba(200,112,48,.14)" }} />}
+            <ItemLink item={f} className="flex h-12 w-full items-center gap-3 px-3">
+              <Square title={f.title} size={32} />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-bold" style={{ color: c.ink }}>{f.title}</span>
+              {LIVE.has(f.title) && <span className="rounded-lg bg-[#D32F2F1F] px-1.5 py-0.5 text-[10px] font-black text-[#D32F2F]">LIVE</span>}
+              <span className="text-[19px] font-bold" style={{ color: c.muted }}>›</span>
+            </ItemLink>
+          </div>
+        ))}
+      </div>
+    </>
+  );
 }
+
 
 /** an item: a link, or the Daily Spin popup */
 function ItemLink({ item, className, style, children }: { item: DItem; className: string; style?: React.CSSProperties; children: React.ReactNode }) {
@@ -123,43 +142,7 @@ function ItemLink({ item, className, style, children }: { item: DItem; className
   return <Link href={item.href} className={className} style={style}>{children}</Link>;
 }
 
-function CardGrid({ c, title, items }: { c: C; title: string; items: DItem[] }) {
-  if (!items.length) return null;
-  return (
-    <>
-      <Title c={c} text={title} />
-      <div className="grid grid-cols-2 gap-2.5 px-4">
-        {items.map((f) => (
-          <ItemLink key={f.title} item={f} className="relative flex items-center gap-2.5 rounded-[18px] py-[9px] pl-[9px] pr-[18px]" style={{ background: c.card, boxShadow: c.shadow }}>
-            <Square title={f.title} size={36} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14.5px] font-bold" style={{ color: c.ink }}>{f.title}</span>
-              <span className="block truncate text-[11.5px]" style={{ color: c.muted }}>{SHORT[f.title] || f.subtitle}</span>
-            </span>
-            {LIVE.has(f.title) && <span className="absolute right-[11px] top-[9px] h-[7px] w-[7px] rounded-full" style={{ background: "#D32F2F" }} />}
-          </ItemLink>
-        ))}
-      </div>
-    </>
-  );
-}
 
-function IconGrid({ c, title, items, cols }: { c: C; title: string; items: DItem[]; cols: number }) {
-  if (!items.length) return null;
-  return (
-    <>
-      <Title c={c} text={title} />
-      <div className="mx-4 grid gap-y-3 rounded-[22px] px-1 py-3" style={{ background: c.card, boxShadow: c.shadow, gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>
-        {items.map((f) => (
-          <ItemLink key={f.title} item={f} className="flex flex-col items-center rounded-[14px] px-0.5 py-1">
-            <Square title={f.title} size={44} />
-            <span className="mt-[7px] line-clamp-2 text-center text-[12.5px] font-medium leading-[15px]" style={{ color: c.text }}>{f.title}</span>
-          </ItemLink>
-        ))}
-      </div>
-    </>
-  );
-}
 
 function Square({ title, size }: { title: string; size: number }) {
   return (
