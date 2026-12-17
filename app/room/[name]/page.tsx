@@ -185,7 +185,7 @@ type ChatMessage = SessionMessage;
 // 🚫 the reject toasts already shown (kept across tab switches, so a tab coming back never repeats one)
 const shownRejectIds = new Set<string>();
 
-type RoomUser = { uid: string; username: string; level: number; lastSeenMs: number; parkedUntil?: number; badges?: string[] };
+type RoomUser = { uid: string; username: string; level: number; lastSeenMs: number; parkedUntil?: number; badges?: string[]; enteredMs?: number };
 
 // invisible: logged in as Invisible (users.isInvisible) — no presence doc,
 // no heartbeat, no "has entered/left". quiet: that, or Presence Status
@@ -1698,6 +1698,14 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       .sort((a, b) => a.username.localeCompare(b.username));
   }, [presence, messages, user]);
 
+  // 🕒 2026-12-16 (miglife): "Currently in this room" in the order people came in, the newest
+  // arrival last (like the app); the people lists stay A–Z.
+  const roomUsersByEntry = useMemo(() => {
+    const me = (profile?.username || "").toLowerCase();
+    const t = (u: RoomUser) => (u.enteredMs && u.enteredMs > 0 ? u.enteredMs : u.username.toLowerCase() === me ? Number.MAX_SAFE_INTEGER : 0);
+    return [...roomUsers].sort((a, b) => t(a) - t(b) || a.username.localeCompare(b.username));
+  }, [roomUsers, profile?.username]);
+
   // Keep the view pinned to the newest message unless the reader scrolled up.
   useEffect(() => {
     const el = listRef.current;
@@ -2722,7 +2730,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                 )}
                 <div className={`${infoBox} px-3.5 py-2.5 text-[16px] leading-[21px]`}>
                   <p>👫 Currently in this room:</p>
-                  {roomUsers.length > 0 && <p className={`mt-1 ${classic ? "text-[#16315F]" : "text-black"}`}>{roomUsers.map((u) => brandMiglife(u.username)).join(", ")}</p>}
+                  {roomUsersByEntry.length > 0 && <p className={`mt-1 ${classic ? "text-[#16315F]" : "text-black"}`}>{roomUsersByEntry.map((u) => brandMiglife(u.username)).join(", ")}</p>}
                 </div>
                   </>
                 ) : (
@@ -2730,7 +2738,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   <RoomInfoCards
                     manager={isMainFounderName(roomInfo.ownerName) ? MIGLIFE_DISPLAY_NAME : roomInfo.ownerName || MIGLIFE_DISPLAY_NAME}
                     description={roomDescription}
-                    people={roomUsers.map((u) => brandMiglife(u.username))}
+                    people={roomUsersByEntry.map((u) => brandMiglife(u.username))}
                     locked={
                       locked ? (
                         <p className="rounded-xl border border-[#D85A30] bg-[#4A1B0C] px-3.5 py-2.5 text-[13px] font-bold text-[#F0997B]">
@@ -4930,6 +4938,8 @@ function presenceList(docs: PresenceDoc[]) {
       username: String(d.get("username") || ""),
       level: Number(d.get("level") || 1),
       lastSeenMs: toMillis(d.get("lastSeen", { serverTimestamps: "estimate" })),
+      // 🕒 when this visit started — "Currently in this room" goes by it
+      enteredMs: toMillis(d.get("entryMarker", { serverTimestamps: "estimate" })),
       // /park (paid): the spot stays listed until parkedUntil passes, however
       // old lastSeen is — the same rule as the app's list and the server.
       parkedUntil: Number(d.get("parkedUntil") || 0),
