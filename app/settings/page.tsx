@@ -73,7 +73,7 @@ const getSecurityQuestion = httpsCallable<Record<string, never>, { hasQuestion?:
   "getSecurityQuestion"
 );
 const verifySecurityAnswer = httpsCallable<{ answer: string }, unknown>(functions, "verifySecurityAnswer");
-const setSecurityQuestion = httpsCallable<{ question: string; answer: string }, unknown>(functions, "setSecurityQuestion");
+const setSecurityQuestion = httpsCallable<{ question: string; answer: string; currentAnswer?: string }, unknown>(functions, "setSecurityQuestion");
 const submitFeedback = httpsCallable<{ message: string }, unknown>(functions, "submitFeedback");
 const submitSupportRequest = httpsCallable<{ message: string }, unknown>(functions, "submitSupportRequest");
 
@@ -592,15 +592,24 @@ function QuestionDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // 🔒 2026-12-17: changing an EXISTING question needs its current answer (the server checks it)
+  const [oldQuestion, setOldQuestion] = useState("");
+  const [current, setCurrent] = useState("");
+  useEffect(() => {
+    getSecurityQuestion({})
+      .then((r) => r.data?.hasQuestion && setOldQuestion(String(r.data.question || "")))
+      .catch(() => {});
+  }, []);
   const save = async () => {
     const q = question === "Custom question" ? custom.trim() : question;
     if (!q) return setError("Choose or write a question.");
+    if (oldQuestion && !current.trim()) return setError("Enter your current answer.");
     if (!answer.trim()) return setError("Enter an answer.");
     if (answer !== confirm) return setError("Answers do not match.");
     setBusy(true);
     setError("");
     try {
-      await setSecurityQuestion({ question: q, answer: answer.trim() });
+      await setSecurityQuestion({ question: q, answer: answer.trim(), currentAnswer: current.trim() });
       onDone();
     } catch (e: any) {
       setError(e?.message || "Could not save Security Question.");
@@ -613,6 +622,12 @@ function QuestionDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
       <p className="text-xs text-[#5B6B8C]">
         This answer will be required before you can change your password or Security PIN — pick something only you would know.
       </p>
+      {oldQuestion && (
+        <>
+          <p className="text-xs text-[#5B6B8C]">Current question: {oldQuestion}</p>
+          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current answer" disabled={busy} className={input} />
+        </>
+      )}
       <select value={question} onChange={(e) => setQuestion(e.target.value)} disabled={busy} className={input}>
         {SECURITY_QUESTIONS.map((q) => (
           <option key={q}>{q}</option>
