@@ -30,15 +30,15 @@ const LEVELS = [
   // 🎬 2026-12-17: the 7 levels are now 7 SEQUENCES (36 rounds each, characters turn,
   // the order is shuffled secretly every turn — server LB_SEQS). Same as the app.
   { n: 1, name: "Royal Gift", rtp: "RTP ~125%", win: "win ~39%", color: "#2EC27E" },
-  { n: 2, name: "Lucky Court", rtp: "RTP ~109%", win: "win ~32%", color: "#7BC74D" },
-  { n: 3, name: "Balanced", rtp: "RTP ~100%", win: "win ~28%", color: "#B7C33A" },
-  { n: 4, name: "Silver Turn", rtp: "RTP ~86%", win: "win ~24%", color: "#F2B705" },
-  { n: 5, name: "Night Guard", rtp: "RTP ~79%", win: "win ~21%", color: "#F28C28" },
-  { n: 6, name: "Iron Crown", rtp: "RTP ~68%", win: "win ~18%", color: "#E8572A" },
-  { n: 7, name: "Dragon Wall", rtp: "RTP ~62%", win: "win ~17%", color: "#C62828" },
+  { n: 2, name: "Lucky Court", rtp: "RTP ~110%", win: "win ~33%", color: "#7BC74D" },
+  { n: 3, name: "Balanced", rtp: "RTP ~100%", win: "win ~31%", color: "#B7C33A" },
+  { n: 4, name: "Silver Turn", rtp: "RTP ~86%", win: "win ~29%", color: "#F2B705" },
+  { n: 5, name: "Night Guard", rtp: "RTP ~79%", win: "win ~26%", color: "#F28C28" },
+  { n: 6, name: "Iron Crown", rtp: "RTP ~68%", win: "win ~25%", color: "#E8572A" },
+  { n: 7, name: "Dragon Wall", rtp: "RTP ~62%", win: "win ~23%", color: "#C62828" },
 ];
 const lv = (n: number | undefined) => LEVELS.find((l) => l.n === n);
-const RTP: Record<number, number> = { 1: 125, 2: 109, 3: 100, 4: 86, 5: 79, 6: 68, 7: 62 };
+const RTP: Record<number, number> = { 1: 125, 2: 110, 3: 100, 4: 86, 5: 79, 6: 68, 7: 62 };
 
 type Plan = { icon: string; name: string; hint: string; items: [number, string, string][] };
 // 📋 whole-day plans, easiest (players win most) → hardest (house wins most)
@@ -1299,12 +1299,12 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
 // ধোকা and Normal level are gone (the server ignores them too). Same as the app.
 const SEQS = [
   { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 39, color: "#16A34A" },
-  { n: 2, name: "Lucky Court", diff: "Medium Easy", rtp: 109, win: 32, color: "#65A30D" },
-  { n: 3, name: "Balanced", diff: "Normal Medium", rtp: 100, win: 28, color: "#CA8A04" },
-  { n: 4, name: "Silver Turn", diff: "Medium", rtp: 86, win: 24, color: "#D97706" },
-  { n: 5, name: "Night Guard", diff: "Medium Hard", rtp: 79, win: 21, color: "#EA580C" },
-  { n: 6, name: "Iron Crown", diff: "Hard", rtp: 68, win: 18, color: "#DC2626" },
-  { n: 7, name: "Dragon Wall", diff: "Very Hard", rtp: 62, win: 17, color: "#991B1B" },
+  { n: 2, name: "Lucky Court", diff: "Medium Easy", rtp: 110, win: 33, color: "#65A30D" },
+  { n: 3, name: "Balanced", diff: "Normal Medium", rtp: 100, win: 31, color: "#CA8A04" },
+  { n: 4, name: "Silver Turn", diff: "Medium", rtp: 86, win: 29, color: "#D97706" },
+  { n: 5, name: "Night Guard", diff: "Medium Hard", rtp: 79, win: 26, color: "#EA580C" },
+  { n: 6, name: "Iron Crown", diff: "Hard", rtp: 68, win: 25, color: "#DC2626" },
+  { n: 7, name: "Dragon Wall", diff: "Very Hard", rtp: 62, win: 23, color: "#991B1B" },
 ];
 export function LuxuryBetSequenceCard() {
   const [info, setInfo] = useState<LevelInfo>({});
