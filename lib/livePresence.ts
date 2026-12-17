@@ -52,6 +52,16 @@ export function listenPresence(room: string, cb: (docs: PresenceDoc[]) => void):
 
 export type LiveDoc = PresenceDoc;
 const CHAT_LIMIT = 200;
+const LB_ROOM = "🎰 Luxury Bet";
+
+/**
+ * 🗄️ (2026-12-17) Luxury Bet on the VPS database: one feed document — the game
+ * ("room_game:🎰 Luxury Bet") or my bets ("lb_my:<uid>", doc "my") — from the live server
+ * ONLY. Never Firestore: if the server can't be reached it keeps trying.
+ */
+export function listenLbFeed(name: string, cb: (doc: LiveDoc | null) => void): () => void {
+  return listenLive("feed", name, (docs) => cb(docs[0] || null), () => () => {}, true);
+}
 
 function createdMs(d: LiveDoc): number {
   const v = d.get("createdAt", { serverTimestamps: "estimate" }) as { toMillis?: () => number } | null;
@@ -66,7 +76,9 @@ export function listenRoomChat(room: string, max: number, cb: (docs: LiveDoc[]) 
   const msgs = collection(db, "room_messages", room, "messages");
   const firestore = () => onSnapshot(query(msgs, orderBy("createdAt", "asc"), limitToLast(max)), (s) => cb(s.docs), onError);
   const uid = auth.currentUser?.uid;
-  if (!apiFlags.liveChat || liveBroken || !uid) return firestore();
+  // 🗄️ Luxury Bet on the VPS database: its bot lines are only on the live server
+  const keep = room === LB_ROOM && apiFlags.lbOnVps;
+  if (((!apiFlags.liveChat || liveBroken) && !keep) || !uid) return firestore();
 
   let live: LiveDoc[] | null = null;
   let own: LiveDoc[] = [];
@@ -113,7 +125,8 @@ export function listenRoomChat(room: string, max: number, cb: (docs: LiveDoc[]) 
       offOwn?.();
       offOwn = null;
       return firestore();
-    }
+    },
+    keep
   );
   return () => {
     stopped = true;
@@ -134,8 +147,11 @@ export function listenRoomNewest(room: string, cb: (newest: LiveDoc | null) => v
   );
 }
 
-/** One live feed (one SSE stream) for one room; [fallback] starts the Firestore listener instead. */
-function listenLive(kind: "presence" | "chat", room: string, cb: (docs: LiveDoc[]) => void, fallback: () => () => void): () => void {
+/**
+ * One live feed (one SSE stream) for one room; [fallback] starts the Firestore listener instead.
+ * [keep]: never fall back — keep reconnecting (Luxury Bet on the VPS database).
+ */
+function listenLive(kind: "presence" | "chat" | "feed", room: string, cb: (docs: LiveDoc[]) => void, fallback: () => () => void, keep = false): () => void {
   const firestore = fallback;
 
   let stopped = false;
@@ -145,6 +161,10 @@ function listenLive(kind: "presence" | "chat", room: string, cb: (docs: LiveDoc[
   const docs = new Map<string, Record<string, unknown>>();
   const emit = () => cb([...docs].map(([id, d]) => liveDoc(id, d)));
   const fallBack = () => {
+    if (keep) {
+      ctrl?.abort(); // ask again (below), never Firestore
+      return;
+    }
     if (stopped || fs) return;
     ctrl?.abort();
     fs = firestore();
@@ -210,12 +230,12 @@ function listenLive(kind: "presence" | "chat", room: string, cb: (docs: LiveDoc[
       }
       if (stopped || fs) return;
       failures = got ? 0 : failures + 1;
-      if (failures >= 3) {
+      if (failures >= 3 && !keep) {
         liveBroken = true;
         fallBack();
         return;
       }
-      await new Promise((res) => setTimeout(res, 1000 + 2000 * failures));
+      await new Promise((res) => setTimeout(res, Math.min(15000, 1000 + 2000 * failures)));
     }
   })();
 

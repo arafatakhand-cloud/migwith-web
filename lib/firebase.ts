@@ -59,7 +59,15 @@ export const functions = getFunctions(app, "asia-south1");
 // The Firebase SDK reads `customDomain` on every call, so switching needs no reload.
 export const API_VPS_URL = "https://api.miglife.app";
 /** Live switches from app_settings/api (read once for the whole site). */
-export const apiFlags = { useVps: false, livePresence: false, liveChat: false, liveOnline: false };
+export const apiFlags = { useVps: false, livePresence: false, liveChat: false, liveOnline: false, lbOnVps: false };
+// 🗄️ 2026-12-17: pages that must react when a flag changes (Luxury Bet on the VPS database)
+const apiFlagSubs = new Set<() => void>();
+export function onApiFlags(cb: () => void): () => void {
+  apiFlagSubs.add(cb);
+  return () => {
+    apiFlagSubs.delete(cb);
+  };
+}
 if (typeof window !== "undefined") {
   onSnapshot(
     doc(db, "app_settings", "api"),
@@ -70,7 +78,10 @@ if (typeof window !== "undefined") {
       apiFlags.liveChat = apiFlags.useVps && s.get("liveChat") === true;
       // 🟢 2026-12-04: the online heartbeat through the server's memory (lib/liveOnline.ts)
       apiFlags.liveOnline = apiFlags.useVps && s.get("liveOnline") === true;
+      // 🗄️ step 2a: Luxury Bet runs on the VPS database → only the live server has it (never Firestore)
+      apiFlags.lbOnVps = s.get("lbOnVps") === true;
       (functions as unknown as { customDomain: string | null }).customDomain = apiFlags.useVps ? API_VPS_URL : null;
+      apiFlagSubs.forEach((f) => f());
     },
     () => {}
   );

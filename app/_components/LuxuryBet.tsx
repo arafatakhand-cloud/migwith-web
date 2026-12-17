@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "../../lib/firebase";
+import { apiFlags, db, functions, onApiFlags } from "../../lib/firebase";
+import { listenLbFeed } from "../../lib/livePresence";
 import { LbStyleDialog, lbBoxStyle, lbSkinNow, lbIsGlass, lbTileFace, lbChipFace, lbValueColor, lbHasShine } from "./LuxuryBot";
 import { LB_KINDS, useInventory } from "./StyleShop";
 import { useRememberedAmount } from "../../lib/amountMemory";
@@ -144,10 +145,18 @@ export function useLuxuryBet(
   const noteRef = useRef(note);
   noteRef.current = note;
 
+  // 🗄️ (2026-12-17) Luxury Bet on the VPS database (app_settings/api.lbOnVps): the game and
+  // my bets come only from the live server (never Firestore, which keeps an idle copy)
+  const [onVps, setOnVps] = useState(apiFlags.lbOnVps);
+  useEffect(() => onApiFlags(() => setOnVps(apiFlags.lbOnVps)), []);
+  const roundRef = useRef(0);
+  roundRef.current = round;
+  const liveMine = useRef<{ round: number; bets: Record<string, number> } | null>(null);
+
   // Live game document (written only by the server).
   useEffect(() => {
     if (!enabled || !uid) return;
-    return onSnapshot(doc(db, "room_game", LUXURY_BET_ROOM), (snap) => {
+    const apply = (snap: { get: (k: string) => unknown }) => {
       setRunning(snap.get("gameRunning") === true);
       setPhase(String(snap.get("phase") || "IDLE"));
       setPhaseEndsAt(Number(snap.get("phaseEndsAt") || 0));
@@ -158,8 +167,26 @@ export function useLuxuryBet(
       if (g >= 500 && g <= 2000) rules.current.gap = g + 30;
       const c = Number(r.roundCap);
       if (Number.isFinite(c) && c >= 0 && r.roundCap !== undefined) rules.current.cap = c;
+    };
+    if (onVps) return listenLbFeed(`room_game:${LUXURY_BET_ROOM}`, (d) => d && apply(d));
+    return onSnapshot(doc(db, "room_game", LUXURY_BET_ROOM), apply);
+  }, [enabled, uid, onVps]);
+
+  // 🗄️ my bets from the live server (one watch for the visit; doc "my" = the round now running)
+  useEffect(() => {
+    if (!enabled || !uid || !onVps) return;
+    const off = listenLbFeed(`lb_my:${uid}`, (d) => {
+      if (!d) return;
+      const r = Number(d.get("roundNumber") || 0);
+      const bets = ((d.get("bets") || {}) as Record<string, number>) ?? {};
+      liveMine.current = { round: r, bets };
+      if (r === roundRef.current) setMyBets(bets);
     });
-  }, [enabled, uid]);
+    return () => {
+      off();
+      liveMine.current = null;
+    };
+  }, [enabled, uid, onVps]);
 
   // ⚡ Keep the server functions awake so ▶ / bets / the result never wait for
   // a cold start: between rounds the ▶ one, during a round the bet + result
@@ -184,11 +211,16 @@ export function useLuxuryBet(
     setMyBets({});
     setLastBet(null);
     if (!enabled || !uid || round <= 0) return;
+    if (onVps) {
+      const m = liveMine.current;
+      if (m && m.round === round) setMyBets(m.bets);
+      return;
+    }
     return onSnapshot(doc(db, "room_game", LUXURY_BET_ROOM, "lb_bets", `${round}_${uid}`), (snap) => {
       if (!snap.exists()) return;
       setMyBets(((snap.get("bets") || {}) as Record<string, number>) ?? {});
     });
-  }, [enabled, uid, round]);
+  }, [enabled, uid, round, onVps]);
 
   // Countdown, and "the timer ran out → ask the server to close the round".
   // The server decides; asking twice (or from many phones) is harmless.
