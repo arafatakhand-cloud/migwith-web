@@ -126,6 +126,8 @@ export function useLuxuryBet(
   // the same count, read at once (a fast second tap must not wait for a re-render)
   const inFlightRef = useRef(0);
   const waitingTaps = useRef(0);
+  // 🧹 bumped on a real error (no coins …): every tap still waiting is dropped (like the app)
+  const tapGen = useRef(0);
   // ⚙️ the phone waits 30 ms more than the server's time between bids; cap 0 = no limit
   const rules = useRef({ gap: 850, cap: 0 });
   const [lastBet, setLastBet] = useState<{ character: string; amount: number } | null>(null);
@@ -136,7 +138,7 @@ export function useLuxuryBet(
   const [doubling, setDoubling] = useState(false);
   const doublingRef = useRef(false);
   const doubleDoneAt = useRef(0);
-  const betLatest = useRef<((character: string, amount: number, typedTries?: number) => void) | null>(null);
+  const betLatest = useRef<((character: string, amount: number, typedTries?: number, queued?: boolean) => void) | null>(null);
   const endsAtRef = useRef(0);
   endsAtRef.current = phaseEndsAt;
   const noteRef = useRef(note);
@@ -220,7 +222,10 @@ export function useLuxuryBet(
       .finally(() => setStarting(false));
   };
 
-  const bet = (character: string, amount: number, typedTries = 0) => {
+  const bet = (character: string, amount: number, typedTries = 0, queued = false) => {
+    // 🐞 2026-12-17 (miglife: "taps pile up and keep falling in later"): a waiting tap leaves
+    // the count of waiting taps the moment its turn comes, so there are never more than 3.
+    if (queued) waitingTaps.current = Math.max(0, waitingTaps.current - 1);
     // 🙈 2026-12-08 (like the app, miglife: "hide Betting is closed / Max 500,000"): a TAP
     // on a tile never writes these lines any more — it simply does nothing. Only a typed
     // "!b" command still gets the reason.
@@ -261,14 +266,19 @@ export function useLuxuryBet(
       const wait = Math.max(250, rules.current.gap + 50 - (t - lastBetSentAt.current));
       if (typedTries > 0) {
         setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
-      } else if (typedTries < -1) {
-        // a waiting tap (negative = silent, like a tap): try again a moment later
-        setTimeout(() => betLatest.current?.(character, amount, typedTries + 1), wait);
-      } else if (typedTries === 0 && !doublingRef.current && waitingTaps.current < 3) {
+      } else if (!typed) {
+        // a TAP: at most 3 waiting (like the app) — more taps meanwhile are ignored; a tap
+        // that waited ~10 s without its turn is dropped; a real error drops them all (tapGen)
+        if (!queued && (doublingRef.current || waitingTaps.current >= 3)) return;
+        if (typedTries <= -12) return;
         waitingTaps.current += 1;
+        const gen = tapGen.current;
         setTimeout(() => {
-          waitingTaps.current = Math.max(0, waitingTaps.current - 1);
-          betLatest.current?.(character, amount, -8);
+          if (gen !== tapGen.current) {
+            waitingTaps.current = Math.max(0, waitingTaps.current - 1);
+            return;
+          }
+          betLatest.current?.(character, amount, typedTries - 1, true);
         }, wait);
       }
       return;
@@ -293,6 +303,10 @@ export function useLuxuryBet(
       .catch((e: any) => {
         // "Betting too fast" is never shown: nothing was charged for that tap.
         if (String(e?.code || "").includes("resource-exhausted")) return;
+        // a real error (no coins, betting closed …): the taps still waiting are dropped,
+        // so "Insufficient coins" is said once, not again for every waiting tap
+        tapGen.current += 1;
+        waitingTaps.current = 0;
         noteRef.current(`${LB_BOT}: ${e?.message || "Bet failed."}`);
       })
       .finally(() => {
