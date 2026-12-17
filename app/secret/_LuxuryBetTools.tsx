@@ -20,20 +20,25 @@ type LevelInfo = {
   dhokaRound?: number;
   dhokaPayout?: number;
   schedules?: Schedule[];
+  // 🎬 sequences: where the running one is, and its next rounds (miGlife only)
+  seqPos?: number;
+  seqNext?: { round: number; level: number; result: { character: string; multiplier: number }[] }[];
 };
 const levelCall = httpsCallable<Record<string, unknown>, LevelInfo>(functions, "founderLuxuryBetLevel");
 
 const LEVELS = [
-  { n: 1, name: "Easy", rtp: "RTP ~135%", win: "win ~38%", color: "#2EC27E" },
-  { n: 2, name: "Medium Easy", rtp: "RTP ~119%", win: "win ~35%", color: "#7BC74D" },
-  { n: 3, name: "Normal Medium", rtp: "RTP ~110%", win: "win ~31%", color: "#B7C33A" },
-  { n: 4, name: "Medium", rtp: "RTP ~99%", win: "win ~27%", color: "#F2B705" },
-  { n: 5, name: "Medium Hard", rtp: "RTP ~90%", win: "win ~22%", color: "#F28C28" },
-  { n: 6, name: "Hard", rtp: "RTP ~74%", win: "win ~22%", color: "#E8572A" },
-  { n: 7, name: "Very Hard", rtp: "RTP ~60%", win: "win ~17%", color: "#C62828" },
+  // 🎬 2026-12-17: the 7 levels are now 7 SEQUENCES (36 rounds each, characters turn,
+  // the order is shuffled secretly every turn — server LB_SEQS). Same as the app.
+  { n: 1, name: "Royal Gift", rtp: "RTP ~125%", win: "win ~39%", color: "#2EC27E" },
+  { n: 2, name: "Lucky Court", rtp: "RTP ~109%", win: "win ~32%", color: "#7BC74D" },
+  { n: 3, name: "Balanced", rtp: "RTP ~100%", win: "win ~28%", color: "#B7C33A" },
+  { n: 4, name: "Silver Turn", rtp: "RTP ~86%", win: "win ~24%", color: "#F2B705" },
+  { n: 5, name: "Night Guard", rtp: "RTP ~79%", win: "win ~21%", color: "#F28C28" },
+  { n: 6, name: "Iron Crown", rtp: "RTP ~68%", win: "win ~18%", color: "#E8572A" },
+  { n: 7, name: "Dragon Wall", rtp: "RTP ~62%", win: "win ~17%", color: "#C62828" },
 ];
 const lv = (n: number | undefined) => LEVELS.find((l) => l.n === n);
-const RTP: Record<number, number> = { 1: 135, 2: 119, 3: 110, 4: 99, 5: 90, 6: 74, 7: 60 };
+const RTP: Record<number, number> = { 1: 125, 2: 109, 3: 100, 4: 86, 5: 79, 6: 68, 7: 62 };
 
 type Plan = { icon: string; name: string; hint: string; items: [number, string, string][] };
 // 📋 whole-day plans, easiest (players win most) → hardest (house wins most)
@@ -379,7 +384,7 @@ export function LuxuryBetControlCard() {
             : source === "dhoka"
               ? `🎭 ধোকা চলছে · round #${info.dhokaRound || 0} · level changes every round`
               : source === "manual"
-                ? "Normal level — no schedule is on right now"
+                ? "Normal sequence — no schedule is on right now"
                 : "No level chosen yet — pick one below"}
         </p>
         {now && (
@@ -389,6 +394,26 @@ export function LuxuryBetControlCard() {
                 {t}
               </span>
             ))}
+          </div>
+        )}
+        {(info.seqNext || []).length > 0 && (
+          <div>
+            <p className="text-[11px] font-semibold" style={{ color: CREAM }}>
+              🎬 Round {info.seqPos} of 36 in this turn · next rounds (only you see this)
+            </p>
+            <div className="mt-1 flex gap-1 overflow-x-auto pb-1">
+              {(info.seqNext || []).map((r) => (
+                <div key={r.round} className="min-w-[44px] shrink-0 rounded-lg border border-white/20 bg-white/[0.12] px-1 py-[3px] text-center">
+                  <p className="text-[8.5px] text-[#BFB39A]">#{r.round}</p>
+                  {r.result.map((x) => (
+                    <p key={x.character} className="text-[11px] font-bold text-white">
+                      {x.character.split(" ")[0]}
+                      {x.multiplier}×
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         )}
         {source === "schedule" && activeId && (
@@ -407,7 +432,7 @@ export function LuxuryBetControlCard() {
       </div>
 
       {/* ⚡ anytime level change */}
-      <Highlight title="⚡ Anytime level change" badge="1 TAP" hint="Pick a level, then tap how long. It starts right now.">
+      <Highlight title="⚡ Anytime sequence change" badge="1 TAP" hint="Pick a sequence, then tap how long. It starts right now.">
         <div className="flex items-center gap-1">
           {LEVELS.map((l) => {
             const sel = l.n === pickLevel;
@@ -595,7 +620,7 @@ export function LuxuryBetControlCard() {
       </Highlight>
 
       {/* normal level */}
-      <Section title="Normal level" hint="Runs whenever no schedule is on. Tap to change.">
+      <Section title="Normal sequence" hint="Runs whenever no schedule is on. Tap to change.">
         <div className="flex items-center gap-1">
           {LEVELS.map((l) => {
             const sel = l.n === current;
@@ -604,7 +629,7 @@ export function LuxuryBetControlCard() {
                 key={l.n}
                 type="button"
                 disabled={busy || sel}
-                onClick={() => call({ action: "set", level: l.n }, `✅ Normal level: ${l.n}. ${l.name}`)}
+                onClick={() => call({ action: "set", level: l.n }, `✅ Normal sequence: ${l.n}. ${l.name}`)}
                 className={`flex flex-1 items-center justify-center rounded-[10px] font-black ${sel ? "h-[52px] text-lg text-white" : "h-10 text-sm"}`}
                 style={{ background: sel ? l.color : `${l.color}47`, outline: sel ? "2px solid rgba(11,31,58,.6)" : undefined }}
               >
@@ -709,7 +734,7 @@ export function LuxuryBetControlCard() {
         </button>
       ) : (
         <Section title="New schedule">
-          <Step n="1" label="Level" />
+          <Step n="1" label="Sequence" />
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
             {LEVELS.map((l) => (
               <Chip key={l.n} text={`${l.n}. ${l.name}`} selected={l.n === scLevel} color={l.color} onClick={() => setScLevel(l.n)} />
@@ -1238,7 +1263,7 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
     ...(canBet
       ? [
           ["luxury_bet:rules", "⚙️ Bid rules"],
-          ["luxury_bet:level", "🎚️ Level"],
+          ["luxury_bet:level", "🎬 Sequence"],
         ]
       : []),
     ...(canAudit ? [["lb_audit", "🔍 Payout"]] : []),
