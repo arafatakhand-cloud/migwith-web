@@ -1264,6 +1264,7 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
       ? [
           ["luxury_bet:rules", "⚙️ Bid rules"],
           ["luxury_bet:level", "🎬 Sequence"],
+          ["luxury_bet:db", "🗄️ Database"],
         ]
       : []),
     ...(canAudit ? [["lb_audit", "🔍 Payout"]] : []),
@@ -1287,6 +1288,7 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
       </div>
       {cur === "luxury_bet:rules" && <LuxuryBetRulesCard />}
       {cur === "luxury_bet:level" && <LuxuryBetSequenceCard />}
+      {cur === "luxury_bet:db" && <LuxuryBetDbCard />}
       {cur === "lb_audit" && <LuxuryBetAuditCard />}
     </div>
   );
@@ -1377,6 +1379,88 @@ export function LuxuryBetSequenceCard() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// 🗄️ Database tab (2026-12-17, step 2a): where Luxury Bet runs — Firestore or the VPS
+// database (founderLuxuryBetVpsDb). Coins and coin history always stay in Firebase.
+type DbInfo = { on?: boolean; ready?: boolean; problem?: string; round?: number; phase?: string; rounds?: number; bets?: number };
+const dbCall = httpsCallable<{ action: string }, DbInfo>(functions, "founderLuxuryBetVpsDb");
+export function LuxuryBetDbCard() {
+  const [info, setInfo] = useState<DbInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const run = async (action: string, ok: string) => {
+    setBusy(true);
+    try {
+      const r = await dbCall({ action });
+      setInfo(r.data);
+      setNote(ok);
+    } catch (e: any) {
+      setNote("❌ " + (e?.message || "Something went wrong"));
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  };
+  useEffect(() => {
+    run("get", "");
+  }, []);
+  const on = info?.on === true;
+  const ready = info?.ready === true;
+  const action = on ? "off" : "on";
+  const canMove = !!info && (ready || on) && !busy;
+  const fmt = (n?: number) => Number(n || 0).toLocaleString("en-US");
+  const opt = (title: string, sub: string, sel: boolean) => (
+    <div className={`flex-1 rounded-xl border-2 p-2.5 text-center ${sel ? "border-[#16A34A] bg-[#EAF8EE]" : "border-[#E7D7C6] bg-white"}`}>
+      <b className={`block text-[13.5px] ${sel ? "text-[#166534]" : "text-[#3E2415]"}`}>{title}</b>
+      {sub && <span className="text-[11px] text-[#8B6E5A]">{sub}</span>}
+    </div>
+  );
+  const row = (label: string, value: string, color = "#5B3A26") => (
+    <div className="flex justify-between border-b border-dashed border-[#EADBCB] py-1 text-[12.5px] text-[#5B3A26] last:border-0">
+      <span>{label}</span>
+      <b style={{ color }}>{value}</b>
+    </div>
+  );
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-[#EADBCB] bg-[#FFF8F1] p-3.5">
+      <h3 className="text-[15px] font-extrabold text-[#3E2415]">🗄️ Where Luxury Bet runs</h3>
+      <div className="flex gap-2">
+        {opt("🔥 Firestore", on ? "" : "now", !on)}
+        {opt("🖥 VPS database", on ? "now" : "cheaper", on)}
+      </div>
+      {!info ? (
+        <p className="text-[12.5px] text-[#7A5B47]">{busy ? "Loading…" : note}</p>
+      ) : (
+        <div>
+          {row("VPS database", ready ? "✓ Ready" : "✗ " + (info.problem || "Not ready"), ready ? "#16A34A" : "#DC2626")}
+          {Number(info.round) > 0 && row("Round", `#${fmt(info.round)} · ${info.phase === "BETTING" || info.phase === "SETTLING" ? "running" : "waiting"}`)}
+          {row("Rounds saved on VPS", fmt(info.rounds))}
+          {row("Bets saved on VPS", fmt(info.bets))}
+        </div>
+      )}
+      <p className="text-[11.5px] leading-[1.45] text-[#7A5B47]">
+        On the VPS database a bet costs 2 Firebase writes instead of 6. Coins and coin history always stay in Firebase.
+        <br />
+        If the VPS stops, the game waits and shows “🔄 Reconnecting…” — it never switches to Firestore by itself.
+        <br />
+        Moves only between rounds.
+      </p>
+      <button
+        type="button"
+        disabled={!canMove}
+        onClick={() => (confirm !== action ? setConfirm(action) : run(action, on ? "✅ Luxury Bet runs on Firestore again." : "✅ Luxury Bet now runs on the VPS database."))}
+        className={`block w-full rounded-xl py-2.5 text-[14px] font-extrabold text-white ${!canMove ? "bg-[#BDB2A8]" : on ? "bg-[#6B4F3E]" : "bg-[#16A34A]"}`}
+      >
+        {busy ? "…" : confirm === action ? (on ? "Tap again: move back to Firestore" : "Tap again: move to VPS database") : on ? "Move back to Firestore" : "Move to VPS database"}
+      </button>
+      <button type="button" disabled={busy} onClick={() => run("get", "")} className="block w-full rounded-xl bg-[#F3EAE2] py-2 text-[12.5px] font-bold text-[#5B3A26]">
+        ↻ Refresh
+      </button>
+      {note && info && <p className={`text-[12.5px] font-bold ${note.startsWith("❌") ? "text-[#DC2626]" : "text-[#166534]"}`}>{note}</p>}
     </div>
   );
 }

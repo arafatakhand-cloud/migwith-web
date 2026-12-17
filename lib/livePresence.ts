@@ -59,8 +59,8 @@ const LB_ROOM = "🎰 Luxury Bet";
  * ("room_game:🎰 Luxury Bet") or my bets ("lb_my:<uid>", doc "my") — from the live server
  * ONLY. Never Firestore: if the server can't be reached it keeps trying.
  */
-export function listenLbFeed(name: string, cb: (doc: LiveDoc | null) => void): () => void {
-  return listenLive("feed", name, (docs) => cb(docs[0] || null), () => () => {}, true);
+export function listenLbFeed(name: string, cb: (doc: LiveDoc | null) => void, onConn?: (up: boolean) => void): () => void {
+  return listenLive("feed", name, (docs) => cb(docs[0] || null), () => () => {}, true, onConn);
 }
 
 function createdMs(d: LiveDoc): number {
@@ -151,7 +151,14 @@ export function listenRoomNewest(room: string, cb: (newest: LiveDoc | null) => v
  * One live feed (one SSE stream) for one room; [fallback] starts the Firestore listener instead.
  * [keep]: never fall back — keep reconnecting (Luxury Bet on the VPS database).
  */
-function listenLive(kind: "presence" | "chat" | "feed", room: string, cb: (docs: LiveDoc[]) => void, fallback: () => () => void, keep = false): () => void {
+function listenLive(
+  kind: "presence" | "chat" | "feed",
+  room: string,
+  cb: (docs: LiveDoc[]) => void,
+  fallback: () => () => void,
+  keep = false,
+  onConn?: (up: boolean) => void // 🔄 true on each fresh copy, false when the stream is lost
+): () => void {
   const firestore = fallback;
 
   let stopped = false;
@@ -172,6 +179,7 @@ function listenLive(kind: "presence" | "chat" | "feed", room: string, cb: (docs:
   const handle = (ev: string, o: Record<string, unknown>) => {
     if (o.room !== room) return;
     if (ev === "snap") {
+      onConn?.(true);
       docs.clear();
       for (const x of (o.docs as { id: string; d: Record<string, unknown> }[]) || []) docs.set(String(x.id), decode(x.d) as Record<string, unknown>);
       emit();
@@ -229,6 +237,7 @@ function listenLive(kind: "presence" | "chat" | "feed", room: string, cb: (docs:
         /* reconnect below */
       }
       if (stopped || fs) return;
+      onConn?.(false);
       failures = got ? 0 : failures + 1;
       if (failures >= 3 && !keep) {
         liveBroken = true;

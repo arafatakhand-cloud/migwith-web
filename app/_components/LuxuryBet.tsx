@@ -105,6 +105,8 @@ export type LuxuryBetState = {
   /** 2x: places my bets of this round again, so every bet is doubled. */
   double: () => void;
   doubling: boolean;
+  /** 🗄️ Luxury Bet on the VPS database and the live server can't be reached */
+  reconnecting: boolean;
 };
 
 export function useLuxuryBet(
@@ -152,6 +154,7 @@ export function useLuxuryBet(
   const roundRef = useRef(0);
   roundRef.current = round;
   const liveMine = useRef<{ round: number; bets: Record<string, number> } | null>(null);
+  const [lbConn, setLbConn] = useState(true);
 
   // Live game document (written only by the server).
   useEffect(() => {
@@ -168,7 +171,13 @@ export function useLuxuryBet(
       const c = Number(r.roundCap);
       if (Number.isFinite(c) && c >= 0 && r.roundCap !== undefined) rules.current.cap = c;
     };
-    if (onVps) return listenLbFeed(`room_game:${LUXURY_BET_ROOM}`, (d) => d && apply(d));
+    if (onVps) {
+      const off = listenLbFeed(`room_game:${LUXURY_BET_ROOM}`, (d) => d && apply(d), setLbConn);
+      return () => {
+        off();
+        setLbConn(true);
+      };
+    }
     return onSnapshot(doc(db, "room_game", LUXURY_BET_ROOM), apply);
   }, [enabled, uid, onVps]);
 
@@ -449,6 +458,7 @@ export function useLuxuryBet(
     bet,
     double,
     doubling,
+    reconnecting: onVps && !lbConn,
   };
 }
 
@@ -614,6 +624,10 @@ export function LuxuryBetTable({
       className={`m-1.5 rounded-2xl px-2 py-1.5${lbIsGlass(skin) ? " lb-glass" : ""}${open ? " lb-flash" : ""}`}
       style={lbBoxStyle(skin, 1.5)}
     >
+      {/* 🗄️ Luxury Bet on the VPS database: the game waits — it never switches to Firestore by itself */}
+      {state.reconnecting && (
+        <div className="mb-1.5 rounded-[10px] bg-[#FEF3C7] py-1.5 text-center text-[13px] font-extrabold text-[#92400E]">🔄 Reconnecting…</div>
+      )}
       <div className="flex items-center gap-1.5">
         <span
           className="min-w-[34px] rounded-xl px-2 py-0.5 text-center text-sm font-black"
