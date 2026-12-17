@@ -1286,8 +1286,97 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
         ))}
       </div>
       {cur === "luxury_bet:rules" && <LuxuryBetRulesCard />}
-      {cur === "luxury_bet:level" && <LuxuryBetControlCard />}
+      {cur === "luxury_bet:level" && <LuxuryBetSequenceCard />}
       {cur === "lb_audit" && <LuxuryBetAuditCard />}
+    </div>
+  );
+}
+
+// 🎬 The Sequence tab (2026-12-17, miglife: "remove all the old ones"): only the running
+// sequence and the 7 sequences with Use. The old Anytime change, Ready plans, Schedules,
+// ধোকা and Normal level are gone (the server ignores them too). Same as the app.
+const SEQS = [
+  { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 39, color: "#16A34A" },
+  { n: 2, name: "Lucky Court", diff: "Medium Easy", rtp: 109, win: 32, color: "#65A30D" },
+  { n: 3, name: "Balanced", diff: "Normal Medium", rtp: 100, win: 28, color: "#CA8A04" },
+  { n: 4, name: "Silver Turn", diff: "Medium", rtp: 86, win: 24, color: "#D97706" },
+  { n: 5, name: "Night Guard", diff: "Medium Hard", rtp: 79, win: 21, color: "#EA580C" },
+  { n: 6, name: "Iron Crown", diff: "Hard", rtp: 68, win: 18, color: "#DC2626" },
+  { n: 7, name: "Dragon Wall", diff: "Very Hard", rtp: 62, win: 17, color: "#991B1B" },
+];
+export function LuxuryBetSequenceCard() {
+  const [info, setInfo] = useState<LevelInfo>({});
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const call = (args: Record<string, unknown>, ok: string) => {
+    setBusy(true);
+    levelCall(args)
+      .then((r) => (setInfo(r.data || {}), setNote(ok)))
+      .catch((e) => setNote(`❌ ${e?.message || "Something went wrong"}`))
+      .finally(() => setBusy(false));
+  };
+  useEffect(() => {
+    call({ action: "get" }, "");
+    const t = setInterval(() => call({ action: "get" }, ""), 30_000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const active = info.activeLevel || 0;
+  const run = SEQS.find((x) => x.n === active);
+  return (
+    <div className="space-y-2">
+      <div className="rounded-[18px] border-[1.5px] border-[#EAB308] bg-[#1F1630] p-3.5 text-white">
+        <p className="text-[10.5px] font-extrabold tracking-widest text-[#FBBF24]">● RUNNING NOW</p>
+        <p className="text-2xl font-black text-[#D9E27A]">{run ? `${run.n}. ${run.name}` : "…"}</p>
+        {run && (
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {[`RTP ~${run.rtp}%`, `win ~${run.win}%`, "100 on 2x → 270"].map((t) => (
+              <span key={t} className="rounded-full bg-white/[0.09] px-2 py-[3px] text-[10.5px] text-[#F2E6C2]">{t}</span>
+            ))}
+          </div>
+        )}
+        {(info.seqNext || []).length > 0 && (
+          <div className="mt-2">
+            <p className="text-[11px] font-semibold text-[#F2E6C2]">🎬 Round {info.seqPos} of 36 in this turn · next rounds (only you see this)</p>
+            <div className="mt-1 flex gap-1 overflow-x-auto pb-1">
+              {(info.seqNext || []).map((r) => (
+                <div key={r.round} className="min-w-[44px] shrink-0 rounded-lg border border-white/20 bg-white/[0.12] px-1 py-[3px] text-center">
+                  <p className="text-[8.5px] text-[#BFB39A]">#{r.round}</p>
+                  {r.result.map((x) => (
+                    <p key={x.character} className="text-[11px] font-bold text-white">{x.character.split(" ")[0]}{x.multiplier}×</p>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      <p className="pt-1 text-[12.5px] font-extrabold text-[#7C2D12]">Pick a sequence</p>
+      <p className="text-[11.5px] text-[#8A6A4A]">Tap Use — it runs from the next round until you change it.</p>
+      {note && <p className={`text-xs ${note.startsWith("❌") ? "text-red-700" : "text-green-700"}`}>{note}</p>}
+      {SEQS.map((d) => {
+        const on = d.n === active;
+        return (
+          <div key={d.n} className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 ${on ? "border-2 border-[#EAB308] bg-[#FFFBEB]" : "border border-[#F0DCC2] bg-white"}`}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] text-base font-black text-white" style={{ background: d.color }}>{d.n}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-bold text-[#2A1A08]">{d.name}</p>
+              <p className="text-[11px] text-[#8A6A4A]">{d.diff} · RTP ~{d.rtp}% · win ~{d.win}%</p>
+              <div className="mt-1 h-[5px] overflow-hidden rounded bg-[#F3E8D8]">
+                <div className="h-full" style={{ width: `${Math.min(100, (d.rtp / 125) * 100)}%`, background: d.color }} />
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={busy || on}
+              onClick={() => call({ action: "set", level: d.n }, `✅ ${d.n}. ${d.name} — from the next round`)}
+              className={`rounded-full px-3.5 py-[7px] text-xs font-extrabold ${on ? "bg-[#EAB308] text-[#2A1A08]" : "bg-[#2A1A08] text-white"}`}
+            >
+              {on ? "● Running" : "Use"}
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }
