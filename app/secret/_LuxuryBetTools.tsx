@@ -1294,52 +1294,93 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
   );
 }
 
-// 🎬 The Sequence tab (2026-12-17, miglife: "remove all the old ones"): only the running
-// sequence and the 7 sequences with Use. The old Anytime change, Ready plans, Schedules,
-// ধোকা and Normal level are gone (the server ignores them too). Same as the app.
+// 🎬 The Sequence tab (2026-12-17, miglife): the running sequence, 🔁 Auto Chain (several
+// sequences one after another), and the 7 sequences with Single / Double / Triple −/+
+// (the server keeps each one's payout; no 1×, a round never over 6×). Same as the app.
 const SEQS = [
-  { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 39, color: "#16A34A" },
+  { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 43, color: "#16A34A" },
   { n: 2, name: "Lucky Court", diff: "Medium Easy", rtp: 110, win: 33, color: "#65A30D" },
   { n: 3, name: "Balanced", diff: "Normal Medium", rtp: 100, win: 31, color: "#CA8A04" },
   { n: 4, name: "Silver Turn", diff: "Medium", rtp: 86, win: 29, color: "#D97706" },
   { n: 5, name: "Night Guard", diff: "Medium Hard", rtp: 79, win: 26, color: "#EA580C" },
-  { n: 6, name: "Iron Crown", diff: "Hard", rtp: 68, win: 25, color: "#DC2626" },
-  { n: 7, name: "Dragon Wall", diff: "Very Hard", rtp: 62, win: 23, color: "#991B1B" },
+  { n: 6, name: "Iron Crown", diff: "Hard", rtp: 68, win: 21, color: "#DC2626" },
+  { n: 7, name: "Dragon Wall", diff: "Very Hard", rtp: 62, win: 18, color: "#991B1B" },
 ];
+type SeqLive = { level: number; s: number; d: number; t: number; len: number; rtp: number; win: number; can: Record<string, boolean> };
+type ChainStep = { level: number; rounds: number };
+type SeqInfo = LevelInfo & {
+  activeName?: string;
+  seqLen?: number;
+  sequences?: SeqLive[];
+  chain?: { on: boolean; items: ChainStep[]; now: { level: number; step: number; steps: number; left: number; next: number } | null };
+};
+function Stepper({ label, value, down, up, onChange }: { label: string; value: number; down: boolean; up: boolean; onChange: (d: number) => void }) {
+  const b = (on: boolean) => `w-7 bg-[#FFF1E6] text-[17px] font-bold ${on ? "text-[#C2410C]" : "text-[#E5CBB5]"}`;
+  return (
+    <div className="flex flex-col items-center gap-[3px]">
+      <span className="text-[11px] font-bold text-[#7C2D12]">{label}</span>
+      <span className="flex items-center overflow-hidden rounded-[10px] border-[1.5px] border-[#F1D5C0]">
+        <button type="button" disabled={!down} onClick={() => onChange(-1)} className={b(down)}>−</button>
+        <b className="min-w-[30px] px-1 text-center text-[13.5px] text-[#2A1A08]">{value}</b>
+        <button type="button" disabled={!up} onClick={() => onChange(1)} className={b(up)}>+</button>
+      </span>
+    </div>
+  );
+}
 export function LuxuryBetSequenceCard() {
-  const [info, setInfo] = useState<LevelInfo>({});
+  const [info, setInfo] = useState<SeqInfo>({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [draft, setDraft] = useState<ChainStep[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addLevel, setAddLevel] = useState(3);
+  const [addRounds, setAddRounds] = useState(36);
   const call = (args: Record<string, unknown>, ok: string) => {
     setBusy(true);
     levelCall(args)
-      .then((r) => (setInfo(r.data || {}), setNote(ok)))
+      .then((r) => (setInfo((r.data || {}) as SeqInfo), setNote(ok)))
       .catch((e) => setNote(`❌ ${e?.message || "Something went wrong"}`))
       .finally(() => setBusy(false));
   };
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   useEffect(() => {
     call({ action: "get" }, "");
-    const t = setInterval(() => call({ action: "get" }, ""), 30_000);
+    const t = setInterval(() => !draftRef.current && call({ action: "get" }, ""), 30_000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const active = info.activeLevel || 0;
+  const source = info.activeSource || "";
   const run = SEQS.find((x) => x.n === active);
+  const live = info.sequences || [];
+  const lvRun = live.find((x) => x.level === active);
+  const chainOn = info.chain?.on === true;
+  const chainNow = info.chain?.now || null;
+  const steps = draft ?? info.chain?.items ?? [];
+  const setSteps = (f: (l: ChainStep[]) => ChainStep[]) => setDraft(f([...steps]));
+  const total = steps.reduce((a, b) => a + b.rounds, 0);
+  const avg = total ? Math.round(steps.reduce((a, st) => a + (live.find((x) => x.level === st.level)?.rtp || 0) * st.rounds, 0) / total) : 0;
   return (
     <div className="space-y-2">
       <div className="rounded-[18px] border-[1.5px] border-[#EAB308] bg-[#1F1630] p-3.5 text-white">
-        <p className="text-[10.5px] font-extrabold tracking-widest text-[#FBBF24]">● RUNNING NOW</p>
+        <p className="text-[10.5px] font-extrabold tracking-widest text-[#FBBF24]">{source === "chain" ? "● RUNNING NOW · 🔁 AUTO CHAIN" : "● RUNNING NOW"}</p>
         <p className="text-2xl font-black text-[#D9E27A]">{run ? `${run.n}. ${run.name}` : "…"}</p>
-        {run && (
+        {chainNow && (
+          <p className="text-[11.5px] text-[#F2E6C2]">
+            Step {chainNow.step} of {chainNow.steps} · {chainNow.left} rounds left · next: {(() => { const nx = SEQS.find((x) => x.n === chainNow.next); return nx ? `${nx.n}. ${nx.name}` : "—"; })()}
+          </p>
+        )}
+        {lvRun && (
           <div className="mt-1 flex flex-wrap gap-1.5">
-            {[`RTP ~${run.rtp}%`, `win ~${run.win}%`, "100 on 2x → 270"].map((t) => (
+            {[`RTP ~${lvRun.rtp}%`, `win ~${lvRun.win}%`, "100 on 2x → 270"].map((t) => (
               <span key={t} className="rounded-full bg-white/[0.09] px-2 py-[3px] text-[10.5px] text-[#F2E6C2]">{t}</span>
             ))}
           </div>
         )}
         {(info.seqNext || []).length > 0 && (
           <div className="mt-2">
-            <p className="text-[11px] font-semibold text-[#F2E6C2]">🎬 Round {info.seqPos} of 36 in this turn · next rounds (only you see this)</p>
+            <p className="text-[11px] font-semibold text-[#F2E6C2]">🎬 Round {info.seqPos} of {info.seqLen || 36} in this turn · next rounds (only you see this)</p>
             <div className="mt-1 flex gap-1 overflow-x-auto pb-1">
               {(info.seqNext || []).map((r) => (
                 <div key={r.round} className="min-w-[44px] shrink-0 rounded-lg border border-white/20 bg-white/[0.12] px-1 py-[3px] text-center">
@@ -1353,29 +1394,106 @@ export function LuxuryBetSequenceCard() {
           </div>
         )}
       </div>
-      <p className="pt-1 text-[12.5px] font-extrabold text-[#7C2D12]">Pick a sequence</p>
-      <p className="text-[11.5px] text-[#8A6A4A]">Tap Use — it runs from the next round until you change it.</p>
       {note && <p className={`text-xs ${note.startsWith("❌") ? "text-red-700" : "text-green-700"}`}>{note}</p>}
-      {SEQS.map((d) => {
-        const on = d.n === active;
-        return (
-          <div key={d.n} className={`flex items-center gap-2.5 rounded-2xl px-3 py-2.5 ${on ? "border-2 border-[#EAB308] bg-[#FFFBEB]" : "border border-[#F0DCC2] bg-white"}`}>
-            <span className="flex h-8 w-8 items-center justify-center rounded-[10px] text-base font-black text-white" style={{ background: d.color }}>{d.n}</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold text-[#2A1A08]">{d.name}</p>
-              <p className="text-[11px] text-[#8A6A4A]">{d.diff} · RTP ~{d.rtp}% · win ~{d.win}%</p>
-              <div className="mt-1 h-[5px] overflow-hidden rounded bg-[#F3E8D8]">
-                <div className="h-full" style={{ width: `${Math.min(100, (d.rtp / 125) * 100)}%`, background: d.color }} />
-              </div>
+
+      <div className="space-y-1.5 rounded-[18px] border-2 border-[#7E22CE] bg-white p-3">
+        <div className="flex items-center">
+          <p className="flex-1 text-[15px] font-extrabold text-[#3B0764]">🔁 Auto Chain</p>
+          <span className={`text-xs font-extrabold ${chainOn ? "text-[#6D28D9]" : "text-gray-400"}`}>{chainOn ? "ON" : "OFF"}</span>
+        </div>
+        <p className="text-[11px] text-[#7C6A8A]">These run one after another, then start again from 1.</p>
+        {steps.map((st, i) => {
+          const d = SEQS.find((x) => x.n === st.level);
+          const cur = chainOn && !draft && chainNow?.step === i + 1;
+          return (
+            <div key={i} className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 ${cur ? "border-2 border-[#EAB308] bg-[#FFFBEB]" : "border border-[#EADCF5] bg-[#FDFAFF]"}`}>
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg text-xs font-black text-white" style={{ background: d?.color }}>{st.level}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-[#2A1A08]">{d?.name}</span>
+              <Stepper label="rounds" value={st.rounds} down={st.rounds > 5} up={st.rounds < 500}
+                onChange={(dv) => setSteps((l) => ((l[i] = { ...st, rounds: Math.min(500, Math.max(5, st.rounds + dv * 5)) }), l))} />
+              <button type="button" disabled={i === 0} className="text-[13px] text-[#8B5CF6] disabled:text-[#DDD6FE]" onClick={() => setSteps((l) => ([l[i - 1], l[i]] = [l[i], l[i - 1]], l))}>▲</button>
+              <button type="button" disabled={i === steps.length - 1} className="text-[13px] text-[#8B5CF6] disabled:text-[#DDD6FE]" onClick={() => setSteps((l) => ([l[i + 1], l[i]] = [l[i], l[i + 1]], l))}>▼</button>
+              <button type="button" className="text-sm text-red-700" onClick={() => setSteps((l) => (l.splice(i, 1), l))}>✕</button>
             </div>
-            <button
-              type="button"
-              disabled={busy || on}
-              onClick={() => call({ action: "set", level: d.n }, `✅ ${d.n}. ${d.name} — from the next round`)}
-              className={`rounded-full px-3.5 py-[7px] text-xs font-extrabold ${on ? "bg-[#EAB308] text-[#2A1A08]" : "bg-[#2A1A08] text-white"}`}
-            >
-              {on ? "● Running" : "Use"}
+          );
+        })}
+        {adding ? (
+          <div className="space-y-1.5 rounded-xl bg-[#F5F3FF] p-2">
+            <p className="text-[11px] text-[#6D28D9]">Pick a sequence:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SEQS.map((d) => (
+                <button key={d.n} type="button" onClick={() => setAddLevel(d.n)} className="rounded-full px-2.5 py-1 text-[11.5px] font-bold text-white" style={{ background: d.color, outline: addLevel === d.n ? "3px solid #FCD34D" : "none" }}>
+                  {d.n} {d.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-[#6D28D9]">How many rounds?</p>
+            <div className="flex gap-1.5">
+              {[10, 20, 36, 50, 100].map((n) => (
+                <button key={n} type="button" onClick={() => setAddRounds(n)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${addRounds === n ? "bg-[#7E22CE] text-white" : "bg-[#EDE9FE] text-[#6D28D9]"}`}>{n}</button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => (setDraft([...steps, { level: addLevel, rounds: addRounds }].slice(0, 10)), setAdding(false))} className="rounded-[10px] bg-[#7E22CE] px-4 py-1.5 text-[13px] font-extrabold text-white">Add</button>
+              <button type="button" onClick={() => setAdding(false)} className="px-2.5 text-[13px] text-[#6D28D9]">Cancel</button>
+            </div>
+          </div>
+        ) : (
+          steps.length < 10 && (
+            <button type="button" onClick={() => setAdding(true)} className="w-full rounded-xl border-[1.5px] border-dashed border-[#C4B5FD] py-2 text-[12.5px] font-extrabold text-[#6D28D9]">＋ Add a sequence</button>
+          )
+        )}
+        {steps.length > 0 && <p className="rounded-[10px] bg-[#F5F3FF] p-2 text-[11.5px] text-[#4C1D95]">{total} rounds per loop · payout over the loop ≈ {avg}%</p>}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={busy || steps.length === 0 || (chainOn && !draft)}
+            onClick={() => (call({ action: "setChain", on: true, items: steps }, "🔁 Auto Chain on — from the next round"), setDraft(null))}
+            className="flex-1 rounded-xl bg-[#7E22CE] py-2.5 text-[13px] font-extrabold text-white disabled:bg-[#C4B5FD]"
+          >
+            {chainOn && !draft ? "✔ Running" : "Save & start"}
+          </button>
+          {chainOn && (
+            <button type="button" disabled={busy} onClick={() => (call({ action: "setChain", on: false, items: info.chain?.items || [] }, "🔁 Auto Chain off"), setDraft(null))} className="flex-1 rounded-xl border border-[#E9D5FF] py-2.5 text-[13px] font-bold text-[#6D28D9]">
+              Turn off
             </button>
+          )}
+        </div>
+      </div>
+
+      <p className="pt-1 text-[12.5px] font-extrabold text-[#7C2D12]">Pick a sequence</p>
+      <p className="text-[11.5px] text-[#8A6A4A]">Use = this one runs (the chain turns off). −/+ change the Single / Double / Triple wins per turn; the payout stays the same.</p>
+      {SEQS.map((d) => {
+        const lv = live.find((x) => x.level === d.n);
+        const on = d.n === active && source !== "chain";
+        const mix = (k: "s" | "d" | "t", dv: number) => {
+          if (!lv) return;
+          const c = { s: lv.s, d: lv.d, t: lv.t, [k]: lv[k] + dv };
+          call({ action: "setMix", level: d.n, ...c }, `✅ ${d.name}: ${c.s} single · ${c.d} double · ${c.t} triple`);
+        };
+        return (
+          <div key={d.n} className={`space-y-2 rounded-2xl px-3 py-2.5 ${on ? "border-2 border-[#EAB308] bg-[#FFFBEB]" : "border border-[#F0DCC2] bg-white"}`}>
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-[10px] text-base font-black text-white" style={{ background: d.color }}>{d.n}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-bold text-[#2A1A08]">{d.name}</p>
+                <p className="text-[11px] text-[#8A6A4A]">{d.diff} · RTP ~{lv?.rtp ?? d.rtp}% · win ~{lv?.win ?? d.win}%</p>
+              </div>
+              <button type="button" disabled={busy || on} onClick={() => call({ action: "set", level: d.n }, `✅ ${d.n}. ${d.name} — from the next round`)}
+                className={`rounded-full px-3.5 py-[7px] text-xs font-extrabold ${on ? "bg-[#EAB308] text-[#2A1A08]" : "bg-[#2A1A08] text-white"}`}>
+                {on ? "● Running" : "Use"}
+              </button>
+            </div>
+            {lv && (
+              <>
+                <div className="flex justify-between">
+                  <Stepper label="1️⃣ Single" value={lv.s} down={!busy && lv.can.sDown} up={!busy && lv.can.sUp} onChange={(v) => mix("s", v)} />
+                  <Stepper label="2️⃣ Double" value={lv.d} down={!busy && lv.can.dDown} up={!busy && lv.can.dUp} onChange={(v) => mix("d", v)} />
+                  <Stepper label="3️⃣ Triple" value={lv.t} down={!busy && lv.can.tDown} up={!busy && lv.can.tUp} onChange={(v) => mix("t", v)} />
+                </div>
+                <p className="text-right text-[10.5px] text-[#A8896A]">{lv.len} rounds per turn</p>
+              </>
+            )}
           </div>
         );
       })}
