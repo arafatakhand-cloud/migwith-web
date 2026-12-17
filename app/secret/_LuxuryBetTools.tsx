@@ -1296,7 +1296,7 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
 // sequences one after another), and the 7 sequences with Single / Double / Triple −/+
 // (the server keeps each one's payout; no 1×, a round never over 6×). Same as the app.
 const SEQS = [
-  { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 39, color: "#16A34A" },
+  { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 43, color: "#16A34A" },
   { n: 2, name: "Lucky Court", diff: "Medium Easy", rtp: 110, win: 33, color: "#65A30D" },
   { n: 3, name: "Balanced", diff: "Normal Medium", rtp: 100, win: 31, color: "#CA8A04" },
   { n: 4, name: "Silver Turn", diff: "Medium", rtp: 86, win: 29, color: "#D97706" },
