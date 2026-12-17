@@ -1890,9 +1890,10 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     stickToBottom.current = true;
   };
 
-  const send = async () => {
+  // 🎁 `override`: a command sent for me (the gift store's "all 🎉" → "/gift all …"); a click event is ignored
+  const send = async (override?: unknown) => {
     // ✂️ no empty lines in what I send (several Enters in a row → one line break)
-    const clean = collapseBlankLines(text.trim());
+    const clean = collapseBlankLines((typeof override === "string" ? override : text).trim());
     if ((!clean && !pendingPhoto) || !user || !profile || sending) return;
     if (autoLeft) {
       // Nothing sent: the room says why and how to come back in.
@@ -3180,6 +3181,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           initialTarget={giftTarget}
           onClose={() => setGiftTarget(null)}
           onSent={announceGift}
+          onShower={(giftName, message) => void send(`/gift all ${giftName}${message ? ` -m ${message}` : ""}`)}
           onNotInRoom={() => (setGiftTarget(null), setAutoLeft(true), setNotInRoomOpen(true), note(`${roomName} : You are not in ${roomName} chat room`))}
         />
       )}

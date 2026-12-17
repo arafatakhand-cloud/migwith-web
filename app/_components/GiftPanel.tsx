@@ -92,6 +92,7 @@ export function GiftPanel({
   onClose,
   onSent,
   onNotInRoom,
+  onShower,
 }: {
   roomId: string;
   uid: string;
@@ -104,6 +105,8 @@ export function GiftPanel({
   onSent: (result: GiftResult) => void;
   /** 🚪 the server said I am not in the room any more (2026-11) */
   onNotInRoom?: () => void;
+  /** 🎉 "all": a Gift Shower to everyone in the room (the room sends it as "/gift all …") */
+  onShower?: (giftName: string, message: string) => void;
 }) {
   const [balance, setBalance] = useState<number | null>(null);
   const [target, setTarget] = useState(initialTarget);
@@ -112,6 +115,8 @@ export function GiftPanel({
   const [combo, setCombo] = useState(1);   // 🔥 Super Combo ×N
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const ALL = "\u0000all";
+  const toAll = target === ALL;
 
   // Live coin balance (the server deducts it when a gift is sent).
   useEffect(
@@ -124,6 +129,15 @@ export function GiftPanel({
 
   const send = async () => {
     setError("");
+    // 🎉 everyone in the room: a Gift Shower
+    if (toAll && onShower) {
+      if (!selected) return setError("Pick a gift.");
+      const total = selected.price * Math.max(1, people.length);
+      if (balance !== null && balance < total) return setError(`Not enough coins for a ${selected.name} shower (🪙 ${total.toLocaleString()}).`);
+      onShower(selected.name, message.trim().slice(0, 200));
+      onClose();
+      return;
+    }
     const cleanTarget = target.trim().replace(/^@/, "");
 
     if (!cleanTarget) {
@@ -175,34 +189,35 @@ export function GiftPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2 pb-safe sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-2 pb-safe sm:items-center"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-3xl border border-white/10 bg-[#0b1430] p-4 text-white shadow-2xl"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-3xl border border-[#F1D5C0] bg-[#FFF9F5] p-4 text-[#431407] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-black">🎁 Send a Gift</h2>
-          <div className="text-sm text-amber-300">
+          <div className="text-sm font-bold text-[#B45309]">
             🪙 {balance === null ? "…" : balance.toLocaleString()}
           </div>
         </div>
 
         {/* Recipient */}
         {fixedTarget ? (
-          <p className="mt-3 text-sm text-white/60">
-            To <span className="font-bold text-pink-200">{target}</span>
+          <p className="mt-3 text-sm text-[#9A6B4F]">
+            To <span className="font-bold text-[#BE185D]">{target}</span>
           </p>
         ) : (
           <>
-        <label className="mt-4 mb-1 block text-xs font-semibold text-white/60">To</label>
+        <label className="mt-4 mb-1 block text-xs font-bold text-[#9A6B4F]">To</label>
         <input
-          value={target}
+          value={toAll ? "Everyone in the room (Gift Shower)" : target}
           onChange={(e) => setTarget(e.target.value)}
+          readOnly={toAll}
           list="gift-people"
           placeholder="MIG ID"
-          className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/25 focus:border-pink-400/50"
+          className="w-full rounded-xl border-[1.5px] border-[#F1D5C0] bg-white px-3 py-2.5 text-sm text-[#111] outline-none placeholder:text-[#BBA89A] focus:border-pink-400"
         />
         <datalist id="gift-people">
           {people.map((p) => (
@@ -218,13 +233,24 @@ export function GiftPanel({
                 onClick={() => setTarget(p)}
                 className={`rounded-full border px-2.5 py-1 text-xs ${
                   target === p
-                    ? "border-pink-400 bg-pink-500/20 text-pink-200"
-                    : "border-white/10 text-white/60 hover:bg-white/5"
+                    ? "border-pink-400 bg-[#FCE7F3] font-bold text-[#BE185D]"
+                    : "border-[#F1D5C0] bg-white text-[#7C5A46] hover:bg-[#FFF1E6]"
                 }`}
               >
                 {p}
               </button>
             ))}
+            {onShower && (
+              <button
+                type="button"
+                onClick={() => setTarget(ALL)}
+                className={`rounded-full border px-2.5 py-1 text-xs ${
+                  toAll ? "border-pink-400 bg-[#FCE7F3] font-bold text-[#BE185D]" : "border-[#F1D5C0] bg-white text-[#7C5A46] hover:bg-[#FFF1E6]"
+                }`}
+              >
+                all 🎉
+              </button>
+            )}
           </div>
         )}
 
@@ -234,7 +260,7 @@ export function GiftPanel({
         {/* Gifts */}
         <div className="mt-4 grid min-h-0 flex-1 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
           {gifts.length === 0 && (
-            <p className="col-span-full py-6 text-center text-sm text-white/40">Loading gifts…</p>
+            <p className="col-span-full py-6 text-center text-sm text-[#9A6B4F]">Loading gifts…</p>
           )}
           {gifts.map((g) => {
             const sel = selected?.name === g.name;
@@ -246,8 +272,8 @@ export function GiftPanel({
                 onClick={() => setSelected(g)}
                 className={`flex flex-col items-center rounded-2xl border p-2 text-center transition ${
                   sel
-                    ? "border-pink-400 bg-pink-500/15"
-                    : "border-white/10 bg-white/[0.03] hover:bg-white/[0.07]"
+                    ? "border-2 border-pink-400 bg-[#FDF2F8]"
+                    : "border-[#F6DCCB] bg-white hover:bg-[#FFF7F0]"
                 } ${cantAfford ? "opacity-45" : ""}`}
               >
                 {g.imageUrl ? (
@@ -255,27 +281,29 @@ export function GiftPanel({
                 ) : (
                   <span className="text-3xl leading-10">{g.icon}</span>
                 )}
-                <span className="mt-1 w-full truncate text-xs font-semibold">{g.name}</span>
-                <span className="text-[11px] text-amber-300">🪙 {g.price.toLocaleString()}</span>
+                <span className="mt-1 w-full truncate text-xs font-semibold text-[#3B2A20]">{g.name}</span>
+                <span className="text-[11px] text-[#B45309]">🪙 {g.price.toLocaleString()}</span>
               </button>
             );
           })}
         </div>
 
-        {/* 🔥 Super Combo */}
-        <p className="mt-3 text-[11px] font-black tracking-wider text-amber-300">🔥 SUPER COMBO</p>
+        {/* 🔥 Super Combo (not for a Gift Shower) */}
+        {!toAll && (<>
+        <p className="mt-3 text-[11px] font-black tracking-wider text-[#C2410C]">🔥 SUPER COMBO</p>
         <div className="mt-1.5 flex gap-1.5">
           {COMBO_OPTIONS.map((n) => (
             <button
               key={n}
               type="button"
               onClick={() => setCombo(n)}
-              className={`flex-1 rounded-xl py-2 text-sm font-black ${combo === n ? "bg-gradient-to-r from-amber-400 to-orange-500 text-white" : "bg-white/5 text-amber-200"}`}
+              className={`flex-1 rounded-xl py-2 text-sm font-black ${combo === n ? "bg-gradient-to-r from-amber-400 to-orange-500 text-white" : "bg-[#FFEDD5] text-[#C2410C]"}`}
             >
               ×{n}
             </button>
           ))}
         </div>
+        </>)}
 
         {/* Message */}
         <input
@@ -283,11 +311,11 @@ export function GiftPanel({
           onChange={(e) => setMessage(e.target.value)}
           maxLength={200}
           placeholder="Message (optional)"
-          className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/25 focus:border-pink-400/50"
+          className="mt-3 w-full rounded-xl border-[1.5px] border-[#F1D5C0] bg-white px-3 py-2.5 text-sm text-[#111] outline-none placeholder:text-[#BBA89A] focus:border-pink-400"
         />
 
         {error && (
-          <div className="mt-3 rounded-xl border border-red-400/20 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <div className="mt-3 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}
           </div>
         )}
@@ -296,7 +324,7 @@ export function GiftPanel({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl border border-white/10 bg-white/5 py-3 text-sm font-semibold text-white/70 hover:bg-white/10"
+            className="flex-1 rounded-xl border border-[#F1D5C0] bg-white py-3 text-sm font-semibold text-[#7C5A46] hover:bg-[#FFF7F0]"
           >
             Cancel
           </button>
@@ -304,12 +332,14 @@ export function GiftPanel({
             type="button"
             onClick={send}
             disabled={sending || !selected || !target.trim()}
-            className="flex-[2] rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-500 py-3 text-sm font-bold disabled:opacity-40"
+            className="flex-[2] rounded-xl bg-gradient-to-r from-pink-500 to-fuchsia-500 py-3 text-sm font-bold text-white disabled:opacity-40"
           >
             {sending
               ? "Sending…"
               : selected
-                ? combo > 1
+                ? toAll
+                  ? `Gift Shower ${selected.name} · 🪙 ${(selected.price * Math.max(1, people.length)).toLocaleString()}`
+                  : combo > 1
                   ? `Send combo ×${combo} 🔥 · 🪙 ${(selected.price * combo).toLocaleString()}`
                   : `Send ${selected.name} · 🪙 ${selected.price.toLocaleString()}`
                 : "Pick a gift"}
