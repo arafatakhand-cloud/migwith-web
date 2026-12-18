@@ -47,6 +47,10 @@ type UserRoom = { name: string; description: string; ownerName: string; ownerUid
 const MIN_LEVEL_TO_CREATE = 10;
 const MIN_NAME = 5;
 const MAX_NAME = 15;
+// 👑 miglife (2026-12-18): no room count, no level, any letters; name up to 200
+// (it is the room's Firestore id), description up to 1,000. Same as the app.
+const FOUNDER_MAX_NAME = 200;
+const FOUNDER_MAX_DESC = 1000;
 const MAX_ROOMS_PER_USER = 10;
 const BANNED_ROOM_WORDS = [
   "sex", "porn", "xxx", "nude", "naked", "fuck", "pussy", "dick", "boobs",
@@ -210,20 +214,22 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
   const create = async () => {
     if (!user || creating) return;
     const room = newName.trim();
-    const description = newDesc.trim().slice(0, 100);
+    const description = newDesc.trim().slice(0, isFounder ? FOUNDER_MAX_DESC : 100);
     setCreateError("");
-    if (level < MIN_LEVEL_TO_CREATE)
+    if (!isFounder && level < MIN_LEVEL_TO_CREATE)
       return setCreateError(`You need to reach Level ${MIN_LEVEL_TO_CREATE} to create a chat room.`);
     if (!isFounder && myRooms.length >= MAX_ROOMS_PER_USER)
       return setCreateError(`You can create up to ${MAX_ROOMS_PER_USER} rooms.`);
-    if (room.length < MIN_NAME || room.length > MAX_NAME)
+    if (isFounder && (!room || room.length > FOUNDER_MAX_NAME))
+      return setCreateError(`Room name must be 1 to ${FOUNDER_MAX_NAME} characters.`);
+    if (!isFounder && (room.length < MIN_NAME || room.length > MAX_NAME))
       return setCreateError(`Room name must be ${MIN_NAME} to ${MAX_NAME} characters.`);
     // The name is the Firestore document id.
     if (room.includes("/") || room === "." || room === ".." || (room.startsWith("__") && room.endsWith("__")))
       return setCreateError("That room name isn't allowed. Please use letters, numbers or spaces.");
     if (isBannedRoomName(room)) return setCreateError("This room name isn't allowed. Please choose a clean name.");
     // only letters, or one letter then digits (Bandhu, a1234) — same rule as the rules file
-    if (!/^(\p{L}{5,15}|\p{L}\d{4,14})$/u.test(room))
+    if (!isFounder && !/^(\p{L}{5,15}|\p{L}\d{4,14})$/u.test(room))
       return setCreateError("Room name: only letters, or one letter followed by digits only (e.g. Bandhu or a1234).");
     const all = [...OFFICIAL_COUNTRY_ROOMS, ...OFFICIAL_GAME_ROOMS, LUXURY_BET_ROOM, ...userRooms.map((r) => r.name)];
     if (all.some((n) => n.toLowerCase() === room.toLowerCase())) return setCreateError("This room already exists.");
@@ -317,7 +323,7 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
 
   const tryCreate = () => {
     // Same checks as the app, before the form opens.
-    if (level > 0 && level < MIN_LEVEL_TO_CREATE)
+    if (!isFounder && level > 0 && level < MIN_LEVEL_TO_CREATE)
       return window.alert(
         `Can't create a room\n\nYou need to reach Level ${MIN_LEVEL_TO_CREATE} to create a chat room. Your level: ${level}.`
       );
@@ -350,7 +356,7 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
               const all = [...OFFICIAL_COUNTRY_ROOMS, ...OFFICIAL_GAME_ROOMS, LUXURY_BET_ROOM, ...userRooms.map((r) => r.name)];
               const hint: [string, boolean] | null = !nm
                 ? null
-                : nm.length < MIN_NAME
+                : !isFounder && nm.length < MIN_NAME
                   ? [`At least ${MIN_NAME} characters`, false]
                   : nm.includes("/") || nm === "." || nm === ".." || (nm.startsWith("__") && nm.endsWith("__")) || isBannedRoomName(nm)
                     ? ["✗ That name isn't allowed", false]
@@ -390,12 +396,12 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
                   </div>
                   <div className="mb-1.5 mt-3.5 flex justify-between text-[12px] font-extrabold text-[#4A6280]">
                     <span>🏷️ Room name</span>
-                    <span>{newName.length}/{MAX_NAME}</span>
+                    <span>{newName.length}/{isFounder ? FOUNDER_MAX_NAME : MAX_NAME}</span>
                   </div>
                   <input
                     value={newName}
                     onChange={(e) => {
-                      setNewName(e.target.value.slice(0, MAX_NAME));
+                      setNewName(e.target.value.slice(0, isFounder ? FOUNDER_MAX_NAME : MAX_NAME));
                       setCreateError("");
                     }}
                     placeholder="Room name"
@@ -404,11 +410,11 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
                   {hint && <p className={`mt-1.5 text-[11.5px] font-extrabold ${hint[1] ? "text-[#0E9F6E]" : "text-[#DC2626]"}`}>{hint[0]}</p>}
                   <div className="mb-1.5 mt-3 flex justify-between text-[12px] font-extrabold text-[#4A6280]">
                     <span>📝 Description</span>
-                    <span>{newDesc.length}/100</span>
+                    <span>{newDesc.length}/{isFounder ? FOUNDER_MAX_DESC : 100}</span>
                   </div>
                   <textarea
                     value={newDesc}
-                    onChange={(e) => setNewDesc(e.target.value.slice(0, 100))}
+                    onChange={(e) => setNewDesc(e.target.value.slice(0, isFounder ? FOUNDER_MAX_DESC : 100))}
                     placeholder="What is your room about?"
                     rows={3}
                     className="w-full resize-none rounded-[14px] border-2 border-[#E3EAF3] bg-[#F7FAFD] px-3.5 py-3 text-[15px] outline-none placeholder:text-[#9AA8BC] focus:border-[#2C9BEA] focus:bg-white focus:shadow-[0_0_0_4px_rgba(44,155,234,.12)]"
