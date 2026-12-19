@@ -225,6 +225,44 @@ service cloud.firestore {
         );
     }
 
+    // 💠 Member Powers (miglife 2026-12-19): what a NEX or a role may do in PUBLIC rooms.
+    // app_settings/member_powers is written only by setMemberPowers (miglife). A NEX has
+    // 🤫 silence until miglife saves the NEX powers. NEX = users/{uid}.nex (setNexMember).
+    function memberPowersDoc() {
+      return exists(/databases/$(database)/documents/app_settings/member_powers)
+        ? get(/databases/$(database)/documents/app_settings/member_powers).data
+        : {};
+    }
+    // (kept cheap: one users read + one settings read; most callers fail at the first line)
+    function memberPower(k) {
+      let me = /databases/$(database)/documents/users/$(request.auth.uid);
+      let u = exists(me) ? get(me).data : {};
+      let nexOn = u.get("nex", false) == true;
+      let role = u.get("role", "");
+      return (nexOn || role in ["country_representative", "elite_user", "mentor", "merchant"])
+        && (
+          (nexOn && memberPowersDoc().get("nex", {"silence": true}).get(k, false) == true)
+          || (role in ["country_representative", "elite_user", "mentor", "merchant"]
+              && memberPowersDoc().get(role, {}).get(k, false) == true)
+        );
+    }
+
+    // 📢 A Secret tool that can come from: founders/{uid}.perms, this person's own
+    // personPerms (Add staff / admin id), or "Tools by role" (app_settings/founder_roles).
+    function founderRolesHas(r, p) {
+      return exists(/databases/$(database)/documents/app_settings/founder_roles)
+        && p in get(/databases/$(database)/documents/app_settings/founder_roles).data.get(r, []);
+    }
+    function toolPerm(p) {
+      return isOwner()
+        || founderHas(p)
+        || (userExists() && staffMfaOk()
+            && (p in currentUser().data.get("personPerms", [])
+                || (currentRole() in ["staff", "admin"] && founderRolesHas(currentRole(), p))
+                || (exists(/databases/$(database)/documents/founders/$(request.auth.uid))
+                    && founderRolesHas("founder", p))));
+    }
+
     // =========================================================
     // LEVEL CURVE (exact copy of xpRequiredForNextLevel in MainActivity.kt
     // and luckyXpForNextLevel in index.js — keep all three in sync)
@@ -366,6 +404,13 @@ service cloud.firestore {
 
     // 🎆 Cricket / 🃏 LowCard win fireworks: which rooms have it ON (miglife secret).
     // Everyone signed in reads it; only miglife changes it.
+    // 💠 Member Powers: everyone signed in reads (the apps show the right buttons);
+    // only setMemberPowers (miglife) writes.
+    match /app_settings/member_powers {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     match /app_settings/win_fx {
       allow read: if signedIn();
       allow create, update: if founderHas("win_effects")
@@ -1007,7 +1052,14 @@ service cloud.firestore {
             "vip",
             "vipUntil",
             "vipPlan",
-            "isVip"
+            "isVip",
+            // 🔒 2026-12-19: tools ticked for one person, the Honor end date and 💠 NEX —
+            // set only by Cloud Functions (manageFounder / changeManagementRole / setNexMember)
+            "personPerms",
+            "eliteUntil",
+            "nex",
+            "nexSince",
+            "nexBy"
           ]);
 
 
@@ -1722,6 +1774,7 @@ service cloud.firestore {
         return t == "room_entry" || t == "room_leave"
           || !(exists(mod) && get(mod).data.get("silenced", false) == true)
           || isRoomModerator()
+          || memberPower("silence")
           || (exists(room)
               && (get(room).data.get("ownerUid", "") == request.auth.uid
                   || currentUsername().lower() in get(room).data.get("superMods", [])
@@ -1896,7 +1949,13 @@ service cloud.firestore {
 
       allow read: if signedIn();
 
-      allow create, update: if isRoomModerator();
+      // 📌 (2026-12-19) the room announcement only for who has "Room Announcement" ticked
+      allow create: if isRoomModerator()
+        && (!request.resource.data.keys().hasAny(["announcement", "announcementBy"])
+            || toolPerm("room_announcement"));
+      allow update: if isRoomModerator()
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["announcement", "announcementBy"])
+            || toolPerm("room_announcement"));
 
       allow delete: if isRoomAdmin();
 
@@ -2007,6 +2066,35 @@ service cloud.firestore {
         && request.resource.data.get("locked", false) is bool
         && request.resource.data.get("silenced", false) is bool;
 
+      // 💠 Member Powers in a PUBLIC room (NEX, Country Rep, Honor, Mentor, Merchant —
+      // whatever miglife switched on): 🤫 silence / unsilence, 🔒 lock / unlock, 📌 announcement.
+      allow create: if signedIn() && !isUserRoom()
+        && request.resource.data.keys().hasOnly(["roomId", "silenced", "updatedBy", "updatedAt"])
+        && request.resource.data.get("silenced", false) is bool
+        && memberPower("silence");
+      allow update: if signedIn() && !isUserRoom()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["roomId", "silenced", "updatedBy", "updatedAt"])
+        && request.resource.data.get("silenced", false) is bool
+        && memberPower("silence");
+      allow create: if signedIn() && !isUserRoom()
+        && request.resource.data.keys().hasOnly(["roomId", "locked", "lockedBy", "updatedBy", "updatedAt"])
+        && request.resource.data.get("locked", false) is bool
+        && memberPower("lock");
+      allow update: if signedIn() && !isUserRoom()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["roomId", "locked", "lockedBy", "updatedBy", "updatedAt"])
+        && request.resource.data.get("locked", false) is bool
+        && memberPower("lock");
+      allow create: if signedIn() && !isUserRoom()
+        && request.resource.data.keys().hasOnly(["roomId", "announcement", "announcementBy", "updatedBy", "updatedAt"])
+        && request.resource.data.get("announcement", "") is string
+        && request.resource.data.get("announcement", "").size() <= 1000
+        && memberPower("announce");
+      allow update: if signedIn() && !isUserRoom()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["roomId", "announcement", "announcementBy", "updatedBy", "updatedAt"])
+        && request.resource.data.get("announcement", "") is string
+        && request.resource.data.get("announcement", "").size() <= 1000
+        && memberPower("announce");
+
       // 📌 Room announcement in a private room — the Owner, Super Mods and Mods.
       allow create: if signedIn()
         && privateRoomModerates()
@@ -2024,6 +2112,49 @@ service cloud.firestore {
       match /users/{username} {
 
         allow read: if signedIn();
+
+        // 💠 Member Powers in a PUBLIC room: 👢 kick / bump and 🔇 mute / unmute
+        // (same targets as a public-room mod: never miglife, a founder, admin / staff or a mod).
+        // Kept FIRST here: the rules below use up most of the 1,000-step budget.
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(["uid", "username", "kicked", "kickedAt", "bumped", "updatedBy", "updatedAt"])
+          && request.resource.data.kicked == true
+          && request.resource.data.get("bumped", false) is bool
+          && (!("kickedAt" in request.resource.data) || request.resource.data.kickedAt == request.time)
+          && memberPower("kick")
+          && !isUserRoom()
+          && founderTargetOk()
+          && publicTargetOk(username);
+
+        allow update: if signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(["uid", "username", "kicked", "kickedAt", "bumped", "updatedBy", "updatedAt"])
+          && request.resource.data.kicked == true
+          && request.resource.data.get("bumped", false) is bool
+          && (!("kickedAt" in request.resource.data.diff(resource.data).affectedKeys())
+              || request.resource.data.kickedAt == request.time)
+          && memberPower("kick")
+          && !isUserRoom()
+          && founderTargetOk()
+          && publicTargetOk(username);
+
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(["uid", "username", "muted", "updatedBy", "updatedAt"])
+          && request.resource.data.muted is bool
+          && memberPower("mute")
+          && !isUserRoom()
+          && founderTargetOk()
+          && publicTargetOk(username);
+
+        allow update: if signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(["uid", "username", "muted", "updatedBy", "updatedAt"])
+          && request.resource.data.muted is bool
+          && memberPower("mute")
+          && !isUserRoom()
+          && founderTargetOk()
+          && publicTargetOk(username);
+
 
         allow create, update: if isRoomModerator() && founderTargetOk()
           && !appStaffBlockedHere(roomId, username.lower());
@@ -3123,7 +3254,9 @@ service cloud.firestore {
 
       allow read: if signedIn();
 
-      allow create: if isOwner()
+      // 🎉 (2026-12-19) also who miglife gave "Popup Announcement" (or a role's 🎉 power).
+      // Editing / deleting stays miglife only.
+      allow create: if (isOwner() || toolPerm("popup_announcement") || memberPower("popup"))
 
         && request.resource.data.createdBy == currentUsername()
 
