@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { tagUserWithCoins } from "../../lib/tagWithCoins";
 import {
   addDoc,
   collection,
@@ -378,64 +379,40 @@ function Dashboard({
         </ul>
       </div>
 
-      {tagOpen && <TagUserDialog me={me} onClose={() => setTagOpen(false)} onDone={(t) => setMsg(`Tag request sent to @${t}.`)} />}
+      {tagOpen && <TagUserDialog me={me} onClose={() => setTagOpen(false)} onDone={(t, note) => setMsg(note)} />}
     </div>
   );
 }
 
-function TagUserDialog({ me, onClose, onDone }: { me: string; onClose: () => void; onDone: (target: string) => void }) {
+function TagUserDialog({ me, onClose, onDone }: { me: string; onClose: () => void; onDone: (target: string, note: string) => void }) {
   const [target, setTarget] = useState("");
   const [amt, setAmt] = useState("5000");
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // one operation id per (user, amount): a retry after a partial failure never pays twice
+  const opRef = useRef<{ key: string; id: string } | null>(null);
 
   const send = async () => {
     const name = target.trim().replace(/^@/, "").trim();
     const tagAmount = Number(amt);
     if (!name || lc(name) === lc(me)) return setError("Enter another user's username.");
     if (!Number.isFinite(tagAmount) || tagAmount < 5000) return setError("Tag amount must be at least 5000 Coins.");
+    if (pin.length < 4 || pin.length > 6) return setError("Enter your 4–6 digit Security PIN.");
+    const key = lc(name) + "|" + tagAmount;
+    if (!opRef.current || opRef.current.key !== key) opRef.current = { key, id: crypto.randomUUID() };
     setBusy(true);
     setError("");
-    try {
-      const snap = await getDocs(query(collection(db, "profiles"), where("username", "==", name), limit(1)));
-      const u = snap.docs[0];
-      if (!u) throw new Error("User not found.");
-      if (lc(String(u.get("role") || "")) === "mentor") throw new Error("A merchant cannot tag a mentor.");
-      const [existing, pending] = await Promise.all([
-        getDocs(query(collection(db, "merchant_tagged"), where("merchantUsername", "==", me), where("taggedUsername", "==", name), where("status", "==", "active"), limit(1))),
-        getDocs(query(collection(db, "merchant_tag_requests"), where("merchantUsername", "==", me), where("taggedUsername", "==", name), where("status", "==", "pending"), limit(1))),
-      ]);
-      if (!existing.empty) throw new Error("This user is already tagged.");
-      if (!pending.empty) throw new Error("A tag request is already pending.");
-      const busyMsg = await checkTagFree(name, me);
-      if (busyMsg) throw new Error(busyMsg);
-      const req = doc(collection(db, "merchant_tag_requests"));
-      await setDoc(req, {
-        merchantUsername: me,
-        taggedUsername: name,
-        taggedUid: u.id,
-        amount: tagAmount,
-        rate: RATE,
-        status: "pending",
-        createdAt: serverTimestamp(),
-      });
-      await addDoc(collection(db, "alerts"), {
-        toUsername: name,
-        fromUsername: me,
-        requestId: req.id,
-        amount: tagAmount,
-        rate: RATE,
-        type: "merchant_tag_request",
-        message: `@${me} wants to tag you. Tag amount: ${tagAmount} coins · Merchant bonus: 2.5%`,
-        read: false,
-        createdAt: serverTimestamp(),
-      });
-      onDone(name);
+    // the server checks the tag, moves the coins and writes the tag request (lib/tagWithCoins.ts)
+    const { err, coinsSent } = await tagUserWithCoins({ target: name, amount: tagAmount, pin, operationId: opRef.current.id });
+    setBusy(false);
+    if (err === null || coinsSent) {
+      opRef.current = null;
+      setPin("");
+      onDone(name, err ?? "✅ " + tagAmount.toLocaleString() + " coins sent · 🏷 Tag request sent to @" + name);
       onClose();
-    } catch (e: any) {
-      setError(e?.message || "Could not send tag request.");
-    } finally {
-      setBusy(false);
+    } else {
+      setError(err);
     }
   };
 
@@ -448,13 +425,15 @@ function TagUserDialog({ me, onClose, onDone }: { me: string; onClose: () => voi
         <p className="text-xs font-bold text-[#0E8FA5]">Merchant bonus: 2.5% of tagged users&apos; coin use</p>
         <input value={amt} onChange={(e) => setAmt(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Amount (min 5000)" className={field} />
         <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Username" className={field} />
+        <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" type="password" placeholder="Security PIN" className={field} />
+        <p className="text-[11px] text-[#5B6B8C]">💰 The tag amount is sent to the user&apos;s ID now, then they get the tag request.</p>
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <div className="flex gap-2">
           <button type="button" onClick={onClose} disabled={busy} className="flex-1 rounded-xl border border-[#D5E3F5] py-3 text-sm font-bold text-[#5B6B8C]">
             Cancel
           </button>
-          <button type="button" onClick={send} disabled={busy || !target.trim()} className="flex-1 rounded-xl bg-[#1E63D6] py-3 text-sm font-black text-white disabled:opacity-50">
-            {busy ? "Sending…" : "Send request"}
+          <button type="button" onClick={send} disabled={busy || !target.trim() || pin.length < 4} className="flex-1 rounded-xl bg-[#1E63D6] py-3 text-sm font-black text-white disabled:opacity-50">
+            {busy ? "Sending…" : "Send tag"}
           </button>
         </div>
       </div>
