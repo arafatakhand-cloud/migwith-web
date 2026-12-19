@@ -3949,30 +3949,45 @@ async function moveEmailClaim(uid, username, newEmail, oldEmail) {
 // ---------------------------------------------------------------------------
 // WELCOME BONUS — every new ID starts with this many coins
 // ---------------------------------------------------------------------------
-const WELCOME_BONUS_COINS = 200;
+// 🎚 miglife sets the amount in Secret → Welcome Bonus
+// (app_settings/welcome_bonus.coins). No setting yet → 200.
+const WELCOME_BONUS_DEFAULT = 200;
+const WELCOME_BONUS_MAX = 100000;
+
+async function getWelcomeBonusCoins() {
+  try {
+    const snap = await db.collection("app_settings").doc("welcome_bonus").get();
+    const n = Number(snap.get("coins"));
+    if (snap.exists && Number.isInteger(n) && n >= 0 && n <= WELCOME_BONUS_MAX) return n;
+  } catch (error) {
+    console.error("getWelcomeBonusCoins failed", { error: error?.message });
+  }
+  return WELCOME_BONUS_DEFAULT;
+}
 
 // Records the welcome bonus (the balance itself is already set to
-// WELCOME_BONUS_COINS when the profile is created) in the Coin Activity list
+// that amount when the profile is created) in the Coin Activity list
 // and as a 🎉 alert. Fixed document ids, so it can never be written twice.
 // Never throws — the account is already made.
-async function recordWelcomeBonus(uid, username) {
+async function recordWelcomeBonus(uid, username, coins) {
+  if (!(coins > 0)) return;   // bonus set to 0 → nothing to record
   try {
     const batch = db.batch();
     batch.set(db.collection("users").doc(uid).collection("coin_transactions").doc("welcome_bonus"), {
       uid,
       type: "welcome_bonus",
-      amount: WELCOME_BONUS_COINS,
+      amount: coins,
       balanceBefore: 0,
-      balanceAfter: WELCOME_BONUS_COINS,
+      balanceAfter: coins,
       reason: "🎉 Welcome bonus",
       createdAt: FieldValue.serverTimestamp(),
     });
     batch.set(db.collection("alerts").doc(`welcome_${uid}`), {
       toUsername: username,
       fromUsername: FOUNDER_ALERT_USERNAME,
-      message: `🎉 Welcome to miGlife, ${username}! You got ${WELCOME_BONUS_COINS} coins as a welcome bonus.`,
+      message: `🎉 Welcome to miGlife, ${username}! You got ${coins} coins as a welcome bonus.`,
       type: "welcome_bonus",
-      amount: WELCOME_BONUS_COINS,
+      amount: coins,
       read: false,
       createdAt: FieldValue.serverTimestamp(),
     });
@@ -3981,6 +3996,39 @@ async function recordWelcomeBonus(uid, username) {
     console.error("recordWelcomeBonus failed", { uid, error: error?.message });
   }
 }
+
+// 🎉 Secret → Welcome Bonus (miglife only): { } reads, { coins } sets how many
+// coins every NEW ID starts with (0 – 100,000). Old IDs are not touched.
+exports.welcomeBonusConfig = functionsV1.https.onCall(async (data, context) => {
+  await assertSecretOpen(context && context.auth);   // 🔒 miGlife secret must be open
+  const callerUid = requireAuth(context);
+  const callerSnap = await db.collection("users").doc(callerUid).get();
+  if (!isMainFounderName(callerSnap.get("username"))) {
+    throw new functionsV1.https.HttpsError("permission-denied", "Only the Founder can change the welcome bonus.");
+  }
+  const ref = db.collection("app_settings").doc("welcome_bonus");
+  if (data && data.coins !== undefined && data.coins !== null) {
+    const n = Number(data.coins);
+    if (!Number.isInteger(n) || n < 0 || n > WELCOME_BONUS_MAX) {
+      throw new functionsV1.https.HttpsError("invalid-argument", `Coins must be a whole number from 0 to ${WELCOME_BONUS_MAX.toLocaleString("en-US")}.`);
+    }
+    await ref.set({
+      coins: n,
+      updatedBy: normalizeUsername(callerSnap.get("username")),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+  const snap = await ref.get();
+  const at = snap.get("updatedAt");
+  return {
+    coins: await getWelcomeBonusCoins(),
+    isDefault: !snap.exists,
+    defaultCoins: WELCOME_BONUS_DEFAULT,
+    max: WELCOME_BONUS_MAX,
+    updatedBy: snap.get("updatedBy") || null,
+    updatedAt: at && typeof at.toMillis === "function" ? at.toMillis() : null,
+  };
+});
 
 async function isMigIdTaken(migId) {
   const lower = migId.toLowerCase();
@@ -4160,21 +4208,22 @@ async function founderCreateIdCore(callerUid, callerUsername, data) {
     : await moveEmailClaim(newUserRecord.uid, migId, email, "");
   // 🔒 the real email is kept privately, never on the public profile
   await userPrivateRef(newUserRecord.uid).set({ contactEmail: email, contactEmailCanonical: emailCanonical }, { merge: true });
+  const welcomeCoins = await getWelcomeBonusCoins();
   await db.collection("users").doc(newUserRecord.uid).set({
     username: migId,
     usernameLower: migId.toLowerCase(),
     gender,
     country,
     // 🎉 Welcome bonus, same as a self sign-up.
-    balance: WELCOME_BONUS_COINS,
-    welcomeBonus: WELCOME_BONUS_COINS,
+    balance: welcomeCoins,
+    welcomeBonus: welcomeCoins,
     role: "user",
     createdAt: FieldValue.serverTimestamp(),
     createdByFounder: true,
     createdByUid: callerUid,
   });
 
-  await recordWelcomeBonus(newUserRecord.uid, migId);
+  await recordWelcomeBonus(newUserRecord.uid, migId, welcomeCoins);
 
   console.log(`ceoCreateUserId: ${migId} (uid ${newUserRecord.uid}) created by ${callerUsername}.`);
   return { ok: true, username: migId, uid: newUserRecord.uid };
@@ -14194,6 +14243,7 @@ exports.createNormalUserId = functionsV1.https.onCall(async (data, context) => {
 
   // 🔒 the real email is kept privately, never on the public profile
   await userPrivateRef(newUserRecord.uid).set({ contactEmail: email, contactEmailCanonical: emailCanonical }, { merge: true });
+  const welcomeCoins = await getWelcomeBonusCoins();
   await db.collection("users").doc(newUserRecord.uid).set({
     username: migId,
     usernameLower: migId.toLowerCase(),
@@ -14201,8 +14251,8 @@ exports.createNormalUserId = functionsV1.https.onCall(async (data, context) => {
     country,
     referralCode: referralCode || null,
     // 🎉 Welcome bonus — part of the very write that creates the profile.
-    balance: WELCOME_BONUS_COINS,
-    welcomeBonus: WELCOME_BONUS_COINS,
+    balance: welcomeCoins,
+    welcomeBonus: welcomeCoins,
     role: "user",
     // Start every new account at level 1 with 0 XP. Without these fields the
     // XP rule in firestore.rules couldn't compare old vs new XP, so new users
@@ -14216,7 +14266,7 @@ exports.createNormalUserId = functionsV1.https.onCall(async (data, context) => {
   // to create a second account later.
   await verificationRef.delete();
 
-  await recordWelcomeBonus(newUserRecord.uid, migId);
+  await recordWelcomeBonus(newUserRecord.uid, migId, welcomeCoins);
 
   console.log(`createNormalUserId: ${migId} (uid ${newUserRecord.uid}) created.`);
   return { ok: true, username: migId, uid: newUserRecord.uid };
