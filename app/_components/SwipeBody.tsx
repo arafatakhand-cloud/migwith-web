@@ -171,7 +171,10 @@ export function showPeek(body: HTMLElement, path: string, side: Side) {
     entry?.host.remove();
     entry = buildHost(body, path, side) || undefined;
   }
-  if (!entry) return;
+  // No copy of that tab yet: an empty panel would show as a blank flash beside
+  // the page (then vanish when the real page opens). Leave it hidden; the real
+  // page slides in by itself (swipeEnter).
+  if (!entry || !entry.hasCopy) return;
   place(entry.host, body);
   entry.host.style.visibility = "visible";
   entry.host.style.willChange = "transform";
