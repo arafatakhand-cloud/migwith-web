@@ -42,6 +42,9 @@ export const viewport: Viewport = {
   colorScheme: "only light",
   width: "device-width",
   initialScale: 1,
+  // 🚫 two-finger pinch zoom of the whole page is off (miGlife pages are not zoomed by the browser).
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   // Android Chrome: the keyboard shrinks the page (like an app), so the chat
   // box sits right on top of it. iPhone ignores this and uses --vvh instead.
@@ -68,7 +71,7 @@ export default function RootLayout({
             says the zoom (screen ÷ 412), so the whole page fits the screen. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var W=412;function want(){var w=Math.min(screen.width,screen.height),land=screen.width>screen.height,rest=", viewport-fit=cover, interactive-widget=resizes-content";if(w<600&&!land){var k=Math.round(w/W*1000)/1000;return "width="+W+", initial-scale="+k+", minimum-scale="+k+rest}return "width=device-width, initial-scale=1"+rest}function fit(){try{var c=want();document.querySelectorAll('meta[name="viewport"]').forEach(function(m){if(m.getAttribute("content")!==c)m.setAttribute("content",c)})}catch(e){}}fit();try{new MutationObserver(fit).observe(document.head,{childList:true,subtree:true,attributes:true,attributeFilter:["content"]})}catch(e){}addEventListener("orientationchange",function(){setTimeout(fit,50)})})()`,
+            __html: `(function(){var W=412;function want(){var w=Math.min(screen.width,screen.height),land=screen.width>screen.height,rest=", viewport-fit=cover, interactive-widget=resizes-content, maximum-scale=1, user-scalable=no";if(w<600&&!land){var k=Math.round(w/W*1000)/1000;return "width="+W+", initial-scale="+k+", minimum-scale="+k+rest}return "width=device-width, initial-scale=1"+rest}function fit(){try{var c=want();document.querySelectorAll('meta[name="viewport"]').forEach(function(m){if(m.getAttribute("content")!==c)m.setAttribute("content",c)})}catch(e){}}fit();try{new MutationObserver(fit).observe(document.head,{childList:true,subtree:true,attributes:true,attributeFilter:["content"]})}catch(e){}addEventListener("orientationchange",function(){setTimeout(fit,50)})})()`,
           }}
         />
         {/* The font chosen in Settings › Appearance, applied before the page shows. */}

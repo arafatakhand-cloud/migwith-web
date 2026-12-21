@@ -585,9 +585,14 @@ html.no-boot-splash #boot-splash { display: none; }
    tabs, like the app's pager); up / down and pinch stay the browser's, so a
    scroll never waits for the page. Sideways scrollers and text boxes keep
    their own touch. */
+/* 🚫 No two-finger pinch zoom on the page (the browser would zoom the whole screen). */
+html,
+body {
+  touch-action: pan-x pan-y;
+}
 [data-swipe-body],
 [data-swipe-body] * {
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 [data-swipe-body] .overflow-x-auto,
 [data-swipe-body] .overflow-x-auto *,
