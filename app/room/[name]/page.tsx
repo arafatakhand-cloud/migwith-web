@@ -738,7 +738,13 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       .then((s) => setShareTable((s.data() as ShareTable) || {}))
       .catch(() => setShareTable({}));
   }, []);
-  const shareKeys = useMemo(() => shareKeysOf(profile?.badges || []), [profile?.badges]);
+  // 🌈 Rainbow IDs and 💠 NEX have their own Share Permission rows (like the app and server)
+  const rainbowMe = specialColors.inRainbowList(profile?.username);
+  const nexMe = isNexName(profile?.username || "");
+  const shareKeys = useMemo(
+    () => [...shareKeysOf(profile?.badges || []), ...(rainbowMe ? ["RAINBOW"] : []), ...(nexMe ? ["NEX"] : [])],
+    [profile?.badges, rainbowMe, nexMe]
+  );
   const picAllowed = isMainFounderName(profile?.username) || shareAllowed(shareTable, shareKeys, "picture");
   const voiceAllowed = isMainFounderName(profile?.username) || shareAllowed(shareTable, shareKeys, "voice");
   // 🎬 room video: only the rows miglife switched "video" on for (the server checks again)

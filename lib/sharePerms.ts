@@ -13,7 +13,7 @@ export type ShareTable = Record<string, Partial<ShareRow>> & { videoMaxSeconds?:
 // Same order as the table on the Share Permissions page (lowest first).
 const ORDER = [
   "MENTOR", "MERCHANT", "king", "queen", "mafia", "vip", "diamond", "premium",
-  "supporter", "streamer", "ELITE_USER", "EXECUTIVE_BOARD", "COUNTRY_REPRESENTATIVE", "STAFF", "ADMIN", "OWNER",
+  "supporter", "streamer", "ELITE_USER", "RAINBOW", "NEX", "EXECUTIVE_BOARD", "COUNTRY_REPRESENTATIVE", "STAFF", "ADMIN", "OWNER",
 ];
 
 

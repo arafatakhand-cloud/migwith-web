@@ -41,6 +41,9 @@ const ROLES: [string, string, string][] = [
   ["supporter", "Patron", "🛡️"],
   ["streamer", "Icon", "🎬"],
   ["ELITE_USER", "Honor Member", "✨"],
+  // 🌈 2026-12-19 (miglife): the IDs given the rainbow name, and 💠 NEX
+  ["RAINBOW", "Rainbow IDs", "🌈"],
+  ["NEX", "NEX", "💠"],
   ["EXECUTIVE_BOARD", "Executive Board", "🏛️"],
   ["COUNTRY_REPRESENTATIVE", "Country Representative", "🌍"],
   ["STAFF", "Staff", "🛠️"],

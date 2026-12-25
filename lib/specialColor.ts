@@ -150,6 +150,8 @@ export function useSpecialColors() {
     has: (name?: string | null) => specialColorHas(h, name),
     paid: (name?: string | null) => specialColorPaid(h, name),
     birthday: (name?: string | null) => birthdayToday(h, name),
+    /** 🌈 in miglife's Rainbow names list (its own Share Permissions row) */
+    inRainbowList: (name?: string | null) => h.rainbow.has(key(name)),
     styleOf: (name?: string | null) => specialColorStyle(h, name),
     /** Styles (1-5) held by people whose colour is on right now. */
     takenStyles: (exceptName?: string) => {

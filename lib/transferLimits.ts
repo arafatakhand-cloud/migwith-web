@@ -79,10 +79,13 @@ export function transferCapFor(l: TransferLimits, isFounder: boolean, role: stri
   const all = [role, ...roles].map((r) => String(r || "").trim().toLowerCase());
   if (isFounder) return l.founder;
   if (all.includes("mentor")) return null;
-  if (all.some((r) => r === "admin" || r === "administrator")) return l.admin;
-  if (all.includes("staff")) return l.staff;
-  if (all.includes("merchant")) return l.merchant;
-  return l.user;
+  // 🎚 2026-12-19 (miglife): two positions (a Merchant made Admin …) → the HIGHER cap
+  const caps: (number | null)[] = [l.user];
+  if (all.some((r) => r === "admin" || r === "administrator")) caps.push(l.admin);
+  if (all.includes("staff")) caps.push(l.staff);
+  if (all.includes("merchant")) caps.push(l.merchant);
+  if (caps.some((c) => c === null || c === undefined)) return null;
+  return Math.max(...(caps as number[]));
 }
 
 export const formatLimit = (v: number | null) => (v === null ? "Unlimited" : v.toLocaleString("en-US"));

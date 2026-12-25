@@ -278,6 +278,7 @@ export default function WalletPage() {
 
   const [balance, setBalance] = useState<number | null>(null);
   const [role, setRole] = useState("");
+  const [roles, setRoles] = useState<string[]>([]); // the second positions (roles list)
   const [liveTxs, setTxs] = useState<{ id: string; data: DocumentData }[]>([]);
   // 📜 older coin lines, read page by page when a category has too few entries
   // among the newest 30 (a busy player's newest 30 are all bets, so Other /
@@ -350,6 +351,7 @@ export default function WalletPage() {
       onSnapshot(userRef, (s) => {
         setBalance(num(s.get("balance")));
         setRole(lower(s.get("role")));
+        setRoles(((s.get("roles") as unknown[]) || []).map((r) => String(r || "").trim().toLowerCase()));
       }),
       onSnapshot(
         query(collection(userRef, "coin_transactions"), orderBy("createdAt", "desc"), limit(100)),
@@ -414,7 +416,7 @@ export default function WalletPage() {
 
   // 🎚 daily cap from miGlife secret → Transfer Limits (null = unlimited), the same rule as the server
   const limits = useTransferLimits(!!user);
-  const cap = transferCapFor(limits, isMainFounderName(username) || ["superadmin", "ceo", "owner", "founder"].includes(role), role);
+  const cap = transferCapFor(limits, isMainFounderName(username) || ["superadmin", "ceo", "owner", "founder"].includes(role), role, roles);
 
   const items = useMemo(() => {
     const fromTx = txs
@@ -578,11 +580,17 @@ export default function WalletPage() {
       // Who may send to whom (same rule as the app): a mentor → anyone;
       // a merchant → anyone except a mentor; a normal user → anyone except a
       // Mentor or Merchant (miglife 2026-12-15).
-      if (role === "merchant" || role === "user" || role === "") {
-        const toRole = lower((await getDoc(doc(db, "profiles", target.uid))).get("role"));
-        if (role === "merchant" && toRole === "mentor") throw new Error("Merchants can't transfer coins to a mentor.");
-        if (role !== "merchant" && (toRole === "mentor" || toRole === "merchant"))
-          throw new Error("You can't transfer coins to a Mentor or Merchant.");
+      // 2026-12-19 (miglife): ALL positions count (same as the server) — a Merchant made Admin
+      // is still a Merchant; Country Rep / Honor Member = a normal user here
+      const mine = new Set([role, ...roles]);
+      const iAmMerchant = mine.has("merchant") && !mine.has("mentor");
+      const SPECIAL = ["mentor", "merchant", "admin", "administrator", "superadmin", "staff", "owner", "ceo", "executive", "executive_board"];
+      const iAmPlain = !SPECIAL.some((r) => mine.has(r));
+      if (!isMainFounderName(username) && (iAmMerchant || iAmPlain)) {
+        const to2 = await getDoc(doc(db, "profiles", target.uid));
+        const theirs = new Set([to2.get("role"), ...((to2.get("roles") as unknown[]) || [])].map((r) => String(r || "").trim().toLowerCase()));
+        if (iAmMerchant && theirs.has("mentor")) throw new Error("Merchants can't transfer coins to a mentor.");
+        if (iAmPlain && (theirs.has("mentor") || theirs.has("merchant"))) throw new Error("You can't transfer coins to a Mentor or Merchant.");
       }
 
       const { data: pinResult } = await verifySecurityPin({ pin });
