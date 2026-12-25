@@ -23,7 +23,7 @@ const CONTESTS = ["Luxury Festival", "Gift Contest", "Combo King", "Ludo Contest
 // 2026-12-16: Leader Board left out of Discover (miglife) — it is in the menu
 const PROGRESS = ["Verification & VIP"];
 const SHOP = ["Gift Gallery", "VIP Subscription", "Style Studio", "Entry Effects", "Music Library", "Sticker Store", "FeelMig", "SoundMig", "Supporters Badge"];
-const COMMUNITY = ["Announcements", "Feed", "Community", "miGlife Partner"];
+const COMMUNITY = ["Announcements", "Feed", "miGlife Partner"];
 const LIVE = new Set(["Luxury Festival", "Gift Contest", "Combo King", "Ludo Contest", "Game Contest", "Lucky User"]);
 const TILE: Record<string, string> = {
   "Daily Spin": "#A855F7", "Play Zone": "#E53935", "Luxury Festival": "#E3A21A", "Gift Contest": "#D62F2F",

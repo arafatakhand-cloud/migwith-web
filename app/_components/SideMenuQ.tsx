@@ -173,7 +173,7 @@ function qIconKey(label: string): string {
     {
       lobby: "home", profile: "user", wallet: "wallet", "daily spin": "spin", friends: "users", discover: "compass",
       "merchant panel": "store", "miglife partner": "store", "miglife secret": "lock", "play zone": "game",
-      announcements: "megaphone", "leader board": "trophy", settings: "gear", "switch account": "switch",
+      announcements: "megaphone", "leader board": "trophy", community: "users", settings: "gear", "switch account": "switch",
       "return to founder": "back", "facebook group": "fb", "log out": "logout", "install app": "download",
     } as Record<string, string>
   )[label.toLowerCase()] || "dot";

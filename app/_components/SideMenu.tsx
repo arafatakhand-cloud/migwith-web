@@ -212,6 +212,8 @@ export function MenuPanel() {
   const news: QItem[] = [
     { href: "/announcements", label: "Announcements", color: "#3B82F6", active: is("/announcements") },
     { href: "/leaderboard", label: "Leader Board", color: "#F5B300", active: is("/leaderboard") },
+    // 🫂 2026-12-19 (miglife): Community moved here from Discover, like the app
+    { href: "/members", label: "Community", color: "#7B1FB8", active: is("/members") },
     ...(founder.isAnyFounder && !switched ? [{ href: "/secret", label: "miGlife secret", color: "#6366F1", active: is("/secret") }] : []),
   ];
   const account: QItem[] = [
