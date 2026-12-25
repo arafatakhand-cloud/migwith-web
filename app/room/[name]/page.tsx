@@ -137,6 +137,7 @@ import {
   type RoomInfo,
 } from "../../../lib/roomModeration";
 import { isMainFounderName, useFounderPerms } from "../../../lib/founder";
+import { useMemberPowers } from "../../../lib/memberPowers";
 import { shareAllowed, shareKeysOf, videoLengthLabel, videoMaxSecondsOf, videoSecondsOf, type ShareTable } from "../../../lib/sharePerms";
 import { useBadgeImages } from "../../../lib/badgeImages";
 import { chatPx, useChatTextSize } from "../../../lib/chatTextSize";
@@ -743,9 +744,11 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   // 🎬 room video: only the rows miglife switched "video" on for (the server checks again)
   // 👑 founders (miglife secret → Founders) may always share videos
   const videoAllowed = isMainFounderName(profile?.username) || founder.isHiddenFounder || shareAllowed(shareTable, shareKeys, "video");
+  const memberPower = useMemberPowers(user?.uid);
+  const announceTool = founder.can("room_announcement");
   const perms = useMemo(
     () => {
-      const p = roomPerms(roomInfo, user?.uid || "", profile?.username || "", profile?.role || "", founder.isHiddenFounder);
+      const p = roomPerms(roomInfo, user?.uid || "", profile?.username || "", profile?.role || "", founder.isHiddenFounder, { mp: memberPower, announceTool: announceTool });
       // Pictures / voice: the Share Permissions table decides who may share, and the room's
       // "Image or audio share" switch (room info) must be on — p.canShareMedia already holds
       // room.allowMedia (or app staff / room moderators, who bypass it).
@@ -758,7 +761,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         canShareVoice: (voiceAllowed && roomMediaOpen) || p.canModeratePrivate,
       };
     },
-    [roomInfo, user, profile, founder.isHiddenFounder, picAllowed, voiceAllowed]
+    [roomInfo, user, profile, founder.isHiddenFounder, picAllowed, voiceAllowed, memberPower, announceTool]
   );
   const permsRef = useRef(perms);
   permsRef.current = perms;
@@ -1767,7 +1770,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   // 🎨 Sticker: a picture from a pack I own (the rules check it), sent at once.
   const sendSticker = async (st: PickedSticker) => {
     if (!user || !profile) return;
-    if (muted || (silenced && !perms.canRoomWide)) {
+    if (muted || (silenced && !perms.canSilence)) {
       return note(muted ? "🔇 You are muted in this room." : "🔇 This room is currently silenced.");
     }
     try {
@@ -1800,7 +1803,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const sendVideo = async (file: File, knownSecs?: number) => {
     if (!user || !profile || uploading) return;
     if (!videoAllowed) return note(`${roomName}: 🔒 Video sharing is not allowed for your role.`);
-    if (muted || (silenced && !perms.canRoomWide)) {
+    if (muted || (silenced && !perms.canSilence)) {
       return note(muted ? "🔇 You are muted in this room." : "🔇 This room is currently silenced.");
     }
     if (!["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) return note(`${roomName}: Please choose an MP4, WebM or MOV video.`);
@@ -1840,7 +1843,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const sendPhoto = async (file: File | undefined, caption = "") => {
     if (!file || !user || !profile || uploading) return;
     if (!perms.canShareMedia) return note(`${roomName}: Photos are not allowed for your role.`);
-    if (muted || (silenced && !perms.canRoomWide)) {
+    if (muted || (silenced && !perms.canSilence)) {
       return note(muted ? "🔇 You are muted in this room." : "🔇 This room is currently silenced.");
     }
     setUploading(true);
@@ -1871,7 +1874,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const sendVoice = async (audio: Blob) => {
     if (!user || !profile) return;
     if (!perms.canShareVoice) throw new Error("Voice messages are not allowed for your role.");
-    if (muted || (silenced && !perms.canRoomWide)) {
+    if (muted || (silenced && !perms.canSilence)) {
       throw new Error(muted ? "🔇 You are muted in this room." : "🔇 This room is currently silenced.");
     }
     const type = audio.type || "audio/webm";
@@ -2272,7 +2275,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         popup: (title, text) => setPopup({ title, text }),
         post: (t, type) => {
           // /me, /hug, /roll … are seen by everyone, so mute / silence apply.
-          if (muted || (silenced && !perms.canRoomWide)) {
+          if (muted || (silenced && !perms.canSilence)) {
             note(muted ? "🔇 You are muted in this room." : "🔇 This room is currently silenced.");
             return;
           }
@@ -2299,7 +2302,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       setText("");
       return;
     }
-    if (muted || (silenced && !perms.canRoomWide)) {
+    if (muted || (silenced && !perms.canSilence)) {
       note(muted ? "🔇 You are muted in this room." : "🔇 This room is currently silenced.");
       return;
     }
@@ -2523,7 +2526,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           : perms.isPrivateMod || perms.isPublicMod
             ? ["🛡 MOD", "#DFF7EA", "#15803D"]
             : ["👤 MEMBER", "#E3F3FF", "#0369A1"];
-  const canModMenu = perms.isAppStaffHere || perms.canModeratePrivate || perms.isPublicMod;
+  const canModMenu = perms.isAppStaffHere || perms.canModeratePrivate || perms.isPublicMod || perms.canSilence || perms.canLock || perms.canKick || perms.canMute || perms.canAnnounce;
   // 🛡 MODERATION TOOLS page (the app's RoomModerationToolsPage): each tool with
   // a short line saying what it does; the ones that need a name fill the box.
   type ModTool = { icon: string; title: string; desc: string; tint: string; act: () => void };
@@ -2532,28 +2535,28 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       "👤 PEOPLE",
       [
         ...(perms.canKick ? [{ icon: "👢", title: "Kick", desc: "Remove someone from this room", tint: "#FFE8DC", act: () => (closeMenu(), setKickOpen(true)) }] : []),
-        { icon: "🔇", title: "Mute", desc: "Stop someone from typing here", tint: "#FFF1D6", act: () => prefill("/mute ") },
+        ...(perms.canMute ? [{ icon: "🔇", title: "Mute", desc: "Stop someone from typing here", tint: "#FFF1D6", act: () => prefill("/mute ") }] : []),
         ...(perms.canBan ? [{ icon: "⛔", title: "Ban", desc: "Block someone from this room", tint: "#FFE0E0", act: () => prefill("/ban ") }] : []),
       ],
     ],
     [
       "🏠 ROOM",
       [
-        {
+        ...(perms.canLock ? [{
           icon: "🔒",
           title: locked ? "Unlock room" : "Lock room",
           desc: locked ? "Let everyone enter again" : "Nobody new can enter",
           tint: "#E3EEFF",
           act: () => runCommand(locked ? "/unlock" : "/lock"),
-        },
-        {
+        }] : []),
+        ...(perms.canSilence ? [{
           icon: "🤫",
           title: silenced ? "Unsilence" : "Silence",
           desc: silenced ? "Everyone can talk again" : "Only staff can talk",
           tint: "#EDE7FF",
           act: () => runCommand(silenced ? "/unsilence room" : "/silence room"),
-        },
-        ...(!perms.isPublicMod ? [{ icon: "📌", title: "Announce", desc: "Pin a message on top of the chat", tint: "#E6F7EE", act: () => prefill("/announcement ") }] : []),
+        }] : []),
+        ...(perms.canAnnounce ? [{ icon: "📌", title: "Announce", desc: "Pin a message on top of the chat", tint: "#E6F7EE", act: () => prefill("/announcement ") }] : []),
         ...(perms.canBroadcast ? [{ icon: "📢", title: "Broadcast", desc: "Send a highlighted notice once", tint: "#FFF4D6", act: () => prefill("/broadcast ") }] : []),
       ],
     ],

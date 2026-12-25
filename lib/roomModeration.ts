@@ -85,7 +85,15 @@ export function normRole(raw: unknown): string {
 
 export type RoomPerms = ReturnType<typeof roomPerms>;
 
-export function roomPerms(room: RoomInfo, uid: string, username: string, role: string, hiddenFounder = false) {
+export function roomPerms(
+  room: RoomInfo,
+  uid: string,
+  username: string,
+  role: string,
+  hiddenFounder = false,
+  // 🔐 Member Powers (public rooms) and the "Room Announcement" founder tool
+  extra: { mp?: (k: "silence" | "lock" | "kick" | "mute" | "announce") => boolean; announceTool?: boolean } = {}
+) {
   const me = username.trim().toLowerCase();
   const isOwnerUser = isMainFounderName(me);
   // A hidden founder (miglife secret → Founders) is room admin and staff everywhere.
@@ -104,6 +112,9 @@ export function roomPerms(room: RoomInfo, uid: string, username: string, role: s
   // 🛡 A public room's own mod (miglife picked them with /mod): kick, bump,
   // mute, silence and lock in THIS room only — no ban.
   const isPublicMod = room.exists && !isUserRoom && room.moderators.includes(me) && !isAppStaffHere;
+  // 🔐 what miglife switched on for a NEX / Country Rep / Honor / Mentor / Merchant here
+  const mp = (k: "silence" | "lock" | "kick" | "mute" | "announce") => !isUserRoom && !isAppStaffHere && !!extra.mp?.(k);
+  const canRoomWide = isRoomAdmin || isRoomMod || canModeratePrivate || isPublicMod;
   return {
     isOwnerUser,
     isHiddenFounder,
@@ -121,12 +132,17 @@ export function roomPerms(room: RoomInfo, uid: string, username: string, role: s
     // 📢 /broadcast: app admin / staff, and in a private room its Owner and
     // Super Mods (not plain Mods) — like the app.
     canBroadcast: isAppStaffHere || (isUserRoom && (isThisRoomOwner || isSuperMod)),
-    canKick: isUserRoom ? canModeratePrivate : isAppStaffHere || isPublicMod,
+    canKick: isUserRoom ? canModeratePrivate : isAppStaffHere || isPublicMod || mp("kick"),
     canBan: isUserRoom ? canModeratePrivate : isRoomAdmin || isRoomMod,
     canUnban: isUserRoom ? canModeratePrivate : isRoomAdmin,
     // Private rooms: the owner, Super Mods and Mods may mute there too.
-    canMute: isRoomAdmin || isRoomMod || canModeratePrivate || isPublicMod,
-    canRoomWide: isRoomAdmin || isRoomMod || canModeratePrivate || isPublicMod, // silence / lock
+    canMute: isRoomAdmin || isRoomMod || canModeratePrivate || isPublicMod || mp("mute"),
+    canRoomWide,
+    canSilence: canRoomWide || mp("silence"),
+    canLock: canRoomWide || mp("lock"),
+    // 📌 2026-12-19 (miglife: "only who is ticked"): miglife, whoever has "Room Announcement",
+    // a 📌 Member Power, or a private room's own Owner / Super Mods / Mods
+    canAnnounce: isOwnerUser || !!extra.announceTool || mp("announce") || (isUserRoom && canModeratePrivate && !isAppStaffHere),
     canSetLevel: isUserRoom ? canManagePrivate : isRoomAdmin || isRoomMod,
     canShareMedia: room.allowMedia || isAppStaffHere || canModeratePrivate,
     /** Not held back by the room lock or entry level. */
@@ -341,7 +357,7 @@ export async function muteUser(ctx: ModContext, name: string, mute: boolean) {
 }
 
 async function setRoomFlag(ctx: ModContext, field: "silenced" | "locked", on: boolean) {
-  if (!ctx.perms.canRoomWide) return;
+  if (!(field === "silenced" ? ctx.perms.canSilence : ctx.perms.canLock)) return;
   try {
     await setDoc(
       doc(db, "room_moderation", ctx.roomName),
@@ -486,8 +502,8 @@ export async function setSuperMod(ctx: ModContext, name: string, add: boolean) {
 // 📌 Room announcement (room_moderation/{room}.announcement): app admin /
 // staff, and in a private room its Owner, Super Mods and Mods — like the app.
 async function setAnnouncement(ctx: ModContext, message: string, minutes?: number) {
-  if (!ctx.perms.canRoomWide) {
-    return ctx.note(`${ctx.username}: Only the room's Owner, Super Mods, Mods or staff can set an announcement.`);
+  if (!ctx.perms.canAnnounce) {
+    return ctx.note(`${ctx.username}: You don't have the Room Announcement permission. Ask miGlife.`);
   }
   const ref = doc(db, "room_moderation", ctx.roomName);
   const before = await getDoc(ref).catch(() => null);
@@ -533,11 +549,15 @@ function modHelp(ctx: ModContext): string[] {
   if (p.canKick) lines.push("/kick name", "/bump name");
   if (p.canBan) lines.push("/ban name" + (p.canUnban ? "   /unban name" : ""));
   if (p.canRoomWide) lines.push("/lock   /unlock   /silence   /unsilence");
+  else {
+    if (p.canLock) lines.push("/lock   /unlock");
+    if (p.canSilence) lines.push("/silence   /unsilence");
+  }
   if (p.canMute) lines.push("/mute name   /unmute name");
   if (p.canSetLevel) lines.push("/level 0-100   (entry level, 0 = anyone)");
   if (p.isUserRoom && p.canManagePrivate) lines.push("/mod name   /dmod name");
   if (!p.isUserRoom && p.isOwnerUser) lines.push("/mod name   /dmod name   (mod of this room only)");
-  if (p.canRoomWide) lines.push("/announcement text   /announcement_off   /announce off");
+  if (p.canAnnounce) lines.push("/announcement text   /announcement_off   /announce off");
   if (p.canBroadcast) lines.push("/broadcast text");
   if (p.isRoomAdmin) lines.push("/cc   (clear the room chat for everyone)");
   if (p.canAssignSuperMod) lines.push("/smod name   /dsmod name");
@@ -581,13 +601,13 @@ export function handleModCommand(clean: string, ctx: ModContext): boolean {
     case "/silent":
     case "/unsilence":
     case "/unsilent":
-      if (!ctx.perms.canRoomWide) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
+      if (!ctx.perms.canSilence) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
       else if (arg && arg.toLowerCase() !== "room") ctx.note(`${ctx.roomName}: Usage: ${cmd}  (or ${cmd} room)`);
       else setRoomFlag(ctx, "silenced", cmd === "/silence" || cmd === "/silent");
       return true;
     case "/lock":
     case "/unlock":
-      if (!ctx.perms.canRoomWide) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
+      if (!ctx.perms.canLock) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
       else setRoomFlag(ctx, "locked", cmd === "/lock");
       return true;
     case "/level":

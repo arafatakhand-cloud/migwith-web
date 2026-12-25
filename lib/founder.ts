@@ -70,6 +70,9 @@ export const FOUNDER_PERMS: [string, string][] = [
   ["season_pass", "Season Pass"],
   ["daily_missions", "Daily Missions"],
   ["achievements", "Achievements & Badges"],
+  // 📢 2026-12-19 (miglife): pin a room announcement / post a popup announcement
+  ["room_announcement", "📌 Room Announcement"],
+  ["popup_announcement", "🎉 Popup Announcement"],
 ];
 
 /** 🧰 The Founders page shows the tools in the same groups as the Secret page. */
@@ -79,7 +82,7 @@ export const FOUNDER_PERM_GROUPS: [string, string[]][] = [
   ["💰 Coins & Shop", ["coin_control", "transfer_limits", "gift_shop", "vip", "mentor_renewals", "lucky_user"]],
   ["🎮 Games", ["game_refund", "bot_restart", "luxury_bet", "lb_audit", "game_contest", "gift_contest", "win_effects", "daily_rewards"]],
   ["🏠 Rooms & Calls", ["always_room", "room_info", "calls"]],
-  ["📣 Feed & Content", ["system_posts", "feed_video", "profile_songs", "sing_songs", "push", "fb_group", "support_mail"]],
+  ["📣 Feed & Content", ["system_posts", "feed_video", "profile_songs", "sing_songs", "push", "fb_group", "support_mail", "room_announcement", "popup_announcement"]],
   ["⚙️ App & Rewards", ["site_control", "app_link", "level_curve", "season_pass", "daily_missions", "achievements"]],
 ];
 

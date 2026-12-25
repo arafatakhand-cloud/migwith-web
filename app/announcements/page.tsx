@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
-import { db } from "../../lib/firebase";
+import { auth, db } from "../../lib/firebase";
 import { useSession } from "../_components/AppSession";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { PageShell } from "../_components/PageShell";
 import { PageTitle } from "../_components/LightCards";
-import { isMainFounderName } from "../../lib/founder";
+import { isMainFounderName, useFounderPerms } from "../../lib/founder";
+import { useMemberPowers } from "../../lib/memberPowers";
 
 // 📢 Announcements (miglife "D · Glass + 📌 Pinned", Nov 2026): the pinned one (else the
 // newest) is a big glass card on top; the rest are glass rows with a coloured 3D badge
@@ -83,6 +84,11 @@ export default function AnnouncementsPage() {
   const ready = useRequireLogin();
   const { username } = useSession();
   const isAdmin = isMainFounderName(username);
+  // 🎉 2026-12-19 (miglife): who has "Popup Announcement" (Founders) or a role's 🎉 power may
+  // post a new one too. Editing / pinning / deleting stays miglife only.
+  const founder = useFounderPerms();
+  const memberPower = useMemberPowers(ready ? auth.currentUser?.uid : undefined);
+  const canPost = isAdmin || founder.can("popup_announcement") || memberPower("popup");
   const [items, setItems] = useState<Item[] | null>(null);
   const [editor, setEditor] = useState<{ id: string | null; text: string; kind: Kind; pinned: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,6 +125,7 @@ export default function AnnouncementsPage() {
     setError("");
     try {
       // 📌 only one pinned at a time
+      if (!isAdmin) editor.pinned = false; // only miglife pins
       if (editor.pinned) await Promise.all((items || []).filter((x) => x.pinned && x.id !== editor.id).map((x) => updateDoc(doc(db, "announcements", x.id), { pinned: false })));
       if (editor.id) await updateDoc(doc(db, "announcements", editor.id), { message: text, kind: editor.kind, pinned: editor.pinned, editedAt: serverTimestamp() });
       else await addDoc(collection(db, "announcements"), { message: text, kind: editor.kind, pinned: editor.pinned, createdBy: username, createdAt: serverTimestamp() });
@@ -162,7 +169,7 @@ export default function AnnouncementsPage() {
     <PageShell light>
       <section className="mx-auto max-w-2xl px-3 pb-8 sm:px-6">
         <PageTitle title="Announcements" subtitle="miGlife Team" icon="📢" backHref="/explore" />
-        {isAdmin && (
+        {canPost && (
           <button
             type="button"
             onClick={() => setEditor({ id: null, text: "", kind: "news", pinned: false })}
@@ -282,10 +289,12 @@ export default function AnnouncementsPage() {
               placeholder={"The first line is the title…\nThen the details. A line that starts with an emoji (📌 👀) stands out."}
               className="mt-3 h-40 w-full rounded-xl border border-[#CFE3F5] p-3 text-base outline-none focus:border-[#2F80ED]"
             />
+            {isAdmin && (
             <label className="mt-2 flex items-center gap-2 text-[13.5px] font-semibold">
               <input type="checkbox" checked={editor.pinned} onChange={(e) => setEditor({ ...editor, pinned: e.target.checked })} className="h-4 w-4" />
               📌 Pin to the top (the pinned one shows first)
             </label>
+            )}
             <div className="mt-3 flex justify-end gap-2 text-sm font-semibold">
               <button type="button" disabled={busy} onClick={() => setEditor(null)} className="px-3 py-2 text-[#2F80ED]">
                 CANCEL
