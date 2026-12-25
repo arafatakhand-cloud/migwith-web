@@ -109,6 +109,8 @@ import { LOWCARD_ROOM, LowCardBox, lowCardHandleCommand, useLowCard } from "../.
 import { LUDO_FREE_ROOM, LUDO_ROOM, LudoTable, ludoHandleCommand, useLudo } from "../../_components/Ludo";
 import { NotInRoomPage } from "../../_components/NotInRoomPage";
 import { handleRoomCommand } from "../../../lib/roomCommands";
+import { handleWishCommand, wishLineOf } from "../../../lib/wishes";
+import { WishButton, WishCard } from "../../_components/RoomWishes";
 import { handleExtraCommand } from "../../../lib/extraCommands";
 import { rememberRecentRoom, useRoomPrefs } from "../../../lib/roomPrefs";
 import { storageSafeSegment, uploadChatImage } from "../../../lib/imageUpload";
@@ -863,6 +865,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
             soundUrl: String(d.get("soundUrl") || ""),
             giftName: String(d.get("giftName") || ""),
             moderationColor: String(d.get("moderationColor") || ""),
+            ...(d.get("type") === "wish" ? { wish: wishLineOf(d.get("wish")) } : {}),
             ...(d.get("type") === "combo"
               ? {
                   combo: {
@@ -1907,6 +1910,12 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       setPendingPhoto(null);
       setText("");
       void sendPhoto(f, clean);
+      return;
+    }
+
+    // 🎉 Smart Wishes: /wish /quote /dua /joke /poem /motivate /fact /compliment /roast /apologize
+    if (handleWishCommand(clean, roomName, note)) {
+      setText("");
       return;
     }
 
@@ -2958,6 +2967,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   disabled={!profile}
                   onGift={() => setGiftTarget("")}
                   onSticker={sendSticker}
+                  wish={profile ? <WishButton room={roomName} people={roomUsers.map((p) => p.username)} me={profile.username} /> : undefined}
                   onMore={(r) => {
                     setMenuAnchor(r ? { left: Math.max(8, Math.min(r.left, window.innerWidth - 196)), bottom: Math.max(8, window.innerHeight - r.top + 8) } : null);
                     setMenuOpen(true);
@@ -3017,6 +3027,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
               disabled={!profile}
               onGift={() => setGiftTarget("")}
               onSticker={sendSticker}
+              wish={profile ? <WishButton room={roomName} people={roomUsers.map((p) => p.username)} me={profile.username} /> : undefined}
               onMore={(r) => {
                 setMenuAnchor(r ? { left: Math.max(8, Math.min(r.left, window.innerWidth - 196)), bottom: Math.max(8, window.innerHeight - r.top + 8) } : null);
                 setMenuOpen(true);
@@ -4112,6 +4123,9 @@ function MessageRow({
       </button>
     );
   }
+
+  // 🎉 Smart Wishes card
+  if (m.type === "wish" && m.wish) return <WishCard w={m.wish} from={m.sender} fontPx={fontPx} />;
 
   // 📢 "<< life has set the announcement to … >>": a pink card across the chat, like the reference app.
   if (m.type === "announcement") {

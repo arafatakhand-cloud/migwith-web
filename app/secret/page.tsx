@@ -591,6 +591,7 @@ export default function SecretPage() {
           { icon: "🎬", label: "Feed Video", hint: "Video posts ON / OFF", tint: "#6366F1", href: "/secret/video", ok: f.can("feed_video") },
           { icon: "🎤", label: "Profile Songs", hint: "Upload any song (up to 5 min) for the shop", tint: "#8B4DFF", href: "/secret/songs", ok: f.can("profile_songs") },
           { icon: "🎤", label: "Sing Songs", hint: "Add new songs for /sing (old ones stay)", tint: "#7C3AED", href: "/secret/sing-lines", ok: f.can("sing_songs") },
+          { icon: "🎉", label: "Wish Messages", hint: "Add your own /wish messages (one comes at random)", tint: "#F43F5E", href: "/secret/wish-messages", ok: f.isMigwith },
           { icon: "📣", label: "Push Notifications", hint: "Notify everyone · now, once or every day", tint: "#F57C00", href: "/secret/push", ok: f.can("push") },
           { icon: "📘", label: "Facebook Group", hint: "Join-the-group popup after login · link", tint: "#1877F2", href: "/secret/fb-group", ok: f.can("fb_group") },
           { icon: "📣", label: "Support Mail", hint: "Mail one member or a whole role", tint: "#174EA6", href: "/secret/support-mail", ok: f.can("support_mail") },

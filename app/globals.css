@@ -1990,3 +1990,8 @@ html[data-theme="dark_night"] .lobby-round-label { color: #F1F1F3; }
 /* 🔥 Super Combo: gifts flying up during the count-up show */
 @keyframes comboFly { 0% { transform: translateY(40px) scale(.6) rotate(-20deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-120px) scale(1.15) rotate(20deg); opacity: 0; } }
 .combo-fly { animation: comboFly 1.6s ease-out infinite; }
+
+/* 🎉 Wishes sheet in the dark theme */
+html[data-theme="dark_night"] [data-wishes] { background: #1C2333; color: #E5E7EB; }
+html[data-theme="dark_night"] [data-wishes] .wish-chip { background: #2B3446; color: #E5E7EB; }
+html[data-theme="dark_night"] [data-wishes] .wish-cell { border-color: #2B3446; }

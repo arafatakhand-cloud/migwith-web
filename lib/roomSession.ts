@@ -22,6 +22,8 @@ export type SessionMessage = {
   soundUrl?: string;
   giftName: string;
   moderationColor?: string;
+  /** 🎉 Smart Wishes card (lib/wishes.ts) */
+  wish?: import("./wishes").WishLine;
   createdAtMs: number;
   local?: boolean;
   /** emoji -> uids who reacted (room_messages reactions map, like the app). */

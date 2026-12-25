@@ -85,6 +85,7 @@ export function ChatBar({
   reply,
   onSticker,
   attachment,
+  wish,
 }: {
   text: string;
   setText: (v: string) => void;
@@ -111,6 +112,8 @@ export function ChatBar({
   onSticker?: (s: import("../../lib/stickers").PickedSticker) => void;
   /** 🖼 a picked photo waiting above the bar (C2): sent with the text on ➤ */
   attachment?: { src: string; onRemove: () => void; onEdit?: () => void } | null;
+  /** 🎉 the Wishes button, next to 🙂 */
+  wish?: React.ReactNode;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
@@ -263,6 +266,7 @@ export function ChatBar({
                 placeholder={placeholder}
                 className="my-[4px] h-5 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-0 text-[15px] leading-5 text-[#0B2A5B] outline-none placeholder:text-[13px] placeholder:text-[#7A8599]/80"
               />
+              {wish && <span className="flex h-[28px] shrink-0 items-center">{wish}</span>}
               <span className="flex h-[28px] shrink-0 items-center">
                 <EmojiPicker
                   inputRef={inputRef}
