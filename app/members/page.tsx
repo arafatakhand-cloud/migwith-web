@@ -11,6 +11,8 @@ import { useRequireLogin } from "../../lib/useRequireLogin";
 import { PageShell } from "../_components/PageShell";
 import { PageTitle, PastelCard, SectionLabel } from "../_components/LightCards";
 import { isMainFounderName } from "../../lib/founder";
+import { NexBadge, NEX_JADE } from "../_components/NexBadge";
+import { NexMembers } from "./_Nex";
 import { useIsClassic } from "../../lib/uiStyle";
 import { CountryPickerDialog } from "../_components/CountryPicker";
 import { countryFlag, countryInfoFor, countryWithFlag } from "../../lib/countries";
@@ -134,6 +136,8 @@ const MANAGEMENT: Category[] = [
   // (the order miGlife asked for: Executive Board, Staff, Admin, …)
   { id: "staff", icon: "🪪", title: "Staff", subtitle: "Staff IDs", color: "#22A447", roles: ["staff"] },
   { id: "admin", icon: "🛡", title: "Admin", subtitle: "Admin IDs", color: "#E0A800", roles: ["admin", "administrator", "superadmin"] },
+  // 💠 2026-12-19 (miglife): NEX — an extra title, public-room helpers (_Nex.tsx)
+  { id: "nex", icon: <NexBadge size={30} />, title: "NEX", subtitle: "NEX IDs • Public room helpers", color: NEX_JADE, roles: [] },
   { id: "country_representative", icon: "🌍", title: "Country Representative", subtitle: "Country representatives", color: "#9E6011", roles: ["country_representative", "countryrep", "country_rep"] },
   { id: "elite_user", icon: <HonorIcon />, title: "Honor Members", subtitle: "Honor members", color: "#1565D8", roles: ["elite_user", "elite"] },
 ];
@@ -315,6 +319,10 @@ export default function MembersPage() {
           <>
             {/* ‹ goes back to all the categories */}
             <PageTitle title={selected.title} subtitle={selected.subtitle} icon={selected.icon} onBack={() => setSelected(null)} />
+            {selected.id === "nex" ? (
+              <NexMembers isMiglife={isFounder} />
+            ) : (
+              <>
             {canManage && (
               <div className="mb-2.5 rounded-2xl border bg-[#304477] p-2.5 text-white" style={{ borderColor: nameColorOf(selected.id) }}>
                 <p className="flex items-center gap-1.5 text-sm font-bold text-[#FFD54F]">
@@ -509,6 +517,8 @@ export default function MembersPage() {
             )}
             {canManage && (
               <p className="mt-2 px-1 text-xs text-[#35507E]">Only the FOUNDER can add or remove {selected.title} members.</p>
+            )}
+              </>
             )}
           </>
         ) : (

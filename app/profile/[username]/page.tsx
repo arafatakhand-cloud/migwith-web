@@ -1,6 +1,7 @@
 "use client";
 
 import { G3BadgeFor } from "../../_components/G3Badge";
+import { NexBadge } from "../../_components/NexBadge";
 import { useEffect, useState, type CSSProperties } from "react";
 import { SupporterJersey } from "../../_components/SupporterBadge";
 import { ProfileSongChip } from "../../_components/ProfileSongs";
@@ -62,6 +63,7 @@ type Profile = {
   level: number;
   role: string;
   secondRole?: string;
+  nex?: boolean;
   bio: string;
   country: string;
   relationship: string;
@@ -313,6 +315,7 @@ export default function ProfilePage() {
           coverPhotoUrl: String(x.coverPhotoUrl || "").trim(),
           level: Number(x.level || 1),
           role: String(x.membershipRole || x.memberType || x.role || ""),
+          nex: x.nex === true,
           // 🛒 a second role (a Staff member who is also a Merchant …): its own chip
           secondRole: (() => {
             const main = String(x.membershipRole || x.memberType || x.role || "").trim().toLowerCase();
@@ -966,6 +969,8 @@ export default function ProfilePage() {
                 {secondRole.label}
               </span>
             )}
+            {/* 💠 NEX: an extra title, next to the role chips */}
+            {profile.nex && <NexBadge size={30} />}
             {team && (
               <span
                 className="pf-chip inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-white to-[#F4F7FC] px-3 py-[5px] text-[13px] font-extrabold"

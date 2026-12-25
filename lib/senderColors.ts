@@ -89,7 +89,7 @@ export function roleColorKey(role: string): string {
   if (["admin", "administrator", "superadmin"].includes(r)) return "admin";
   if (r === "elite" || r === "elite_user") return "elite_user";
   if (["country_representative", "countryrep", "country_rep"].includes(r)) return "country_representative";
-  if (["staff", "mentor", "merchant"].includes(r)) return r;
+  if (["staff", "mentor", "merchant", "nex"].includes(r)) return r;
   return "user";
 }
 /** A Style Studio colour id → its colour now (edited one first). */
@@ -118,12 +118,14 @@ export function builtInRoleColor(role: string): string {
       return "#0088A8"; // 💠 Honor Member = Deep Aqua (miglife 2026-12-15)
     case "country_representative":
       return COUNTRY_REP_COLOR;
+    case "nex":
+      return "#00A383"; // 💠 NEX = Jade (miglife 2026-12-19)
     default:
       return USER_BLUE;
   }
 }
 
-type Profile = { role: string; shopColor: string | null; shopId?: string; luckyUntil: number; supporter?: string; supporterUntil?: number; photo?: string; gender?: string };
+type Profile = { role: string; shopColor: string | null; shopId?: string; luckyUntil: number; supporter?: string; supporterUntil?: number; photo?: string; gender?: string; nex?: boolean };
 
 // Shared by every room, so switching rooms shows the right colours at once.
 const cache = new Map<string, Profile>();
@@ -151,7 +153,7 @@ const savedAt = new Map<string, number>();
     const now = Date.now();
     for (const [k, v] of Object.entries(saved)) {
       if (!v || now - (v.at || 0) >= STORE_MAX_AGE) continue;
-      cache.set(k, { role: v.role, shopColor: v.shopColor, shopId: v.shopId, luckyUntil: v.luckyUntil, supporter: v.supporter, supporterUntil: v.supporterUntil, photo: v.photo, gender: v.gender });
+      cache.set(k, { role: v.role, shopColor: v.shopColor, shopId: v.shopId, luckyUntil: v.luckyUntil, supporter: v.supporter, supporterUntil: v.supporterUntil, photo: v.photo, gender: v.gender, nex: v.nex });
       savedAt.set(k, v.at);
     }
   } catch {}
@@ -223,11 +225,17 @@ function colorFor(name: string, p: Profile | undefined, atMs?: number): string {
   // 🎨 2026-12-10 (miglife): a Style Studio colour shows for EVERY ID — also Admin / Staff /
   // Mentor / Merchant (their role colour only when they have none)
   if (["admin", "administrator", "superadmin", "staff", "mentor", "merchant", "country_representative"].includes(p.role)) {
-    return shopOf(p) || roleColor(p.role);
+    return shopOf(p) || roleColor(p.nex && p.role === "country_representative" ? "nex" : p.role);
   }
   // ⚽ Supporter Colours no longer colour the name in chat — the team shows
   // as a badge on "has entered / has left", the people list and the profile.
+  // 💠 NEX takes the name colour only from people whose role has no colour of its own
+  if (p.nex && ["", "user", "normal", "normal_user", "regular", "regular_user", "elite", "elite_user"].includes(p.role)) return shopOf(p) || roleColor("nex");
   return shopOf(p) || roleColor(p.role);
+}
+/** 💠 Is this person NEX (from the looked-up profile)? */
+export function isNexName(name: string): boolean {
+  return cache.get(String(name || "").trim().toLowerCase())?.nex === true;
 }
 // the Style Studio colour now (an edited colour shows at once, without looking the person up again)
 function shopOf(p: Profile): string | null {
@@ -390,6 +398,7 @@ export function useSenderColors(names: string[], hot: string[] = []): (name: str
               supporterUntil: Number(d.get("supporterUntil") || 0),
               photo: String(d.get("photoUrl") || ""),
               gender: String(d.get("gender") || ""),
+              nex: d.get("nex") === true,
             });
             savedAt.set(name.toLowerCase(), now);
             lookedUpAt.set(name.toLowerCase(), now);

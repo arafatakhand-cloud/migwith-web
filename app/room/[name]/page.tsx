@@ -69,7 +69,8 @@ import {
   removeOpenRoom,
 } from "../../../lib/openRooms";
 import { readRoomSession, writeRoomSession, type SessionMessage } from "../../../lib/roomSession";
-import { cachedRoleOf, keepsBoughtColor, luckyColorOf, nameColorWithoutLucky, noteLuckyAnnouncements, supporterTeamOf, useSenderColors } from "../../../lib/senderColors";
+import { cachedRoleOf, isNexName, keepsBoughtColor, luckyColorOf, nameColorWithoutLucky, noteLuckyAnnouncements, supporterTeamOf, useSenderColors } from "../../../lib/senderColors";
+import { NexBadge } from "../../_components/NexBadge";
 import { SupporterBadge } from "../../_components/SupporterBadge";
 import { openReport } from "../../_components/ReportDialog";
 import { PageShell } from "../../_components/PageShell";
@@ -4503,6 +4504,7 @@ function MessageRow({
               ) : (
                 brandMiglife(senderName)
               )}
+              {!isRoomLine && isNexName(senderName) && <NexBadge className="ml-1" size={Math.max(15, Math.round(fontPx * 1.15))} />}
               {avatarRow ? "" : ":"}
             </span>
           )}
