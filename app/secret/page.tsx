@@ -132,6 +132,92 @@ function DailyIdLimitCard() {
   );
 }
 
+const setWelcomeBonusFn = httpsCallable<{ welcomeBonus: number }, unknown>(functions, "setIdCreationStatus");
+const BONUS_MAX = 1_000_000;
+const BONUS_CHOICES = [0, 100, 200, 500, 1000, 5000];
+
+// 🎉 How many coins every NEW ID gets (app_settings/id_creation.welcomeBonus, default 200) — same as the app.
+function WelcomeBonusCard() {
+  const [bonus, setBonus] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, "app_settings", "id_creation"),
+        (s) => {
+          const n = Number(s.get("welcomeBonus"));
+          const v = Number.isInteger(n) && n >= 0 && n <= BONUS_MAX ? n : 200;
+          setBonus(v);
+          setDraft((d) => (d === "" ? String(v) : d));
+        },
+        () => setMsg("Could not load the current amount.")
+      ),
+    []
+  );
+  const n = Number(draft);
+  const valid = draft !== "" && Number.isInteger(n) && n >= 0 && n <= BONUS_MAX;
+  const fmt = (v: number) => v.toLocaleString("en-US");
+  const save = async (v: number) => {
+    if (busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await setWelcomeBonusFn({ welcomeBonus: v });
+      setDraft(String(v));
+      setMsg(v === 0 ? "✅ Saved — new IDs get no welcome coins." : `✅ Saved — every new ID now gets ${fmt(v)} coins.`);
+    } catch (e: any) {
+      setMsg(e?.message || "Could not save.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-4 border-t border-[#F1E3BF] pt-3">
+      <p className="text-[15px] font-bold">🎉 Welcome bonus for new IDs</p>
+      <p className="mt-1 text-xs text-gray-500">
+        Now: <b>{bonus === null ? "…" : `${fmt(bonus)} coins`}</b> for every new registration. 0 = no welcome coins. IDs already made keep what they got.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {BONUS_CHOICES.map((q) => (
+          <button
+            key={q}
+            type="button"
+            disabled={busy}
+            onClick={() => setDraft(String(q))}
+            className={`rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-extrabold text-[#7A5A00] ${draft !== "" && n === q ? "bg-[#E0A82E]" : "bg-[#F4EBD3]"}`}
+          >
+            {q >= 1000 ? `${q / 1000}K` : q}
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#E0C27A] px-3">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 7))}
+            inputMode="numeric"
+            aria-label="Welcome bonus coins"
+            className="w-full min-w-0 bg-transparent text-lg font-extrabold outline-none"
+          />
+          <span className="text-xs text-gray-500">coins</span>
+        </div>
+        <button
+          type="button"
+          disabled={busy || !valid || n === bonus}
+          onClick={() => save(n)}
+          className="rounded-full bg-[#E0A82E] px-5 py-2.5 font-extrabold text-black disabled:opacity-40"
+        >
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {!valid && draft !== "" && <p className="mt-1 text-xs font-bold text-[#B3261E]">Choose 0 to 1,000,000.</p>}
+      {msg && <p className="mt-2 text-xs font-bold text-[#7A5A00]">{msg}</p>}
+    </div>
+  );
+}
+
 const setAutoOpenFn = httpsCallable<{ openAt: number }, unknown>(functions, "setIdCreationStatus");
 const BD_OFFSET = 6 * 3_600_000; // Bangladesh = UTC+6
 // "2026-11-13T20:00" (Bangladesh time) ⇄ ms
@@ -715,6 +801,7 @@ export default function SecretPage() {
           </div>
           <AutoOpenCard on={idOn} />
           <DailyIdLimitCard />
+          <WelcomeBonusCard />
         </div>
       )}
 
