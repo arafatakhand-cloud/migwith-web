@@ -10,6 +10,7 @@ import { LB_KINDS, useInventory } from "./StyleShop";
 import { useRememberedAmount } from "../../lib/amountMemory";
 import { awardUserXp } from "../../lib/xp";
 import { serverNow } from "../../lib/serverTime";
+import { NightIcon } from "./night/parts";
 
 // 🎰 Luxury Bet — Luxury Bot's game with new characters, run ENTIRELY by the
 // server (startLuxuryBet / placeLuxuryBet / tickLuxuryBet). The web only shows
@@ -510,29 +511,22 @@ function useBlink(active: boolean): boolean {
 
 /** The gold ▶ START button in the input row. */
 export function LuxuryBetStartButton({ state }: { state: LuxuryBetState }) {
-  // While a round runs it just shows ⏳ — the timer is only in the bet box (like the app).
+  // While a round runs it just shows a clock — the timer is only in the bet box (like the app).
   if (!state.canSee) return null;
+  const wait = state.running || state.starting;
   return (
     <button
       type="button"
+      data-nodark=""
       onClick={state.start}
-      disabled={state.running || state.starting}
-      title={state.running ? "Round running" : "Start a round"}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base font-bold text-white"
-      style={{ background: state.running ? "#0B2A5B" : "#D4AE3A", boxShadow: "0 2px 6px rgba(212,174,58,.4)" }}
+      disabled={wait}
+      title={wait ? "Round running" : "Start a round"}
+      aria-label={wait ? "Round running" : "Start a round"}
+      className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full ${
+        wait ? "bg-[var(--nt-raise)] text-[var(--nt-muted)]" : "bg-gradient-to-r from-[#FFE08A] to-[#FFC23D] text-[#5A3A00]"
+      }`}
     >
-      {/* "…" only until the round is really on (the live game doc can say so
-          before the server's answer arrives) */}
-      {state.starting && !state.running ? (
-        "…"
-      ) : state.running ? (
-        "⏳"
-      ) : (
-        // white ▶, like the app's gold play button
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden>
-          <path d="M7 4.5 L20 12 L7 19.5 Z" fill="#FFFFFF" />
-        </svg>
-      )}
+      <NightIcon name={wait ? "clock" : "play"} size={19} fill={!wait} />
     </button>
   );
 }

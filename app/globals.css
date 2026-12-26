@@ -1840,9 +1840,9 @@ html[data-theme="dark_night"] .lb-glass {
 html[data-theme] .topbar-6d .btn-6d.glass-shine { box-shadow: none !important; }
 .topbar-6d .pill-6d { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
 header[data-topbar]:has(.topbar-6d-wrap) {
-  /* 🍑 C "Light Peach" (2026-12-10, like the app) */
-  background: linear-gradient(90deg, #FFD9BC, #FFC59A);
-  border-bottom: 0;
+  /* 🌙 Night (like the app): the page's colour with a thin line under it */
+  background: var(--nt-night);
+  border-bottom: 1px solid var(--nt-line);
   box-shadow: none;
 }
 
@@ -1889,13 +1889,13 @@ html[data-theme="modern_light"] .ric-card, html[data-theme="peach_light"] .ric-c
 /* ⚫ Modern Dark = flat black (miglife 2026-11-24): black page, #121212 cards, no blue
    tint, no 3D lips, a black top bar */
 html[data-theme="dark_night"] { --ink-strong: #E4E6EB; --card-line: #262626; --chip-surface: #1C1C1E; }
-html[data-theme="dark_night"] header[data-topbar], html[data-theme="dark_night"] .topbar-6d { background: #0A0A0A !important; }
-html[data-theme="dark_night"] header[data-topbar] { border-bottom: 1px solid #1F1F1F; }
+html[data-theme="dark_night"] header[data-topbar], html[data-theme="dark_night"] .topbar-6d { background: #0F0C26 !important; }
+html[data-theme="dark_night"] header[data-topbar] { border-bottom: 1px solid #302A60; }
 html[data-theme="dark_night"] [data-cell6d] { background: #121212 !important; box-shadow: none !important; border: 1px solid #262626; }
 html[data-theme="dark_night"] .aurora-card { background: #121212 !important; box-shadow: none !important; border: 1px solid #262626; }
 html[data-theme="dark_night"] .aurora-card .aurora-light { display: none; }
 html[data-theme="dark_night"] .mh-status { background: #1C1C1E !important; }
-html[data-theme="dark_night"] .room-chat-bg { background: #18191B !important; }
+html[data-theme="dark_night"] .room-chat-bg { background: #0F0C26 !important; }
 html[data-theme="dark_night"] main[data-shell] { background: #18191B; }
 
 /* ⚫ dark profile: tile numbers in a lighter shade of their colour so they read on #121212 */
@@ -2043,7 +2043,7 @@ html[data-theme="dark_night"] .nt-board { background: radial-gradient(circle min
 .nt-talk { background: radial-gradient(circle min(95vw, 520px) at 0% 22%, rgba(61,123,255,.10), transparent), radial-gradient(circle min(95vw, 520px) at 100% 75%, rgba(139,92,255,.10), transparent), var(--nt-night); }
 html[data-theme="dark_night"] .nt-talk { background: radial-gradient(circle min(95vw, 520px) at 0% 22%, rgba(61,123,255,.16), transparent), radial-gradient(circle min(95vw, 520px) at 100% 75%, rgba(139,92,255,.16), transparent), var(--nt-night); }
 .nt .emote-editor:empty::before { color: var(--nt-muted); }
-html.chat-page:has(.h-screen-minus-bar[data-night]), html.chat-page:has(.h-screen-minus-bar[data-night]) body { background: var(--nt-night) !important; }
+html.chat-page:has(.h-screen-minus-bar[data-night]), html.chat-page:has(.h-screen-minus-bar[data-night]) body, html.chat-page:has(.h-screen-minus-bar[data-night]) main[data-shell] { background: var(--nt-night) !important; }
 .nt-dot { width: 7px; height: 7px; border-radius: 9999px; background: var(--nt-muted); animation: nt-dot .45s ease-in-out infinite alternate; }
 @keyframes nt-dot { to { transform: translateY(-5px); } }
 .nt-field.bad { border-color: var(--nt-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-error) 22%, transparent); }

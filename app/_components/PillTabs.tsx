@@ -145,7 +145,7 @@ export function PillGlyphIcon({
         <>
           <rect x={w * 0.12} y={h * 0.16} width={w * 0.76} height={h * 0.68} rx={w * 0.1} fill={main} />
           {(() => {
-            const ink = selected ? (activeIcon ? "#FFFFFF" : BUBBLE_BLUE) : tile;
+            const ink = selected ? (activeIcon ? tile : BUBBLE_BLUE) : tile;
             const l = w * 0.12, t = h * 0.16, pw = w * 0.76, ph = h * 0.68;
             return (
               <>
@@ -169,7 +169,7 @@ export function PillGlyphIcon({
           bh={h * 0.58}
           tailX={w * 0.22}
           color={main}
-          dots={selected ? (activeIcon ? "#FFFFFF" : BUBBLE_BLUE) : tile}
+          dots={selected ? (activeIcon ? tile : BUBBLE_BLUE) : tile}
         />
       )}
     </svg>

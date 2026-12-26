@@ -525,39 +525,35 @@ export function TopBar() {
     );
   }
 
-  // ✨ MODERN: a blue → violet bar (the Home profile card's colours), a round
-  // ☰ button, and white icons with the open tab as a white pill, its name blue.
-  // 🎨 Modern Light / Dark: one flat brand blue (same as the app's top bar)
-  // 🍑 2026-12-08 (like the app): the Peach light bar is orange, the open tab's name green
-  // 🍑 C "Light Peach" (miglife 2026-12-10, like the app): a light peach bar with brown icons
-  // (dark mode keeps its black bar and white icons). darkBar is read at the top of TopBar.
-  const barInk = darkBar ? "#FFFFFF" : "#5A2A0C";
+  // 🌙 MODERN: like the app's Night bar — the page's own colour, a round ☰ and line
+  // icons, the open tab a dark (Light) / near-white (Dark) pill with its name.
+  // (darkBar is read at the top of TopBar; real colours, because SVG fills can't take CSS variables.)
+  const night = darkBar ? "#0F0C26" : "#F5F3FB";
+  const chipOn = darkBar ? "#F5F3FF" : "#17133A";
+  const chipText = darkBar ? "#17133A" : "#FFFFFF";
   const colors: PillColors = {
-    pillTop: "#FFFFFF",
-    pillBottom: "#FFFFFF",
-    pillText: "#1E6E54",
-    idleIcon: barInk,
-    idleTile: darkBar ? "#C85A10" : "#FFCFAA",
-    activeIcon: "#1E6E54",
+    pillTop: chipOn,
+    pillBottom: chipOn,
+    pillText: chipText,
+    idleIcon: darkBar ? "#BDB7E0" : "#4F4977",
+    idleTile: night,
+    activeIcon: chipText,
   };
   return (
     <>
-      <div className="topbar-6d-wrap">
-      <div
-        className="topbar-6d flex items-center px-2 py-1.5 sm:px-4"
-        style={{ background: "linear-gradient(90deg,#FFD9BC,#FFC59A)" }}
-      >
+      <div className="topbar-6d-wrap" data-nodark="">
+      <div className="topbar-6d flex items-center px-2 py-1.5 sm:px-4" style={{ background: night }}>
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Menu"
-          className={`glass-shine btn-6d mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border lg:hidden ${
-            darkBar ? "border-white/35 bg-white/[0.18]" : "border-[#5A2A0C]/20 bg-white/60"
-          } ${hasUnread ? "pill-alert-blink" : darkBar ? "text-white" : "text-[#5A2A0C]"}`}
+          className={`mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--nt-line)] bg-[var(--nt-surface)] lg:hidden ${
+            hasUnread ? "pill-alert-blink" : "text-[var(--nt-soft)]"
+          }`}
         >
           <PillGlyphIcon glyph="menu" selected={false} tile="#FFFFFF" />
         </button>
-        <PillTabStrip items={pillTabs("Chat Rooms")} colors={colors} className="min-w-0 flex-1" />
+        <PillTabStrip items={pillTabs("Rooms")} colors={colors} className="min-w-0 flex-1" />
         {/* 📞 a put-away call: the green tab brings it back */}
         <CallTabPill />
         {/* No 🔔 / বাংলা here, like the app (alerts: the ☰ glows; language: Settings). */}

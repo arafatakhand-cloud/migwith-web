@@ -50,6 +50,8 @@ import {
   roomDeviceId,
 } from "../../../lib/rooms";
 import { ChatBar } from "../../_components/ChatBar";
+import { NightIcon } from "../../_components/night/parts";
+import type { NightIconName } from "../../../lib/nightIcons";
 import { VideoEditor } from "../../_components/VideoEditor";
 import { GiftNamePicker, giftPickerQuery } from "../../_components/GiftNamePicker";
 import { FeelPicker } from "../../_components/FeelPicker";
@@ -2637,10 +2639,10 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       {reactors && <ReactorsDialog emoji={reactors.emoji} uids={reactors.uids} at={reactors.at} onClose={() => setReactors(null)} />}
       {/* 📱 On a phone the room fills the screen edge to edge, like the app
           (no frame or margins); on a bigger screen it sits in a framed card. */}
-      <div className="relative mx-auto flex h-screen-minus-bar max-w-5xl flex-col sm:px-6 sm:py-3">
+      <div data-night="" className="relative mx-auto flex h-screen-minus-bar max-w-5xl flex-col sm:px-6 sm:py-3">
         <div className="flex min-h-0 flex-1 gap-3">
           {/* Messages */}
-          <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden border-[#CFE3F5] sm:rounded-2xl sm:border ${classic ? "bg-white" : "room-chat-bg bg-[#FFFFFF]"}`}>
+          <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden border-[var(--nt-line)] sm:rounded-2xl sm:border ${classic ? "bg-white" : "room-chat-bg bg-[var(--nt-night)]"}`}>
             {/* The chat area: the /gift and @ name lists sit over it (never over the message box). */}
             <div className="relative flex min-h-0 flex-1 flex-col">
             {/* 🗳️ running Public Kick votes */}
@@ -3004,7 +3006,6 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   }}
                   voice={
                     <VoiceRecorder
-                      size="md"
                       disabled={!profile || !perms.canShareMedia}
                       onSend={sendVoice}
                       onError={(m) => note(`${roomName}: ${m}`)}
@@ -3064,7 +3065,6 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
               }}
               voice={
                 <VoiceRecorder
-                  size="md"
                   disabled={!profile || !perms.canShareMedia}
                   onSend={sendVoice}
                   onError={(m) => note(`${roomName}: ${m}`)}
@@ -3238,10 +3238,11 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       {commandsOpen && <CommandListPage onPick={(cmd) => (setCommandsOpen(false), prefill(cmd))} onBack={() => setCommandsOpen(false)} />}
       {/* ⋮ Room menu — a small list above the ⋮ button (7 items, like the reference) */}
       {menuOpen && (
-        <div className="fixed inset-0 z-50" onClick={closeMenu}>
+        <div className="fixed inset-0 z-50 bg-black/20" onClick={closeMenu}>
           <div
-            className={`room-sky-card absolute w-[188px] overflow-hidden rounded-[18px] border border-[#E3ECF7] bg-white py-1.5 shadow-[0_3px_0_#C9D8EA,0_6px_0_#B7C9E0,0_10px_0_rgba(184,200,226,.5),0_16px_24px_rgba(11,31,58,.22)] ${
-              menuAnchor ? "" : "bottom-[calc(env(safe-area-inset-bottom)+60px)] left-2"
+            data-nodark=""
+            className={`nt absolute max-h-[70dvh] w-[232px] overflow-y-auto rounded-[22px] border border-[var(--nt-line)] bg-[var(--nt-surface)] p-1.5 shadow-2xl ${
+              menuAnchor ? "" : "bottom-[calc(env(safe-area-inset-bottom)+62px)] left-3"
             }`}
             style={menuAnchor ? { left: menuAnchor.left, bottom: menuAnchor.bottom } : undefined}
             onClick={(e) => e.stopPropagation()}
@@ -3249,33 +3250,32 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
             {(
               [
                 ["info", "Room Info", () => (closeMenu(), setInfoOpen(true))],
-                [favorite ? "heartOn" : "heart", favorite ? "Remove favorite" : "Add as favorite", () => (closeMenu(), toggleFavorite(roomName))],
-                ["clear", "Clear Chat", () => (closeMenu(), clearChat())],
-                ["info", hideGiftShower ? "Show Gift Showers" : "Hide Gift Showers", () => (closeMenu(), toggleHideGiftShower())],
+                ["heart", favorite ? "Remove favorite" : "Add as favorite", () => (closeMenu(), toggleFavorite(roomName))],
+                ["eraser", "Clear Chat", () => (closeMenu(), clearChat())],
+                ["gift", hideGiftShower ? "Show Gift Showers" : "Hide Gift Showers", () => (closeMenu(), toggleHideGiftShower())],
                 ["wallet", "Check Balance", () => (closeMenu(), checkBalance())],
-                ["heart", "💭 FeelMig", () => (closeMenu(), router.push(`/feels?room=${encodeURIComponent(roomName)}`))],
-                ["info", "🔊 SoundMig", () => (closeMenu(), router.push(`/soundmig?room=${encodeURIComponent(roomName)}`))],
+                ["smile", "FeelMig", () => (closeMenu(), router.push(`/feels?room=${encodeURIComponent(roomName)}`))],
+                ["music", "SoundMig", () => (closeMenu(), router.push(`/soundmig?room=${encodeURIComponent(roomName)}`))],
                 // 🔊 the label says what the tap does now: a clear state, read at every open of the menu
-                [soundsMuted() ? "info" : "info", soundsMuted() ? "🔇 Sounds are off · tap to turn on" : "🔊 Sounds are on · tap to turn off", () => {
+                [soundsMuted() ? "mute" : "volume", soundsMuted() ? "Sounds off · tap to turn on" : "Sounds on · tap to turn off", () => {
                   const nowMuted = !soundsMuted();
                   setSoundsMuted(nowMuted);
                   closeMenu();
                   flashToast(nowMuted ? "🔇 Room sounds are off" : "🔊 Room sounds are on");
                 }],
                 // on a computer the people list is always on the right → no second list in the menu
-                ...(typeof window !== "undefined" && window.innerWidth >= 1024 ? [] : [["people", "Participants", () => (closeMenu(), setPeopleOpen(true))]]),
-                ["kick", "Kick User", () => (closeMenu(), setKickOpen(true))],
-                ["leave", "Leave Room", () => (closeMenu(), leaveRoom())],
-              ] as [MenuIconName, string, () => void][]
+                ...(typeof window !== "undefined" && window.innerWidth >= 1024 ? [] : [["users", "Participants", () => (closeMenu(), setPeopleOpen(true))]]),
+                ["boot", "Kick User", () => (closeMenu(), setKickOpen(true))],
+                ["logout", "Leave Room", () => (closeMenu(), leaveRoom())],
+              ] as [NightIconName, string, () => void][]
             ).map(([icon, label, act]) => (
               <button
                 key={label}
                 type="button"
                 onClick={act}
-                // 🫧 each item is its own 6D button: a light tile with stacked depth under it
-                className="mx-2 my-[4px] flex w-[calc(100%-16px)] items-center gap-3 rounded-[12px] bg-gradient-to-b from-white to-[#EEF3FB] px-3 py-[9px] text-left text-[14px] text-[#1E2A3B] shadow-[inset_0_2px_0_#fff,0_3px_0_#BFD0E8,0_6px_0_#AFC2DE,0_9px_0_#9FB4D4,0_13px_16px_rgba(11,31,58,.18)] transition active:translate-y-[3px] active:shadow-[inset_0_2px_4px_rgba(11,31,58,.2)]"
+                className={`flex w-full items-center gap-[13px] rounded-[14px] px-3 py-[11px] text-left text-[14.5px] font-medium active:bg-[var(--nt-raise)] ${icon === "logout" ? "text-[var(--nt-error)]" : ""}`}
               >
-                <MenuIcon name={icon} />
+                <NightIcon name={icon} size={19} fill={icon === "heart" && favorite} className={icon === "logout" ? "" : "text-[var(--nt-soft)]"} />
                 <span className="truncate">{label}</span>
               </button>
             ))}
@@ -4743,13 +4743,13 @@ function ReactionPicker({
         onClose();
       }
     : undefined;
-  const actions: [string, string, string, (() => void) | undefined][] = [
-    ["↩", "Reply", "#2D6BE4", onReply],
-    ["📋", "Copy text", "#5AA2FF", copy],
-    ["🌐", "Translate", "#4CD38A", onTranslate],
-    ["🚩", "Report", "#FF7A7A", onReport],
+  const actions: [NightIconName, string, (() => void) | undefined][] = [
+    ["reply", "Reply", onReply],
+    ["copy", "Copy text", copy],
+    ["translate", "Translate", onTranslate],
+    ["flag", "Report", onReport],
   ];
-  const shown = actions.filter((a) => a[3]);
+  const shown = actions.filter((a) => a[2]);
   const hintProps = (label: string) => ({
     onMouseEnter: () => setHint(label),
     onMouseLeave: () => setHint(null),
@@ -4761,42 +4761,43 @@ function ReactionPicker({
       <div className="fixed inset-0 z-40" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
       <div
         ref={boxRef}
+        data-nodark=""
         onPointerDown={restartIdle}
         onPointerMove={restartIdle}
-        className={`absolute bottom-full z-50 mb-2 flex flex-col gap-1 ${mineSide ? "right-0 items-end" : "left-0 items-start"}`}
+        className={`nt absolute bottom-full z-50 mb-2 flex flex-col gap-1 ${mineSide ? "right-0 items-end" : "left-0 items-start"}`}
       >
         <div className="flex h-7 items-end">
           {hint && <span className="rounded-[10px] bg-[#161E34]/95 px-2.5 py-1 text-xs font-bold text-white">{hint}</span>}
         </div>
         {/* ＋ more reactions */}
         {more && (
-          <div className="reaction-pop grid w-[248px] grid-cols-8 gap-0.5 rounded-[18px] border border-white/30 bg-gradient-to-r from-[#14B8A6] to-[#2563EB] p-1.5 shadow-[0_10px_24px_rgba(37,99,235,.4)]">
+          <div className="reaction-pop grid w-[248px] grid-cols-8 gap-0.5 rounded-[20px] border border-[var(--nt-line)] bg-[var(--nt-surface)] p-1.5 shadow-2xl">
             {MORE_REACTIONS.map((e) => (
               <button
                 key={e}
                 type="button"
                 onClick={() => onPick(e)}
-                className={`flex h-[28px] w-[28px] items-center justify-center rounded-full text-[18px] transition-transform hover:scale-125 ${reactions[e]?.includes(myUid) ? "bg-white/15" : ""}`}
+                className={`flex h-[28px] w-[28px] items-center justify-center rounded-full text-[18px] transition-transform hover:scale-125 ${reactions[e]?.includes(myUid) ? "bg-[var(--nt-raise)]" : ""}`}
               >
                 {e}
               </button>
             ))}
           </div>
         )}
-        <div className="reaction-pop flex items-center rounded-[30px] border border-white/30 bg-gradient-to-r from-[#14B8A6] to-[#2563EB] px-1 py-0.5 shadow-[0_10px_24px_rgba(37,99,235,.4)]">
+        <div className="reaction-pop flex items-center rounded-[30px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-1 py-0.5 shadow-2xl">
           {REACTION_EMOJIS.map(([e, name], i) => {
             const byMe = reactions[e]?.includes(myUid);
             return (
               <button key={e} type="button" onClick={() => onPick(e)} {...hintProps(name)} className="flex flex-col items-center">
                 <span
                   className={`reaction-emoji flex h-7 w-7 items-center justify-center rounded-full text-[18px] transition-transform hover:-translate-y-2 hover:scale-[1.45] ${
-                    byMe ? "bg-white/15" : ""
+                    byMe ? "bg-[var(--nt-raise)]" : ""
                   }`}
                   style={{ animationDelay: `${i * 40}ms` }}
                 >
                   {e}
                 </span>
-                <span className={`h-1 w-1 rounded-full ${byMe ? "bg-[#7FB2FF]" : ""}`} />
+                <span className={`h-1 w-1 rounded-full ${byMe ? "bg-[#3D7BFF]" : ""}`} />
               </button>
             );
           })}
@@ -4805,27 +4806,27 @@ function ReactionPicker({
             aria-label="More reactions"
             onClick={() => setMore((v) => !v)}
             {...hintProps("More")}
-            className={`mx-0.5 flex h-7 w-7 items-center justify-center rounded-full text-[17px] font-black text-[#2563EB] shadow-[0_2px_0_rgba(0,0,0,.18)] ${more ? "bg-[#DCE8FF]" : "bg-white"}`}
+            className="mx-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--nt-raise)]"
           >
-            {more ? "×" : "+"}
+            <NightIcon name={more ? "close" : "plus"} size={14} />
           </button>
-          {shown.length > 0 && <span className="mx-1 h-5 w-px bg-white/45" />}
-          {shown.map(([icon, label, , run]) => (
+          {shown.length > 0 && <span className="mx-1 h-5 w-px bg-[var(--nt-line)]" />}
+          {shown.map(([icon, label, run]) => (
             <button
               key={label}
               type="button"
               aria-label={label}
               onClick={run}
               {...hintProps(label)}
-              // R2-A: a solid white round key — its icon shows clearly on the blue-green bar;
-              // ↩ Reply stands out (2026-12-03, look A): a gold pill with the word and a white ring
+              // a round key for each; ↩ Reply stands out as a gold pill with the word
               className={
                 label === "Reply"
-                  ? "mx-0.5 flex h-[30px] items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-b from-[#FFE27A] to-[#F5B700] px-2.5 text-[13px] font-black text-[#5A3A00] shadow-[0_0_0_2px_#fff,0_2px_6px_rgba(0,0,0,.25)]"
-                  : "mx-0.5 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white text-[12px] shadow-[0_2px_0_rgba(0,0,0,.18)]"
+                  ? "mx-0.5 flex h-[30px] items-center gap-1 whitespace-nowrap rounded-full bg-gradient-to-r from-[#FFE08A] to-[#FFC23D] px-2.5 text-[13px] font-bold text-[#5A3A00]"
+                  : `mx-0.5 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--nt-raise)] ${icon === "flag" ? "text-[var(--nt-error)]" : ""}`
               }
             >
-              {label === "Reply" ? "↩ Reply" : icon}
+              <NightIcon name={icon} size={15} />
+              {label === "Reply" && "Reply"}
             </button>
           ))}
         </div>
@@ -5029,62 +5030,6 @@ function withMerchantBadge(badges: string[], merchant: boolean): string[] {
   return [...badges.slice(0, roleCount), "🛒", ...badges.slice(roleCount)];
 }
 const ROLE_BADGES = new Set(["💼", "🛒", "🛠️", "⚙️", "✨", "🏛️", "🌍"]);
-
-// ⋮ room menu icons: thin line icons, like the reference
-type MenuIconName = "info" | "heart" | "heartOn" | "clear" | "wallet" | "people" | "kick" | "leave";
-function MenuIcon({ name }: { name: MenuIconName }) {
-  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden className="shrink-0 text-[#3A4658]">
-      {name === "info" && (
-        <>
-          <circle cx="12" cy="12" r="9" {...p} />
-          <path d="M12 11v6M12 7.5v.01" {...p} />
-        </>
-      )}
-      {(name === "heart" || name === "heartOn") && (
-        <path
-          d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
-          {...p}
-          fill={name === "heartOn" ? "#E5484D" : "none"}
-          stroke={name === "heartOn" ? "#E5484D" : "currentColor"}
-        />
-      )}
-      {name === "clear" && (
-        <>
-          <path d="M4 20h7M14.5 4.5l5 5L11 18l-5-5z" {...p} />
-          <path d="M9 10l5 5" {...p} />
-        </>
-      )}
-      {name === "wallet" && (
-        <>
-          <rect x="3.5" y="6.5" width="17" height="13" rx="2.5" {...p} />
-          <path d="M3.5 10h17M16 14.5h1.5M7 6.5l8-3 1 3" {...p} />
-        </>
-      )}
-      {name === "people" && (
-        <>
-          <circle cx="9" cy="8.5" r="3" {...p} />
-          <path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" {...p} />
-          <circle cx="16.5" cy="9" r="2.4" {...p} />
-          <path d="M15.5 14.3c2.4-.2 4.4 1.1 5 3.9" {...p} />
-        </>
-      )}
-      {name === "kick" && (
-        <>
-          <path d="M8 4v8.5c0 1 .5 1.8 1.4 2.2L16 18h3.5c.8 0 1-1 .3-1.4L14 13V4" {...p} />
-          <path d="M8 8h6M3.5 19.5h17" {...p} />
-        </>
-      )}
-      {name === "leave" && (
-        <>
-          <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" {...p} />
-          <path d="M14 8l4 4-4 4M18 12H9" {...p} />
-        </>
-      )}
-    </svg>
-  );
-}
 
 /** ✂️ two or more line breaks in a row (spaces between them too) become one; no spaces at line ends */
 function collapseBlankLines(s: string): string {
