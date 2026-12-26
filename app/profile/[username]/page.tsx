@@ -34,6 +34,9 @@ import { useFriendRequests } from "../../../lib/friends";
 import { PostBellButton } from "../../_components/PostBell";
 import { latestGifts } from "../../../lib/giftActivity";
 import { openReport } from "../../_components/ReportDialog";
+import { MiglifeTop, miglifeButton, useMiglifeLook } from "../../_components/night/MiglifeTop";
+import { useDarkTheme } from "../../_components/SideMenuQ";
+import { isMainFounderName } from "../../../lib/founder";
 import { PageShell } from "../../_components/PageShell";
 import { ProfilePeopleList } from "../../_components/ProfilePeopleList";
 import { useProfileAchievements } from "../../_components/Achievements";
@@ -184,6 +187,9 @@ export default function ProfilePage() {
   // 🟢 their heartbeat from miGlife's server (liveOnline), on top of Firestore's
   const liveAt = useLiveOnline(isOwn ? [] : [username]);
   const special = useSpecialColors();
+  // 👑 miGlife's own look on miglife's profile (chosen in the app's Secret → miGlife look)
+  const look = useMiglifeLook(isMainFounderName(username));
+  const darkTheme = useDarkTheme();
   useSenderColors([...givers, ...gifts.map((g) => g.other)]); // their photos
 
   const friendAction = async () => {
@@ -570,6 +576,7 @@ export default function ProfilePage() {
   }
 
   const wide = `${NIGHT_PRIMARY} h-[54px] min-w-0 flex-1 gap-2.5 px-3.5 text-[17px]`;
+  const lookButton = miglifeButton(look, darkTheme);
   const round = `${NIGHT_SECONDARY} h-[54px] w-[54px]`;
   const small = (on: boolean) =>
     `flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full border text-[14.5px] font-semibold disabled:opacity-60 ${
@@ -582,7 +589,7 @@ export default function ProfilePage() {
   return (
     <PageShell light noTopBar>
       <div data-night="" data-nodark="" className="nt relative mx-auto min-h-dvh max-w-[520px] pb-10">
-        <PhotoGlow photo={profile.photoUrl} cover={profile.coverPhotoUrl} tint={team ? team.c1 : "#8B5CFF"} />
+        {look === null && <PhotoGlow photo={profile.photoUrl} cover={profile.coverPhotoUrl} tint={team ? team.c1 : "#8B5CFF"} />}
 
         {/* back and ⋮ stay in reach while the page scrolls */}
         <div className="sticky top-0 z-30 flex justify-between px-[18px] pb-1 pt-[max(8px,env(safe-area-inset-top))]">
@@ -614,79 +621,93 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="relative flex flex-col items-center px-[18px] text-center">
-          <RingPhoto name={username} photo={profile.photoUrl} vip={profile.vip} />
-          <div className="mt-1.5 flex max-w-full">
-            {special.has(username) ? (
-              // 🌈 Special Edition Colour / miglife
-              <RainbowName name={bigName} style={special.styleOf(username)} className="truncate text-[30px]" />
-            ) : (
-              <h1 data-notranslate className="nt-display truncate text-[30px] font-extrabold leading-tight">{bigName}</h1>
-            )}
-          </div>
-          <button type="button" onClick={copyId} className="flex max-w-full items-center gap-[7px] rounded-xl px-2 py-0.5 text-[15px] font-medium text-[var(--nt-soft)]">
-            <span data-notranslate className="truncate">@{username}</span>
-            <NightIcon name={copied ? "check" : "copy"} size={15} className={copied ? "text-[#22C98A]" : ""} />
-            {flag && <span className="ml-0.5">{countryFlag(flag.iso)}</span>}
-          </button>
-
-          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-            <NightPill tint="#3D7BFF">
-              Level {profile.level} {badgeForLevel(profile.level)}
-            </NightPill>
-            <NightPill tint={presenceColor(presence !== "Offline", presence.toUpperCase())} dot>
-              {presence}
-            </NightPill>
-            {shownRole && (
-              <NightPill tint={shownRole.color}>
-                <G3BadgeFor emoji={roleEmoji} images={roleBadgeUrl ? { [roleEmoji]: roleBadgeUrl } : {}} />
-                {shownRole.label}
-              </NightPill>
-            )}
-            {secondRole && secondRole.label !== shownRole?.label && (
-              // 🛒 a second role (a Staff member who is also a Merchant …)
-              <NightPill tint={secondRole.color}>
-                <G3BadgeFor emoji={secondEmoji} images={badgeImages[secondEmoji] ? { [secondEmoji]: badgeImages[secondEmoji] } : {}} />
-                {secondRole.label}
-              </NightPill>
-            )}
-            {profile.nex && <NexBadge size={28} />}
-            {special.winner(username) && <NightPill tint="#E22636">🎄 Contest Winner</NightPill>}
-            {team && (
-              <NightPill tint={team.text}>
-                <SupporterJersey team={team} size={15} />
-                {team.mark} supporter
-              </NightPill>
-            )}
-          </div>
-
-          {/* their own words: the status first, then the bio */}
-          {(profile.statusMessage || isOwn) && (
-            <button
-              type="button"
-              disabled={!isOwn}
-              onClick={() => setDraft(profile.statusMessage)}
-              className="mt-3 flex max-w-full items-center gap-2.5 rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3.5 py-2 text-[14.5px] font-medium"
-            >
-              <span data-notranslate className={`min-w-0 whitespace-pre-wrap break-words ${profile.statusMessage ? "" : "text-[var(--nt-muted)]"}`}>
-                {profile.statusMessage || "What are you thinking?"}
-              </span>
-              {isOwn && <NightIcon name="edit" size={15} className="text-[var(--nt-muted)]" />}
+        {look ? (
+          <MiglifeTop
+            look={look}
+            photo={profile.photoUrl}
+            presence={presence}
+            numbers={[[friends, "Friends"], [giftCount, "Gifts received"], [followers, "Followers"]]}
+            words={[profile.statusMessage, profile.bio]}
+            own={isOwn}
+            onStatus={() => setDraft(profile.statusMessage)}
+          />
+        ) : look === undefined ? (
+          <div className="h-[420px]" />
+        ) : (
+          <div className="relative flex flex-col items-center px-[18px] text-center">
+            <RingPhoto name={username} photo={profile.photoUrl} vip={profile.vip} />
+            <div className="mt-1.5 flex max-w-full">
+              {special.has(username) ? (
+                // 🌈 Special Edition Colour / miglife
+                <RainbowName name={bigName} style={special.styleOf(username)} className="truncate text-[30px]" />
+              ) : (
+                <h1 data-notranslate className="nt-display truncate text-[30px] font-extrabold leading-tight">{bigName}</h1>
+              )}
+            </div>
+            <button type="button" onClick={copyId} className="flex max-w-full items-center gap-[7px] rounded-xl px-2 py-0.5 text-[15px] font-medium text-[var(--nt-soft)]">
+              <span data-notranslate className="truncate">@{username}</span>
+              <NightIcon name={copied ? "check" : "copy"} size={15} className={copied ? "text-[#22C98A]" : ""} />
+              {flag && <span className="ml-0.5">{countryFlag(flag.iso)}</span>}
             </button>
-          )}
-          {profile.bio && profile.bio !== profile.statusMessage && (
-            <p data-notranslate className="mt-3 whitespace-pre-wrap break-words px-5 text-[16px] leading-[23px]">{profile.bio}</p>
-          )}
-        </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+              <NightPill tint="#3D7BFF">
+                Level {profile.level} {badgeForLevel(profile.level)}
+              </NightPill>
+              <NightPill tint={presenceColor(presence !== "Offline", presence.toUpperCase())} dot>
+                {presence}
+              </NightPill>
+              {shownRole && (
+                <NightPill tint={shownRole.color}>
+                  <G3BadgeFor emoji={roleEmoji} images={roleBadgeUrl ? { [roleEmoji]: roleBadgeUrl } : {}} />
+                  {shownRole.label}
+                </NightPill>
+              )}
+              {secondRole && secondRole.label !== shownRole?.label && (
+                // 🛒 a second role (a Staff member who is also a Merchant …)
+                <NightPill tint={secondRole.color}>
+                  <G3BadgeFor emoji={secondEmoji} images={badgeImages[secondEmoji] ? { [secondEmoji]: badgeImages[secondEmoji] } : {}} />
+                  {secondRole.label}
+                </NightPill>
+              )}
+              {profile.nex && <NexBadge size={28} />}
+              {special.winner(username) && <NightPill tint="#E22636">🎄 Contest Winner</NightPill>}
+              {team && (
+                <NightPill tint={team.text}>
+                  <SupporterJersey team={team} size={15} />
+                  {team.mark} supporter
+                </NightPill>
+              )}
+            </div>
+
+            {/* their own words: the status first, then the bio */}
+            {(profile.statusMessage || isOwn) && (
+              <button
+                type="button"
+                disabled={!isOwn}
+                onClick={() => setDraft(profile.statusMessage)}
+                className="mt-3 flex max-w-full items-center gap-2.5 rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3.5 py-2 text-[14.5px] font-medium"
+              >
+                <span data-notranslate className={`min-w-0 whitespace-pre-wrap break-words ${profile.statusMessage ? "" : "text-[var(--nt-muted)]"}`}>
+                  {profile.statusMessage || "What are you thinking?"}
+                </span>
+                {isOwn && <NightIcon name="edit" size={15} className="text-[var(--nt-muted)]" />}
+              </button>
+            )}
+            {profile.bio && profile.bio !== profile.statusMessage && (
+              <p data-notranslate className="mt-3 whitespace-pre-wrap break-words px-5 text-[16px] leading-[23px]">{profile.bio}</p>
+            )}
+          </div>
+        )}
 
         <div className="relative px-[18px]">
-          <ThreeNumbers items={[[friends, "Friends"], [giftCount, "Gifts received"], [followers, "Followers"]]} />
+          {look === null && <ThreeNumbers items={[[friends, "Friends"], [giftCount, "Gifts received"], [followers, "Followers"]]} />}
 
           {/* the one clear next step, then the smaller things to do */}
           <div className="mt-4 flex items-center gap-2.5">
             {isOwn ? (
               <>
-                <Link href="/profile/edit" data-nodark="" className={wide}>
+                <Link href="/profile/edit" data-nodark="" className={wide} style={lookButton}>
                   <NightIcon name="edit" size={20} />
                   Edit profile
                 </Link>
@@ -697,7 +718,7 @@ export default function ProfilePage() {
             ) : relation === "friend" || meFounder || !fr.friendsLoaded ? (
               // private chat is for friends; miGlife can write to everyone
               <>
-                <button type="button" disabled={!fr.friendsLoaded && !meFounder} onClick={() => router.push(chatHref(username))} className={wide}>
+                <button type="button" disabled={!fr.friendsLoaded && !meFounder} onClick={() => router.push(chatHref(username))} className={wide} style={lookButton}>
                   <NightIcon name="chat" size={20} />
                   Message
                 </button>
@@ -724,7 +745,7 @@ export default function ProfilePage() {
               </>
             ) : relation === "incoming" ? (
               <>
-                <button type="button" disabled={!!busy} onClick={friendAction} className={wide}>
+                <button type="button" disabled={!!busy} onClick={friendAction} className={wide} style={lookButton}>
                   <NightIcon name="usercheck" size={20} />
                   Accept request
                 </button>
@@ -743,7 +764,7 @@ export default function ProfilePage() {
                 </button>
               </>
             ) : (
-              <button type="button" disabled={!!busy} onClick={friendAction} className={wide}>
+              <button type="button" disabled={!!busy} onClick={friendAction} className={wide} style={lookButton}>
                 <NightIcon name="userplus" size={20} />
                 {busy === "friend" ? "…" : "Add friend"}
               </button>

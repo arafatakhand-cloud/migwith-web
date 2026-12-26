@@ -2506,3 +2506,6 @@ main[data-shell]:not(:has([data-night])) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select { color: var(--nt-ink); }
 }
 /* 🌙 NIGHT SKIN (end) */
+
+/* 👑 miGlife's Aurora look: slow light over the name */
+@keyframes miglife-flow { from { background-position: 0% 0; } to { background-position: 266.67% 0; } }
