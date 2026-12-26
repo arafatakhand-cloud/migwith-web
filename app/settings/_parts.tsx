@@ -1,18 +1,20 @@
 "use client";
 
+// 🌙 The pieces of Settings, like the app's NightSettings.kt: groups in one card,
+// rows with a line icon, switches. page.tsx keeps every setting; this file only draws.
 import Link from "next/link";
 import { CHAT_TEXT_MAX, CHAT_TEXT_MIN, setChatTextSize, useChatTextSize } from "../../lib/chatTextSize";
-import { ThemePicker } from "../_components/ThemePicker";
+import { setThemeMode, useThemeMode, type ThemeMode } from "../../lib/theme";
+import { NightIcon } from "../_components/night/parts";
+import { NightToggle } from "../_components/night/Auth";
+import type { NightIconName } from "../../lib/nightIcons";
 
-// ⚙ Settings rows: a coloured icon tile, title + short line, and a switch /
-// value / › on the right. Modern: every row is its own Community-page card
-// (white → its colour); Classic: grouped white cards with dividers.
-// 🎨 Modern Light / Dark: one flat white card per group, thin lines between rows (no 3D / 6D).
+/** A small title and one card with the rows in it. */
 export function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <p className="mb-1.5 px-2 text-[11px] font-extrabold uppercase tracking-[1.4px] text-[#5B6B8C]">{title}</p>
-      <div className="divide-y divide-[#EEF2F8] overflow-hidden rounded-[18px] border border-[#E3E8F2] bg-white">{children}</div>
+      <p className="mb-2 px-1.5 text-[14px] font-semibold text-[var(--nt-muted)]">{title}</p>
+      <div className="overflow-hidden rounded-[24px] border border-[var(--nt-line)] bg-[var(--nt-surface)]">{children}</div>
     </section>
   );
 }
@@ -27,7 +29,7 @@ export function Row({
   href,
   onClick,
 }: {
-  icon: string;
+  icon: NightIconName;
   tint: string;
   title: string;
   subtitle?: string;
@@ -36,58 +38,57 @@ export function Row({
   href?: string;
   onClick?: () => void;
 }) {
-  const classic = true; // flat list row (Modern Light / Dark)
   const body = (
     <>
-      {/* 🎨 no icon before the name (miglife) */}
+      <span className="nt-tile flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-xl" style={{ "--tint": tint } as React.CSSProperties}>
+        <NightIcon name={icon} size={18} />
+      </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold text-[#0B1F3A]">{title}</span>
-        {subtitle && <span className="block truncate text-xs text-[#6B7A99]">{subtitle}</span>}
+        <span className="block truncate text-[15.5px] font-semibold text-[var(--nt-ink)]">{title}</span>
+        {subtitle && <span className="line-clamp-2 text-[13px] leading-[17px] text-[var(--nt-muted)]">{subtitle}</span>}
       </span>
       {right ?? (
-        <span className="flex shrink-0 items-center gap-1.5">
-          {value && <span className="text-[13px] font-semibold text-[#5B6B8C]">{value}</span>}
-          {classic ? (
-            <span className="text-xl leading-none text-[#A9B4C2]">›</span>
-          ) : (
-            <span className="flex h-7 w-7 items-center justify-center rounded-full text-lg font-bold" style={{ background: `${tint}24`, color: tint }}>
-              ›
-            </span>
-          )}
+        <span className="flex shrink-0 items-center gap-[5px] text-[var(--nt-muted)]">
+          {value && <span className="text-[14px] font-medium text-[var(--nt-soft)]">{value}</span>}
+          <NightIcon name="chevron" size={18} />
         </span>
       )}
     </>
   );
-  const cls = classic
-    ? "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F9FD]"
-    : "flex w-full items-center gap-3 rounded-[18px] border px-3 py-2.5 text-left transition hover:brightness-[.98]";
-  // 🎨 the Community page's card: white → the row's colour
-  const style = classic
-    ? undefined
-    : { borderColor: `${tint}38`, background: `linear-gradient(90deg, #FFFFFF, #FFFFFF, ${tint}1A)`, // 🫧 subtle 6D (option C): two stacked layers in the row's colour
-    boxShadow: `inset 0 2px 0 #fff, 0 2px 0 ${tint}3D, 0 4px 0 ${tint}24` };
-  if (href) return <Link href={href} className={cls} style={style}>{body}</Link>;
-  if (onClick) return <button type="button" onClick={onClick} className={cls} style={style}>{body}</button>;
-  return <div className={cls} style={style}>{body}</div>;
+  // the line above a row starts after the icon; the first row has none
+  const cls =
+    "relative flex min-h-[62px] w-full items-center gap-3.5 px-[15px] py-[9px] text-left before:absolute before:left-[66px] before:right-0 before:top-0 before:h-px before:bg-[var(--nt-line)] first:before:hidden";
+  if (href) return <Link href={href} className={cls}>{body}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className={cls}>{body}</button>;
+  return <div className={cls}>{body}</div>;
+}
+
+export function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} className="flex shrink-0 rounded-full py-1.5 disabled:opacity-50">
+      <NightToggle on={on} />
+    </button>
+  );
 }
 
 // 🔠 Room text size inside the Appearance group: A− · size · A+ (saved in this browser).
 export function TextSizeRow() {
   const size = useChatTextSize();
   const step = (d: number) => setChatTextSize(Math.min(CHAT_TEXT_MAX, Math.max(CHAT_TEXT_MIN, size + d)));
+  const key = "flex h-[34px] w-[34px] items-center justify-center rounded-full bg-[var(--nt-raise)] font-semibold text-[var(--nt-ink)] disabled:opacity-45";
   return (
     <Row
-      icon="🔠"
-      tint="#174EA6"
+      icon="type"
+      tint="#2C5FD6"
       title="Room text size"
       subtitle="How big chat text is in rooms"
       right={
-        <span className="flex shrink-0 items-center gap-1.5">
-          <button type="button" disabled={size <= CHAT_TEXT_MIN} onClick={() => step(-1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#174EA6]/10 text-xs font-extrabold text-[#174EA6] disabled:opacity-40">
+        <span className="flex shrink-0 items-center">
+          <button type="button" aria-label="Smaller text" disabled={size <= CHAT_TEXT_MIN} onClick={() => step(-1)} className={`${key} text-[12.5px]`}>
             A−
           </button>
-          <span className="w-6 text-center text-sm font-bold text-[#0B1F3A]">{size}</span>
-          <button type="button" disabled={size >= CHAT_TEXT_MAX} onClick={() => step(1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#174EA6]/10 text-[15px] font-extrabold text-[#174EA6] disabled:opacity-40">
+          <span className="w-8 text-center text-[15px] font-semibold">{size}</span>
+          <button type="button" aria-label="Bigger text" disabled={size >= CHAT_TEXT_MAX} onClick={() => step(1)} className={`${key} text-[15px]`}>
             A+
           </button>
         </span>
@@ -96,15 +97,38 @@ export function TextSizeRow() {
   );
 }
 
-// 🎨 Theme picker: Light / Dark / Auto (only Modern Light and Modern Dark).
+// 🎨 Theme: Light / Dark / Auto.
 export function AppModeCard() {
+  const mode = useThemeMode();
+  const opts: [ThemeMode, NightIconName, string][] = [
+    ["light", "sun", "Light"],
+    ["dark", "moon", "Dark"],
+    ["auto", "phone", "Auto"],
+  ];
   return (
-    <div>
-      <p className="mb-1.5 pl-2 text-[11px] font-extrabold tracking-[0.14em] text-[#5B6B8C]">THEME</p>
-      <div className="rounded-[18px] bg-white p-3 shadow-sm">
-        <ThemePicker />
+    <Group title="Theme">
+      <div className="p-3.5">
+        <div className="flex gap-2.5">
+          {opts.map(([id, icon, label]) => {
+            const on = mode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setThemeMode(id)}
+                className={`flex flex-1 flex-col items-center rounded-[18px] py-[13px] ${
+                  on ? "border-2 border-[#3D7BFF] bg-[#3D7BFF]/10 text-[var(--nt-ink)]" : "border border-[var(--nt-line)] bg-[var(--nt-raise)] text-[var(--nt-soft)]"
+                }`}
+              >
+                <NightIcon name={icon} size={22} className={on ? "text-[var(--nt-link)]" : ""} />
+                <span className="mt-1.5 text-[14px] font-semibold">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="ml-0.5 mt-2.5 text-[13px] text-[var(--nt-muted)]">Auto follows your phone&apos;s light or dark setting</p>
       </div>
-    </div>
+    </Group>
   );
 }
-

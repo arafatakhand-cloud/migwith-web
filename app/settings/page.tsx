@@ -5,6 +5,7 @@ import { requestSessionsReset } from "../../lib/sessionReset";
 import { emojiSoundsOn, setEmojiSounds } from "../_components/AnimatedEmoji";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { EmailAuthProvider, reauthenticateWithCredential, signOut, updatePassword } from "firebase/auth";
 import { collection, doc, getDoc, getDocs, limit, query, updateDoc, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
@@ -13,9 +14,9 @@ import { getLang, setLang, type Lang } from "../../lib/i18n";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { useSession } from "../_components/AppSession";
 import { PageShell } from "../_components/PageShell";
-import { BackButton } from "../_components/BackButton";
-import { ClassicTitleBar, useIsClassic } from "../_components/Classic";
-import { AppModeCard, Group, Row, TextSizeRow } from "./_parts";
+import { NightIcon, NightRound, NIGHT_PRIMARY, NIGHT_SECONDARY } from "../_components/night/parts";
+import { WalletSheet } from "../_components/night/WalletParts";
+import { AppModeCard, Group, Row, Switch, TextSizeRow } from "./_parts";
 import { clearRememberedAmounts } from "../../lib/amountMemory";
 import { detachPushForLogout } from "../../lib/push";
 import { leaveAllOpenRooms } from "../../lib/openRooms";
@@ -46,18 +47,18 @@ function ProfileViewRows({ onMessage }: { onMessage: (m: string) => void }) {
   return (
     <>
       <Row
-        icon="👀"
+        icon="eye"
         tint="#1FA2B8"
         title="Profile view alerts"
         subtitle="Get told when someone opens your profile"
-        right={<Switch on={st?.alerts ?? true} disabled={!st} onChange={(v) => set({ alerts: v }, v ? "Profile view alerts on." : "Profile view alerts off.")} />}
+        right={<Switch label="Profile view alerts" on={st?.alerts ?? true} disabled={!st} onChange={(v) => set({ alerts: v }, v ? "Profile view alerts on." : "Profile view alerts off.")} />}
       />
       <Row
-        icon="🙈"
+        icon="eyeOff"
         tint="#6B7A90"
         title="Visit profiles quietly"
         subtitle="Others are not told when you view them"
-        right={<Switch on={st?.quiet ?? false} disabled={!st} onChange={(v) => set({ quiet: v }, v ? "You now visit profiles quietly." : "Profile visits are shown again.")} />}
+        right={<Switch label="Visit profiles quietly" on={st?.quiet ?? false} disabled={!st} onChange={(v) => set({ quiet: v }, v ? "You now visit profiles quietly." : "Profile visits are shown again.")} />}
       />
     </>
   );
@@ -87,39 +88,24 @@ const SECURITY_QUESTIONS = [
   "Custom question",
 ];
 
-function Switch({ on, onChange, disabled }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-50 ${on ? "bg-[#174EA6]" : "bg-[#C5D0E0]"}`}
-    >
-      <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
-    </button>
-  );
-}
-
+// a sheet from the bottom, like the app's dialogs
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 pb-safe sm:items-center" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 rounded-3xl bg-white p-5 text-[#0B2A5B] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-black">{title}</h2>
-        {children}
-      </div>
-    </div>
+    <WalletSheet title={title} onAway={onClose} onClose={onClose}>
+      <div className="space-y-3 pb-1">{children}</div>
+    </WalletSheet>
   );
 }
 
-const input =
-  "w-full rounded-xl border border-[#D5E3F5] bg-[#F4F9FF] px-4 py-3 text-sm text-[#0B2A5B] outline-none placeholder:text-[#8A9BBC] focus:border-[#2F80ED]";
-const primary = "flex-1 rounded-xl bg-[#2F80ED] py-3 text-sm font-black text-white disabled:opacity-50";
-const secondary = "flex-1 rounded-xl border border-[#D5E3F5] py-3 text-sm font-bold text-[#5B6B8C]";
+const field = "nt-field w-full px-4 text-[15.5px] font-medium text-[var(--nt-ink)] outline-none placeholder:font-normal placeholder:text-[var(--nt-muted)] disabled:opacity-60";
+const input = `${field} h-12`;
+const primary = `${NIGHT_PRIMARY} h-12 flex-1 text-[15.5px]`;
+const secondary = `${NIGHT_SECONDARY} h-12 flex-1 text-[15px]`;
+const muted = "text-[13.5px] leading-5 text-[var(--nt-soft)]";
+const bad = "px-1 text-[13.5px] font-medium text-[var(--nt-error)]";
 
 export default function SettingsPage() {
-  const classic = useIsClassic();
+  const router = useRouter();
   const ready = useRequireLogin();
   const { user } = useSession();
   const logout = async () => {
@@ -136,6 +122,12 @@ export default function SettingsPage() {
   const [blocked, setBlocked] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
+  // what a tap changed, for a moment (like the app)
+  useEffect(() => {
+    if (!message) return;
+    const t = window.setTimeout(() => setMessage(""), 5000);
+    return () => window.clearTimeout(t);
+  }, [message]);
   const [lang, setL] = useState<Lang>("en");
   const [dialog, setDialog] = useState<"" | "blocked" | "gate" | "password" | "question" | "help" | "feedback" | "about" | "mfa">("");
   // 🔑 only staff / admin / founders (or someone who already has it on) see the 2-step row
@@ -177,32 +169,31 @@ export default function SettingsPage() {
   };
 
   return (
-    <PageShell light>
-      <section className="mx-auto max-w-2xl px-3 lg:max-w-4xl pb-10 sm:px-6">
-        {classic ? (
-          <div className="-mx-3 sm:-mx-6">
-            <ClassicTitleBar title="⚙ Settings" subtitle="Privacy, security & account controls" backHref="/" />
+    <PageShell light pale noTopBar>
+      {/* 🌙 Night look, like the app */}
+      <div data-night="" data-nodark="" className="nt mx-auto min-h-dvh max-w-[520px] pb-7">
+        <div className="flex items-center gap-[13px] px-[18px] pb-3.5 pt-[max(10px,env(safe-area-inset-top))]">
+          <NightRound icon="back" label="Back" onClick={() => (window.history.length > 1 ? router.back() : router.push("/me"))} />
+          <h1 className="nt-display min-w-0 flex-1 truncate text-[27px] font-extrabold">Settings</h1>
+        </div>
+
+        {message && (
+          <div className="sticky top-2 z-20 px-[18px] pb-3">
+            <p className="flex items-center gap-2.5 rounded-2xl border border-[#3D7BFF]/40 bg-[var(--nt-raise)] px-3.5 py-[11px] text-[14px] font-medium">
+              <NightIcon name="info" size={17} className="text-[var(--nt-link)]" />
+              <span className="min-w-0 flex-1">{message}</span>
+            </p>
           </div>
-        ) : (
-          <>
-            <div className="flex items-center gap-3 pt-4">
-              <BackButton href="/" />
-              <h1 className="text-2xl font-black tracking-wide">SETTINGS</h1>
-            </div>
-            <p className="mt-1 text-sm text-[#35507E]">MIGlife · Privacy, security & account controls</p>
-          </>
         )}
 
-        {message && <p className="mt-3 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#174EA6] shadow-sm">{message}</p>}
-
         {ready && (
-          <div className="mt-4 space-y-5">
+          <div className="space-y-[18px] px-[18px]">
             {/* 🎨 Theme: Light / Dark / Auto (saved in this browser, like the app) */}
             <AppModeCard />
 
             <Group title="Appearance">
               <Row
-                icon="🌐"
+                icon="globe"
                 tint="#3984D9"
                 title="Language"
                 subtitle="App language"
@@ -217,12 +208,12 @@ export default function SettingsPage() {
 
             <Group title="Privacy">
               <Row
-                icon="🔒"
+                icon="lock"
                 tint="#7B3FC7"
                 title="Profile lock"
                 subtitle="Only friends can see your profile"
                 right={
-                  <Switch
+                  <Switch label="Profile lock"
                     on={profileLock}
                     disabled={!loaded}
                     onChange={async (v) => {
@@ -240,12 +231,12 @@ export default function SettingsPage() {
               />
               <ProfileViewRows onMessage={setMessage} />
               <Row
-                icon="✉️"
+                icon="mail"
                 tint="#2F80ED"
                 title="Mail from others"
                 subtitle="Let other users send you mail"
                 right={
-                  <Switch
+                  <Switch label="Mail from others"
                     on={emailPrivacy}
                     disabled={!loaded}
                     onChange={async (v) => {
@@ -254,7 +245,7 @@ export default function SettingsPage() {
                   />
                 }
               />
-              <Row icon="🚫" tint="#E12A2A" title="Blocked users" subtitle="People you have blocked" value={String(blocked.length)} onClick={() => setDialog("blocked")} />
+              <Row icon="ban" tint="#E12A2A" title="Blocked users" subtitle="People you have blocked" value={String(blocked.length)} onClick={() => setDialog("blocked")} />
               <MatesReviewRow />
             </Group>
 
@@ -262,19 +253,19 @@ export default function SettingsPage() {
             <PostNotifGroup />
 
             <Group title="Security">
-              <Row icon="❓" tint="#7B1FB8" title="Security question" subtitle="Needed to change your password or PIN" onClick={() => setDialog("question")} />
-              <Row icon="🔐" tint="#D4A017" title="Change password" subtitle="Update your login password" onClick={() => setDialog("gate")} />
-              <Row icon="🛡️" tint="#12AFC7" title="Security PIN" subtitle="For coin transfers" href="/security" />
-              {mfaRow && <Row icon="🔑" tint="#16A34A" title="2-step verification" subtitle="A code from an authenticator app (needed for staff)" onClick={() => setDialog("mfa")} />}
+              <Row icon="help" tint="#7B1FB8" title="Security question" subtitle="Needed to change your password or PIN" onClick={() => setDialog("question")} />
+              <Row icon="key" tint="#D4A017" title="Change password" subtitle="Update your login password" onClick={() => setDialog("gate")} />
+              <Row icon="hash" tint="#12AFC7" title="Security PIN" subtitle="For coin transfers" href="/security" />
+              {mfaRow && <Row icon="phone" tint="#16A34A" title="2-step verification" subtitle="A code from an authenticator app (needed for staff)" onClick={() => setDialog("mfa")} />}
             </Group>
             {dialog === "mfa" && <StaffMfaDialog onClose={() => setDialog("")} />}
             <EmojiSoundsGroup />
 
             <Group title="Help">
-              <Row icon="🛟" tint="#43B65A" title="Help & Support" subtitle="Get help or report an issue" onClick={() => setDialog("help")} />
-              <Row icon="💬" tint="#7B1FB8" title="Feedback & Report" subtitle="Tell us what to improve" onClick={() => setDialog("feedback")} />
+              <Row icon="support" tint="#43B65A" title="Help & Support" subtitle="Get help or report an issue" onClick={() => setDialog("help")} />
+              <Row icon="chat" tint="#7B1FB8" title="Feedback & Report" subtitle="Tell us what to improve" onClick={() => setDialog("feedback")} />
               <Row
-                icon="👥"
+                icon="community"
                 tint="#1877F2"
                 title="Join our Facebook Group"
                 subtitle="miGlife Official Community"
@@ -283,22 +274,19 @@ export default function SettingsPage() {
             </Group>
 
             <Group title="About">
-              <Row icon="📜" tint="#7B3FC7" title="Terms & Community Rules" subtitle="What is allowed, reporting and blocking" href="/terms" />
-              <Row icon="📄" tint="#3984D9" title="Privacy Policy" subtitle="What we collect and why" href="/privacy" />
-              <Row icon="ℹ️" tint="#D4AF37" title="About miGlife" subtitle="miGlife Web" onClick={() => setDialog("about")} />
+              <Row icon="file" tint="#7B3FC7" title="Terms & Community Rules" subtitle="What is allowed, reporting and blocking" href="/terms" />
+              <Row icon="shield" tint="#3984D9" title="Privacy Policy" subtitle="What we collect and why" href="/privacy" />
+              <Row icon="info" tint="#D4AF37" title="About miGlife" subtitle="miGlife Web" onClick={() => setDialog("about")} />
             </Group>
 
-            <button
-              type="button"
-              onClick={logout}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#F2B8B5] bg-[#FFF5F4] py-3.5 text-[15px] font-bold text-[#C62828] hover:bg-[#FFECEA]"
-            >
-              ↪ Log out
+            <button type="button" onClick={logout} className={`${NIGHT_SECONDARY} h-[52px] w-full gap-2 text-[15.5px] !text-[var(--nt-error)]`}>
+              <NightIcon name="logout" size={19} />
+              Log out
             </button>
-            <p className="text-center text-[11px] text-[#8A97A8]">miGlife Web</p>
+            <p className="text-center text-[13px] text-[var(--nt-muted)]">miGlife Web</p>
           </div>
         )}
-      </section>
+      </div>
 
       {dialog === "blocked" && uid && (
         <BlockedDialog uid={uid} blocked={blocked} onUpdated={setBlocked} onMessage={setMessage} onClose={() => setDialog("")} />
@@ -324,13 +312,13 @@ export default function SettingsPage() {
         />
       )}
       {dialog === "about" && (
-        <Modal title="About MIGlife" onClose={() => setDialog("")}>
-          <p className="text-sm leading-5 text-[#5B6B8C]">
-            MIGlife — chat rooms, friends, gifts and games. This is the web version; it uses the same account, rooms and coins as
+        <Modal title="About miGlife" onClose={() => setDialog("")}>
+          <p className={muted}>
+            miGlife — chat rooms, friends, gifts and games. This is the web version; it uses the same account, rooms and coins as
             the app.
           </p>
           {/* 🗑 Delete account: inside About, in a soft colour (like the app) */}
-          <Link href="/delete-account" className="mt-3 block text-[12px] text-[#C3CAD6] underline-offset-2 hover:underline">
+          <Link href="/delete-account" className="block text-[12px] text-[var(--nt-muted)] underline-offset-2 hover:underline">
             Delete account
           </Link>
           <div className="flex">
@@ -406,13 +394,13 @@ function BlockedDialog({
   };
 
   return (
-    <Modal title="🚫 Blocked Users" onClose={() => !busy && onClose()}>
+    <Modal title="Blocked users" onClose={() => !busy && onClose()}>
       {blocked.length === 0 ? (
-        <p className="text-sm text-[#5B6B8C]">No blocked users.</p>
+        <p className={muted}>No blocked users.</p>
       ) : (
         <ul className="max-h-60 space-y-1 overflow-y-auto">
           {blocked.map((name) => (
-            <li key={name} className="flex items-center rounded-xl bg-[#F4F9FF] px-3 py-2">
+            <li key={name} className="flex items-center rounded-2xl bg-[var(--nt-raise)] px-3.5 py-2.5">
               <span data-notranslate className="flex-1 truncate font-semibold">
                 {name}
               </span>
@@ -420,7 +408,7 @@ function BlockedDialog({
                 type="button"
                 disabled={busy}
                 onClick={() => write(blocked.filter((b) => b.toLowerCase() !== name.toLowerCase()), `${name} unblocked.`)}
-                className="text-xs font-bold text-[#2F80ED]"
+                className="text-[13.5px] font-semibold text-[var(--nt-link)]"
               >
                 Unblock
               </button>
@@ -429,7 +417,7 @@ function BlockedDialog({
         </ul>
       )}
       <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Username / MIG ID" className={input} />
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className={bad}>{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={secondary}>
           Close
@@ -480,19 +468,18 @@ function SecurityGate({ onClose, onVerified }: { onClose: () => void; onVerified
   if (setNow) return <QuestionDialog onClose={() => setSetNow(false)} onDone={onVerified} />;
 
   return (
-    <Modal title={!loading && !hasQuestion ? "🔐 Security Question needed" : "Verify it's you"} onClose={() => !busy && onClose()}>
+    <Modal title={!loading && !hasQuestion ? "Security question needed" : "Verify it's you"} onClose={() => !busy && onClose()}>
       {loading ? (
         <div className="h-1" />
       ) : !hasQuestion ? (
         <>
-          <p className="text-sm">Set a Security Question first — it protects your PIN and password.</p>
+          <p className={muted}>Set a Security Question first — it protects your PIN and password.</p>
           <button
             type="button"
             onClick={() => setSetNow(true)}
-            className="w-full rounded-[14px] py-3.5 text-sm font-bold text-white"
-            style={{ background: "linear-gradient(90deg, #7B1FB8, #B04BD6)" }}
+            className={`${NIGHT_PRIMARY} h-12 w-full text-[15px]`}
           >
-            👉 Set up SQ first — please tap here
+            Set up the question first
           </button>
         </>
       ) : (
@@ -510,7 +497,7 @@ function SecurityGate({ onClose, onVerified }: { onClose: () => void; onVerified
           />
         </>
       )}
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className={bad}>{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={secondary}>
           Cancel
@@ -561,17 +548,17 @@ function PasswordDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
 
   const type = show ? "text" : "password";
   return (
-    <Modal title="🔐 Change Password" onClose={() => !busy && onClose()}>
-      <p className="text-xs text-[#5B6B8C]">Enter your current password, then choose a new one.</p>
+    <Modal title="Change password" onClose={() => !busy && onClose()}>
+      <p className={muted}>Enter your current password, then choose a new one.</p>
       <div className="relative">
-        <input type={type} value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" autoComplete="current-password" className={input} />
-        <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-lg" aria-label="Show password">
-          {show ? "🙈" : "👁"}
+        <input type={type} value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" autoComplete="current-password" className={`${input} pr-12`} />
+        <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--nt-muted)]" aria-label={show ? "Hide password" : "Show password"}>
+          <NightIcon name={show ? "eyeOff" : "eye"} size={20} />
         </button>
       </div>
       <input type={type} value={next} onChange={(e) => setNext(e.target.value)} placeholder="New password" autoComplete="new-password" className={input} />
       <input type={type} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" className={input} />
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className={bad}>{error}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={secondary}>
           Cancel
@@ -619,12 +606,12 @@ function QuestionDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
   };
   return (
     <Modal title="Security Question" onClose={() => !busy && onClose()}>
-      <p className="text-xs text-[#5B6B8C]">
+      <p className={muted}>
         This answer will be required before you can change your password or Security PIN — pick something only you would know.
       </p>
       {oldQuestion && (
         <>
-          <p className="text-xs text-[#5B6B8C]">Current question: {oldQuestion}</p>
+          <p className={muted}>Current question: {oldQuestion}</p>
           <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current answer" disabled={busy} className={input} />
         </>
       )}
@@ -638,13 +625,13 @@ function QuestionDialog({ onClose, onDone }: { onClose: () => void; onDone: () =
       )}
       <input type="password" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Answer" disabled={busy} className={input} />
       <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Confirm answer" disabled={busy} className={input} />
-      {error && <p className="text-xs text-[#B3261E]">{error}</p>}
+      {error && <p className={bad}>{error}</p>}
       <div className="flex gap-2">
         <button type="button" className={secondary} disabled={busy} onClick={onClose}>
-          CANCEL
+          Cancel
         </button>
         <button type="button" className={primary} disabled={busy} onClick={save}>
-          {busy ? "Saving…" : "SAVE"}
+          {busy ? "Saving…" : "Save"}
         </button>
       </div>
     </Modal>
@@ -673,7 +660,7 @@ function SendDialog({ kind, onClose, onDone }: { kind: "help" | "feedback"; onCl
   return (
     <Modal title={help ? "Help & Support" : "Feedback & Report"} onClose={() => !busy && onClose()}>
       {help && (
-        <p className="text-sm leading-5 text-[#5B6B8C]">
+        <p className={muted}>
           For account, room, coin or security problems, describe what&apos;s happening below. Include your MIG ID.
         </p>
       )}
@@ -681,15 +668,15 @@ function SendDialog({ kind, onClose, onDone }: { kind: "help" | "feedback"; onCl
         value={text}
         onChange={(e) => setText(e.target.value.slice(0, 1000))}
         placeholder={help ? "Describe your issue" : "Your feedback / report"}
-        className={`${input} h-36`}
+        className={`${field} h-36 py-3`}
       />
-      {error && <p className="text-xs text-[#B3261E]">{error}</p>}
+      {error && <p className={bad}>{error}</p>}
       <div className="flex gap-2">
         <button type="button" className={secondary} disabled={busy} onClick={onClose}>
-          CANCEL
+          Cancel
         </button>
         <button type="button" className={primary} disabled={busy} onClick={send}>
-          {busy ? "Sending…" : "SEND"}
+          {busy ? "Sending…" : "Send"}
         </button>
       </div>
     </Modal>
@@ -707,12 +694,12 @@ function MatesReviewRow() {
   }, []);
   return (
     <Row
-      icon="🤝"
+      icon="users"
       tint="#2563EB"
       title="Review MigMates"
       subtitle="Friends who add you to their Mig need your ✓ Join first"
       right={
-        <Switch
+        <Switch label="Review MigMates"
           on={on !== false}
           disabled={on === null}
           onChange={async (v) => {
@@ -766,26 +753,26 @@ function PostNotifGroup() {
       /* it comes back next time the page opens */
     }
   };
-  const sel = "rounded-lg bg-[#EAF4FD] px-2 py-1.5 text-[13px] font-bold text-[#1A78C8] outline-none disabled:opacity-50";
+  const sel = "rounded-xl border border-[var(--nt-line)] bg-[var(--nt-raise)] px-2 py-1.5 text-[13.5px] font-semibold text-[var(--nt-ink)] outline-none disabled:opacity-50";
   return (
     <Group title="Notifications">
       <Row
-        icon="📰"
+        icon="news"
         tint="#14B88F"
         title="Friends' new posts"
-        subtitle="Tap 🔔 on a friend's profile to get them"
-        right={<Switch on={p?.on !== false} disabled={!p} onChange={(v) => change({ on: v })} />}
+        subtitle="Tap the bell on a friend's profile to get them"
+        right={<Switch label="Friends' new posts" on={p?.on !== false} disabled={!p} onChange={(v) => change({ on: v })} />}
       />
       <Row
-        icon="🌙"
+        icon="moon"
         tint="#5B4BDB"
         title="Quiet at night"
         subtitle={p ? `${hourLabel(p.quietFrom)} – ${hourLabel(p.quietTo)}: sent together in the morning` : "…"}
-        right={<Switch on={p?.quietOn !== false} disabled={!p || !p.on} onChange={(v) => change({ quietOn: v })} />}
+        right={<Switch label="Quiet at night" on={p?.quietOn !== false} disabled={!p || !p.on} onChange={(v) => change({ quietOn: v })} />}
       />
       {p?.on && p.quietOn && (
         <Row
-          icon="⏰"
+          icon="clock"
           tint="#5B4BDB"
           title="Quiet hours"
           right={
@@ -793,7 +780,7 @@ function PostNotifGroup() {
               <select className={sel} value={p.quietFrom} onChange={(e) => change({ quietFrom: Number(e.target.value) })}>
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
               </select>
-              <span className="text-[#6B7A99]">–</span>
+              <span className="text-[var(--nt-muted)]">–</span>
               <select className={sel} value={p.quietTo} onChange={(e) => change({ quietTo: Number(e.target.value) })}>
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
               </select>
@@ -802,7 +789,7 @@ function PostNotifGroup() {
         />
       )}
       <Row
-        icon="📊"
+        icon="repeat"
         tint="#E8820C"
         title="At most a day"
         subtitle="Posts close together come as one"
@@ -813,23 +800,23 @@ function PostNotifGroup() {
         }
       />
       <Row
-        icon="🔔"
+        icon="bell"
         tint="#F5A300"
-        title="Friends with 🔔 on"
+        title="Friends with the bell on"
         subtitle="Mentions (@you) always come, whatever this says"
         value={bells === null ? "…" : String(bells.length)}
         onClick={() => setShowBells((v) => !v)}
       />
       {showBells && (
-        <div className="rounded-[18px] border border-[#F5A30038] bg-white px-3 py-1">
-          {bells && bells.length === 0 && <p className="py-3 text-center text-[13px] text-[#6B7A99]">No one yet — open a friend&apos;s profile and tap 🔔.</p>}
+        <div className="border-t border-[var(--nt-line)] px-[15px] py-1">
+          {bells && bells.length === 0 && <p className="py-3 text-center text-[13px] text-[var(--nt-muted)]">No one yet — open a friend&apos;s profile and tap the bell.</p>}
           {(bells || []).map((b) => (
-            <div key={b.author} className="flex items-center gap-2 border-b border-[#EEF3F8] py-2 last:border-0">
-              <Link href={`/profile/${encodeURIComponent(b.author)}`} className="min-w-0 flex-1 truncate text-[14px] font-bold text-[#0B2A5B]" data-notranslate>
+            <div key={b.author} className="flex items-center gap-2 border-b border-[var(--nt-line)] py-2.5 last:border-0">
+              <Link href={`/profile/${encodeURIComponent(b.author)}`} className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--nt-ink)]" data-notranslate>
                 {b.author}
               </Link>
-              <span className="text-[12px] text-[#6B7A99]">{b.mode === "media" ? "⭐ Photos & videos" : "🔔 All posts"}</span>
-              <button type="button" onClick={() => turnOff(b.author)} className="rounded-lg bg-[#F1F5FB] px-2 py-1 text-[12px] font-bold text-rose-600">
+              <span className="text-[12px] text-[var(--nt-muted)]">{b.mode === "media" ? "Photos & videos" : "All posts"}</span>
+              <button type="button" onClick={() => turnOff(b.author)} className="rounded-full bg-[var(--nt-raise)] px-3 py-1 text-[12.5px] font-semibold text-[var(--nt-error)]">
                 Off
               </button>
             </div>
@@ -861,18 +848,18 @@ function StoryAutoGroup() {
   return (
     <Group title="Feed & Story">
       <Row
-        icon="📖"
+        icon="camera"
         tint="#14B88F"
         title="New Migs to my story too"
         subtitle="The “Also share to my story” box starts ticked (5 a day)"
-        right={<Switch on={p?.always === true} disabled={!p} onChange={(v) => change({ always: v })} />}
+        right={<Switch label="New Migs to my story too" on={p?.always === true} disabled={!p} onChange={(v) => change({ always: v })} />}
       />
       <Row
-        icon="🖼️"
+        icon="photo"
         tint="#2F80ED"
         title="Only photo & video Migs"
         subtitle="Words-only Migs start unticked"
-        right={<Switch on={p?.mediaOnly === true} disabled={!p || !p.always} onChange={(v) => change({ mediaOnly: v })} />}
+        right={<Switch label="Only photo & video Migs" on={p?.mediaOnly === true} disabled={!p || !p.always} onChange={(v) => change({ mediaOnly: v })} />}
       />
     </Group>
   );
@@ -884,7 +871,7 @@ function EmojiSoundsGroup() {
   useEffect(() => setOn(emojiSoundsOn()), []);
   return (
     <Group title="Sounds">
-      <Row icon="🔊" tint="#F59E0B" title="Emoji sounds" subtitle="A short sound for emoji messages in private chat" value={on ? "On" : "Off"} onClick={() => (setEmojiSounds(!on), setOn(!on))} />
+      <Row icon="volume" tint="#F59E0B" title="Emoji sounds" subtitle="A short sound for emoji messages in private chat" value={on ? "On" : "Off"} onClick={() => (setEmojiSounds(!on), setOn(!on))} />
     </Group>
   );
 }

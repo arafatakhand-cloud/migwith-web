@@ -2032,5 +2032,9 @@ html.has-night-nav [data-swipe-body] { padding-bottom: 92px; }
 .nt-field { border-radius: 20px; border: 1px solid var(--nt-line); background: var(--nt-field); transition: border-color .15s, box-shadow .15s; }
 .nt-field:focus-within { border-color: #3D7BFF; box-shadow: 0 0 0 3px rgba(61,123,255,.22); }
 html[data-theme="dark_night"] .nt-field input[type="date"], html[data-theme="dark_night"] .nt-field select { color-scheme: dark; }
+/* 🌙 Settings: the coloured square behind a row's icon */
+.nt-tile { background: color-mix(in srgb, var(--tint) 12%, transparent); color: color-mix(in srgb, var(--tint), black 12%); }
+html[data-theme="dark_night"] .nt-tile { background: color-mix(in srgb, var(--tint) 22%, transparent); color: color-mix(in srgb, var(--tint), white 42%); }
+html[data-theme="dark_night"] .nt select { color-scheme: dark; }
 .nt-field.bad { border-color: var(--nt-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-error) 22%, transparent); }
 .nt-field input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--nt-field) inset; -webkit-text-fill-color: var(--nt-ink); caret-color: var(--nt-ink); }
