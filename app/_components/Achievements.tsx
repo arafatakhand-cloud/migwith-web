@@ -167,6 +167,7 @@ export function useProfileAchievements(uid: string | undefined, isOwnProfile: bo
   const [open, setOpen] = useState(false);
   return {
     count: earnedMedals(ach).length,
+    medals: earnedMedals(ach),
     open: () => setOpen(true),
     dialog: open && uid ? <AchievementsDialog ach={ach} isOwnProfile={isOwnProfile} onClose={() => setOpen(false)} /> : null,
   };

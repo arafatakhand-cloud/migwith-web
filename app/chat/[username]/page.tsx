@@ -280,6 +280,14 @@ export default function PrivateChatPage() {
     );
   }, [user, friend]);
 
+  // 🎁 came here from the gift button on their profile: the gift picker opens
+  const giftAsked = useRef(false);
+  useEffect(() => {
+    if (giftAsked.current || lockedOut !== false) return;
+    giftAsked.current = true;
+    if (new URLSearchParams(window.location.search).get("gift") === "1") setGiftOpen(true);
+  }, [lockedOut]);
+
   useEffect(() => {
     if (!user) return;
     loadGiftCatalog()

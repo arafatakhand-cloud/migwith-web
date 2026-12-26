@@ -13,7 +13,7 @@ const OPTIONS: [BellMode, string, string][] = [
   ["off", "🔕 Off", "See them in the Feed, no notification"],
 ];
 
-export function PostBellButton({ username, classic }: { username: string; classic: boolean }) {
+export function PostBellButton({ username, classic = false, night = false }: { username: string; classic?: boolean; night?: boolean }) {
   const [mode, setMode] = useState<BellMode | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,9 +55,13 @@ export function PostBellButton({ username, classic }: { username: string; classi
         onClick={() => setOpen((o) => !o)}
         aria-label={on ? "Post notifications on" : "Post notifications off"}
         title="Notify me about new posts"
-        className={`flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[17px] disabled:opacity-60 ${
-          on ? "bg-gradient-to-b from-[#FFC94D] to-[#F5A300] shadow-[0_3px_0_#B97A00]" : classic ? "bg-[#F4F6F9]" : "bg-[#6A6A6A]"
-        }`}
+        className={
+          night
+            ? `flex h-11 w-11 items-center justify-center rounded-full border text-[18px] disabled:opacity-60 ${on ? "border-[#FFC83D]/60 bg-[#FFC83D]/20" : "border-[var(--nt-line)] bg-[var(--nt-surface)]"}`
+            : `flex h-[38px] w-[38px] items-center justify-center rounded-lg text-[17px] disabled:opacity-60 ${
+                on ? "bg-gradient-to-b from-[#FFC94D] to-[#F5A300] shadow-[0_3px_0_#B97A00]" : classic ? "bg-[#F4F6F9]" : "bg-[#6A6A6A]"
+              }`
+        }
       >
         {mode === "media" ? "⭐" : on ? "🔔" : "🔕"}
       </button>
