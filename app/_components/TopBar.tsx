@@ -29,6 +29,7 @@ import {
 } from "./SwipeBody";
 import { PillGlyphIcon, PillTabStrip, type PillColors, type PillTabItem } from "./PillTabs";
 import { useDarkTheme } from "./SideMenuQ";
+import { setRoomsGlow } from "../../lib/roomGlowStore";
 
 // The app's top bar: ☰ menu and the pill tab strip (Lobby, Rooms, the page you
 // are on, the open rooms, an open chat) — only the open tab shows its name.
@@ -74,6 +75,7 @@ export function TopBar() {
   const currentRoom = pathname.startsWith("/room/") ? decodeURIComponent(pathname.slice("/room/".length)) : null;
   // 🔦 open room tabs with something new in them glow red ⇄ green
   const glowingRooms = useGlowingRoomTabs(uid, openRooms, currentRoom);
+  useEffect(() => setRoomsGlow(glowingRooms.size > 0), [glowingRooms]);
 
   // Keep the rooms you are in but not looking at fresh (the open room page does its own).
   useEffect(() => {

@@ -12,6 +12,7 @@ export function PageShell({
   light = false,
   pale = false,
   noTopBar = false,
+  hideTopBar = false,
 }: {
   children: React.ReactNode;
   light?: boolean;
@@ -19,6 +20,8 @@ export function PageShell({
   pale?: boolean;
   /** The page has its own bar (the profile page, like the app). */
   noTopBar?: boolean;
+  /** 🌙 A Night tab page draws its own header. The bar stays mounted (it keeps open rooms alive and the swipes), only unseen. */
+  hideTopBar?: boolean;
   /** Kept for older callers; the ☰ menu replaced the phone bottom bar. */
   bottomNav?: boolean;
 }) {
@@ -38,7 +41,7 @@ export function PageShell({
     >
       <PresencePopupHost />
       {!noTopBar && (
-        <header data-topbar className="sticky top-0 z-30 border-b border-[#BFD7F2] bg-white shadow-sm">
+        <header data-topbar className={hideTopBar ? "hidden" : "sticky top-0 z-30 border-b border-[#BFD7F2] bg-white shadow-sm"}>
           <TopBar />
         </header>
       )}

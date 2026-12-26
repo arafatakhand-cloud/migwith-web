@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "./AppSession";
 import { Dashboard } from "./Dashboard";
 import { PageShell } from "./PageShell";
+import { ChatsFriendsSwitch } from "./night/parts";
 
 // Shown once per browser tab, like the app's splash when it starts.
 const SPLASH_KEY = "migwith.splashShown";
@@ -92,6 +93,8 @@ export function HomeGate() {
   if (!splashDone || loading || !user || toFeed) return <Splash />;
   return (
     <PageShell light>
+      {/* 🌙 Night design: Chats and Friends are one tab */}
+      <ChatsFriendsSwitch on="friends" />
       <Dashboard />
       <StartupPopups />
     </PageShell>

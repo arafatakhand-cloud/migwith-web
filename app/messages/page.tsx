@@ -7,6 +7,7 @@ import { useFriendRequests } from "../../lib/friends";
 import { chatHref, useUnreadBySender } from "../../lib/privateChat";
 import { PageShell } from "../_components/PageShell";
 import { PageTitle } from "../_components/LightCards";
+import { ChatsFriendsSwitch } from "../_components/night/parts";
 
 export default function MessagesPage() {
   // BUG FIX (the list showed "imran", then "No friends yet" after coming back
@@ -34,6 +35,7 @@ export default function MessagesPage() {
 
   return (
     <PageShell light>
+      <ChatsFriendsSwitch on="chats" />
       <section className="mx-auto max-w-2xl px-3 pb-8 sm:px-6">
         <PageTitle title="Messages" subtitle="Private chats" icon="✉️" />
 

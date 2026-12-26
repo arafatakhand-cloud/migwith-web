@@ -41,6 +41,15 @@ import { openDailySpin } from "./DailySpinPopup";
 
 type Me = { level: number; xp: number; coins: number; photo: string; online: boolean; presence: string };
 
+/** 🚪 Log out: stop pushes, leave the rooms, go offline, then sign out. */
+export async function logoutNow(uid: string | undefined) {
+  await detachPushForLogout();
+  if (uid) await leaveAllOpenRooms(uid);
+  await markOfflineForLogout(uid);
+  clearRememberedAmounts(); // logout resets the chosen game amounts
+  await signOut(auth);
+}
+
 export function MenuPanel() {
   const pathname = usePathname() || "/";
   const { user, username, badges } = useSession();
@@ -82,13 +91,7 @@ export function MenuPanel() {
     ["/settings", "⚙️", "Settings", 0],
   ];
 
-  const logout = async () => {
-    await detachPushForLogout();
-    if (uid) await leaveAllOpenRooms(uid);
-    await markOfflineForLogout(uid);
-    clearRememberedAmounts(); // logout resets the chosen game amounts
-    await signOut(auth);
-  };
+  const logout = () => logoutNow(uid);
   // Millions with 2 decimals (19.58M): with one, a 25K gift didn't change the number.
   const coinsText = me
     ? me.coins >= 1_000_000

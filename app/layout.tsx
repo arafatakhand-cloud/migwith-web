@@ -2,6 +2,8 @@ import DarkReadable from "./_components/DarkReadable";
 import { StaffCheckGate } from "./_components/StaffMfa";
 import WheelSideways from "./_components/WheelSideways";
 import CallHost from "./_components/CallHost";
+import { NightNav } from "./_components/night/NightNav";
+import { nightBody, nightDisplay } from "../lib/nightFonts";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./themes.css";
@@ -57,7 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning data-theme="peach_light">
+    <html lang="en" suppressHydrationWarning data-theme="peach_light" className={`${nightDisplay.variable} ${nightBody.variable}`}>
       <body className="antialiased">
         {/* 📱 Every phone shows the page the same: it is laid out 412px wide (a
             normal phone) and the phone scales that to its own screen, so a small
@@ -77,7 +79,7 @@ export default function RootLayout({
         {/* The font chosen in Settings › Appearance, applied before the page shows. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{localStorage.removeItem("migwith.font");localStorage.removeItem("migwith.uiStyle");var m=localStorage.getItem("migwith.themeMode");if(m!=="light"&&m!=="dark"&&m!=="auto")m=localStorage.getItem("migwith.theme")==="dark_night"?"dark":"auto";var q=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");if(/^\\/feed(\\/|$)/.test(location.pathname))document.documentElement.dataset.forceLight="1";var ap=function(){var x=localStorage.getItem("migwith.themeMode")||m;var d=document.documentElement.dataset.forceLight!=="1"&&(x==="dark"||(x!=="light"&&q&&q.matches));document.documentElement.dataset.theme=d?"dark_night":"peach_light";var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute("content",d?"#18191B":"#0B1A33")};ap();if(q&&q.addEventListener)q.addEventListener("change",ap)}catch(e){}`,
+            __html: `try{localStorage.removeItem("migwith.font");localStorage.removeItem("migwith.uiStyle");var m=localStorage.getItem("migwith.themeMode");if(m!=="light"&&m!=="dark"&&m!=="auto")m=localStorage.getItem("migwith.theme")==="dark_night"?"dark":"auto";var q=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");var ap=function(){var x=localStorage.getItem("migwith.themeMode")||m;var d=document.documentElement.dataset.forceLight!=="1"&&(x==="dark"||(x!=="light"&&q&&q.matches));document.documentElement.dataset.theme=d?"dark_night":"peach_light";var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute("content",d?"#18191B":"#0B1A33")};ap();if(q&&q.addEventListener)q.addEventListener("change",ap)}catch(e){}`,
           }}
         />
         <script dangerouslySetInnerHTML={{ __html: BOOT_SPLASH_SCRIPT }} />
@@ -93,6 +95,8 @@ export default function RootLayout({
           {children}
           {/* 📞 audio calls: a friend ringing, and the call screen */}
           <CallHost />
+          {/* 🌙 Night design: the bottom menu of the four tab pages */}
+          <NightNav />
         </AppSession>
         <SiteControlGate />
         {/* 🚩 the Report dialog, opened from profiles, room lines and private chats */}

@@ -1,5 +1,6 @@
 "use client";
 
+import { NightAvatar, NightIcon } from "./night/parts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { blogAgoBn, blogCall, blogError } from "../../lib/feed";
@@ -12,6 +13,7 @@ import { useFeedVideoAllowed } from "../../lib/feedVideoPerm";
 import { r2Upload } from "../../lib/r2Upload";
 import { VideoEditor } from "./VideoEditor";
 import { useBlockSets } from "../../lib/blocks";
+import { useSenderColors } from "../../lib/senderColors";
 import { openReport } from "./ReportDialog";
 import { StoryDecorEditor, StoryOverlayLayer, fxCss, type StoryOverlay } from "./StoryOverlays";
 import { StoryCreator } from "./StoryCreator";
@@ -19,8 +21,8 @@ import { StoryCreator } from "./StoryCreator";
 export type StorySong = { url: string; title: string; startSec: number };
 
 // 📸 Stories (miglife, design S4 + a Facebook-like viewer):
-//  • the row: small stacked cards showing each person's story picture / video frame /
-//    words; a pink number = stories not seen yet; seen people go to the back, greyed
+//  • the row (Night design): round pictures, a bright ring = not seen yet; seen
+//    people go to the back with a plain ring
 //  • the viewer: one bar per story at the top, hold to pause, tap left / right, swipe
 //    to the next / previous person; ⌄ = everyone's rings, ⋯ = share / mute / report /
 //    copy link (mine: edit / delete); a reply box, quick replies and reactions below
@@ -39,6 +41,8 @@ const STORY_MS = 5000;
 const storyLink = (id: string) => `${typeof window !== "undefined" ? window.location.origin : "https://web.miglife.app"}/feed?story=${encodeURIComponent(id)}`;
 
 // the picture inside a card / the strip: photo, video frame, or the words on a colour
+const RING = "conic-gradient(#FF9A3D, #3D7BFF, #8B5CFF, #FF4D7D, #FF9A3D)";
+
 function StoryThumb({ s, className = "" }: { s: Story; className?: string }) {
   const pic = s.video ? "" : s.url || s.sharedPost?.image || "";
   if (pic) {
@@ -151,6 +155,8 @@ export function StoryRow({
       return newest(b) - newest(a);
     });
   }, [stories, friends, myName, blockSets, mutes, seen, closeOk]);
+  // 📷 the profile pictures of the row
+  useSenderColors([myName, ...groups.map((g) => g.author)]);
 
   // the viewer: which person, which of their stories
   const [open, setOpen] = useState<{ g: number; i: number } | null>(null);
@@ -205,41 +211,43 @@ export function StoryRow({
   return (
     <>
       {error && <p className="mx-3.5 mb-1 text-[12.5px] text-[#B91C1C]">{error}</p>}
-      {/* 🎨 Feed 2026-11-24: soft tiles — Add Story (a dark + button), then a round picture
-          with a blue ring and a blue dot before the name for each friend's story */}
-      <div className="no-scrollbar mx-2.5 mb-2.5 flex gap-2.5 overflow-x-auto pb-1 pt-1">
-        {myUid && (
-          <>
-            <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => (onFile(e.target.files), (e.target.value = ""))} />
-            <button type="button" onClick={() => setCreating(true)} disabled={busy} className="flex h-[108px] w-[100px] shrink-0 flex-col items-center justify-center gap-2 rounded-2xl bg-[#E3E9F4] text-center transition active:scale-95 disabled:opacity-60">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0F1E3D] text-[26px] font-light leading-none text-white">{busy ? "…" : "+"}</span>
-              <span className="w-full truncate px-1 text-[13px] font-medium text-[#0B1B3F]">Add Story</span>
-            </button>
-          </>
-        )}
-        {groups.map((grp, gi) => {
-          const cover = grp.items[grp.items.length - 1];
-          const allSeen = grp.author !== myName && grp.unseen === 0;
-          const many = grp.items.length > 1;
-          return (
-            <button key={grp.author} type="button" onClick={() => openGroup(gi)} className="story-item flex h-[108px] w-[100px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#E3E9F4] text-center transition active:scale-95">
-              <span className={`relative block h-[70px] w-[70px] rounded-full border-[3px] p-[2px] ${allSeen ? "border-[#CBD5E1] opacity-75" : "border-[#2E8BFF]"}`}>
-                <span className="block h-full w-full overflow-hidden rounded-full">
-                  <StoryThumb s={cover} />
+      <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-4 pb-4" data-noswipe="">
+        {myUid &&
+          (() => {
+            const mine = groups.findIndex((g) => g.author === myName);
+            return (
+              <div className="w-[66px] shrink-0 text-center">
+                <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => (onFile(e.target.files), (e.target.value = ""))} />
+                <span className="relative mx-auto block h-16 w-16">
+                  {/* my story when there is one, else a new one */}
+                  <button type="button" data-nodark="" disabled={busy} onClick={() => (mine >= 0 ? openGroup(mine) : setCreating(true))} aria-label="Your story" className="flex h-16 w-16 items-center justify-center rounded-full" style={mine >= 0 ? { background: RING } : undefined}>
+                    <span className={`rounded-full bg-[var(--nt-night)] ${mine >= 0 ? "p-[2px]" : ""}`}>
+                      <NightAvatar name={myName || "?"} size={mine >= 0 ? 56 : 62} />
+                    </span>
+                  </button>
+                  {/* "+" = a new story */}
+                  <button type="button" data-nodark="" disabled={busy} onClick={() => setCreating(true)} aria-label="Add to your story" className="absolute -bottom-px -right-px flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--nt-night)] bg-gradient-to-br from-[#3D7BFF] to-[#8B5CFF] text-white">
+                    {busy ? "…" : <NightIcon name="plus" size={13} stroke={2.6} />}
+                  </button>
                 </span>
-                {cover.video && <span className="absolute bottom-0 right-0 rounded-full bg-black/60 px-1 text-[8.5px] font-extrabold text-white">▶</span>}
-                {many && grp.unseen > 0 && (
-                  <span className="absolute -right-1 -top-1 z-10 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#DB2777] px-1 text-[10px] font-black text-white shadow">{grp.unseen}</span>
-                )}
+                <span className="mt-[5px] block truncate text-[12px] font-medium text-[var(--nt-soft)]">Your story</span>
+              </div>
+            );
+          })()}
+        {groups.map((grp, gi) => {
+          if (grp.author === myName) return null;
+          const allSeen = grp.unseen === 0;
+          return (
+            <button key={grp.author} type="button" onClick={() => openGroup(gi)} className="story-item w-[66px] shrink-0 text-center transition active:scale-95">
+              <span data-nodark="" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full" style={{ background: allSeen ? "var(--nt-line)" : RING }}>
+                <span className="rounded-full bg-[var(--nt-night)] p-[2px]">
+                  <NightAvatar name={grp.author} size={56} />
+                </span>
               </span>
-              <span className={`flex w-full items-center justify-center gap-1 truncate px-1 text-[13px] font-medium ${allSeen ? "text-[#94A3B8]" : "text-[#0B1B3F]"}`}>
-                {!allSeen && <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#2563EB]" />}
-                <span className="truncate">{grp.author === myName ? "You" : grp.author}</span>
-              </span>
+              <span data-notranslate className={`mt-[5px] block truncate text-[12px] font-medium ${allSeen ? "text-[var(--nt-muted)]" : "text-[var(--nt-ink)]"}`}>{grp.author}</span>
             </button>
           );
         })}
-        {stories !== null && groups.length === 0 && <span className="self-center text-[12px] text-[#6B6F9A]">No stories in the last 24 hours.</span>}
       </div>
       {toast && <p className="fixed bottom-24 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[13px] text-white">{toast}</p>}
 

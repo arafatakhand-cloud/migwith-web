@@ -20,6 +20,8 @@ import { cachedPhotoOf, useSenderColors } from "../../lib/senderColors";
 import { useBadgeImages } from "../../lib/badgeImages";
 import { StoryDialog, StoryRow } from "./StoryRow";
 import { PrayerFeedCard } from "./Prayer";
+import { NightAvatar, NightChip, NightIcon, NightLogo, NightRound } from "./night/parts";
+import { NightClips } from "./night/NightClips";
 import { FeedSearch } from "./FeedSearch";
 import { STORIES_CHANGED } from "../../lib/stories";
 import { roleBadgesForDoc } from "../../lib/rooms";
@@ -40,7 +42,7 @@ import { useBlockSets } from "../../lib/blocks";
 import { useFeedVideoAllowed } from "../../lib/feedVideoPerm";
 import { PageTitle } from "./LightCards";
 import { MigLifeMark } from "./MigLifeMark";
-import { GiftBoxIcon, PostGiftBar, PostGiftSheet, PostGiversSheet } from "./FeedGift";
+import { GiftBoxIcon, PostGiftSheet, PostGiversSheet } from "./FeedGift";
 import { TranslateChip, TranslateLink, useFeedTranslateToggle, useFeedTranslation } from "./FeedTranslate";
 import {
   blogAgoBn,
@@ -97,7 +99,6 @@ function RichText({ text, className, onArt }: { text: string; className?: string
   );
 }
 // which tab bar look the Feed uses ("pills" = T2, "underline" = T1, "icons" = T3)
-const TAB_LOOK: "pills" | "underline" | "icons" | "appbar" = "appbar"; // 🎨 2026-11-24: white bar, icon over name, More menu
 // 🎨 miGlife's own cards, the app's colours
 const SYS_GRADIENT: Record<string, string> = {
   missions: "linear-gradient(135deg, #FB923C, #F97316 55%, #EC4899)",
@@ -106,36 +107,6 @@ const SYS_GRADIENT: Record<string, string> = {
   top: "linear-gradient(135deg, #FB923C, #F59E0B)",
   amal: "linear-gradient(135deg, #1E3A8A, #0E7490)",
 };
-const TAB_ICONS: Record<string, string> = { foryou: "🎯", new: "✨", popular: "🔥", explore: "🧭", friends: "👥", following: "⭐", mine: "👤" };
-// The app's Feed tabs, in the same order (the bar scrolls sideways): For You · New · Popular · Explore · Friends · Following · Mine · Saved
-const TABS: [Tab, string][] = [
-  ["foryou", "✨ For You"],
-  ["new", "New"],
-  ["popular", "Popular"],
-  ["explore", "🧭 Explore"],
-  ["friends", "Friends"],
-  ["following", "Following"],
-  ["mine", "Mine"],
-  ["saved", "🔖 Saved"],
-];
-
-// 🎨 D3: each Feed tab's colour — [fill, lip, light, light lip, ink]
-const TAB_KEYS: Record<string, [string, string, string, string, string]> = {
-  new: ["#2563EB", "#173EA8", "#DBEAFE", "#93B4F0", "#1D4ED8"],
-  popular: ["#F97316", "#C2410C", "#FFEDD5", "#F5B88A", "#C2410C"],
-  friends: ["#16A34A", "#0F7A36", "#DCFCE7", "#97DDB0", "#15803D"],
-  following: ["#7C3AED", "#5B21B6", "#EDE9FE", "#C4B2F3", "#6D28D9"],
-  mine: ["#DB2777", "#9D174D", "#FCE7F3", "#F2A7C9", "#BE185D"],
-  foryou: ["#E11D48", "#9F1239", "#FFE4E6", "#F5A3B5", "#BE123C"],
-  explore: ["#0891B2", "#0E7490", "#CFFAFE", "#8BD8E8", "#0E7490"],
-  saved: ["#D97706", "#B45309", "#FEF3C7", "#F5D27A", "#B45309"],
-};
-function tabKeyStyle(k: string, on: boolean): React.CSSProperties {
-  const [fill, lip, light, lightLip, ink] = TAB_KEYS[k] || TAB_KEYS.new;
-  return on
-    ? { background: `linear-gradient(180deg, ${fill}CC, ${fill})`, color: "#fff", boxShadow: `inset 0 2px 0 #ffffff55, 0 4px 0 ${lip}, 0 8px 12px -6px ${lip}` }
-    : { background: `linear-gradient(180deg, #fff, ${light})`, color: ink, boxShadow: `inset 0 2px 0 #fff, 0 4px 0 ${lightLip}, 0 7px 10px -6px ${lightLip}` };
-}
 
 // 🏷 R2: the role as a small round 6D badge on the picture's corner — [letter, top, bottom, lip]
 const ROLE_DOTS: Record<string, [string, string, string, string]> = {
@@ -331,21 +302,11 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
       .catch(() => setExploreRows([]));
   }, [tab, reload]);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [ind, setInd] = useState<{ left: number; width: number } | null>(null);
+  // bring the chosen chip into view sideways (never moves the page)
   useLayoutEffect(() => {
-    // the white pill follows the chosen tab, also when the window is resized
-    // (none for 🔖 Saved, which opens from the Mine card)
-    const place = () => {
-      const el = tabRefs.current[tab];
-      setInd(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
-    };
-    place();
-    // T2 pills: bring the chosen pill into view sideways (never moves the page)
     const el = tabRefs.current[tab];
     const row = el?.parentElement;
     if (el && row && row.scrollWidth > row.clientWidth) row.scrollTo({ left: Math.max(0, el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2), behavior: "smooth" });
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
   }, [tab]);
   const friendsKey = friends.join(",");
   const friendSet = useMemo(() => new Set(friends.map((n) => n.toLowerCase())), [friends]);
@@ -1141,7 +1102,7 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
   // 🫧 X2: a Mig opens in a sheet from the bottom (pull it down, ✕ or Back closes it)
   const [sheetId, setSheetId] = useState("");
   const [searching, setSearching] = useState(false); // 🔍 the search page
-  const [moreOpen, setMoreOpen] = useState(false); // ••• the More tab's list
+  const quickPhoto = useRef<HTMLInputElement>(null); // the writer card's Photo button
   const { badges } = useSession();
   // 📅 Share again: the old Mig, shared as a new one (the share sheet)
   const shareMemory = async (m: Memory) => {
@@ -1189,240 +1150,128 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
   // 👤 Mine = only my own wall and my posts (no stories, tabs or writer box)
   const mineOnly = (!author && !!user && (tab === "mine" || tab === "saved")) || (!author && !!placeView);
   return (
-    <div data-feed="" className="relative -mb-8 min-h-[calc(100dvh-60px)] overflow-hidden bg-[#EEF2F9]">
+    <div data-feed="" data-night={!author && !embedded ? "" : undefined} className={`nt relative ${!author && !embedded ? "-mb-8 min-h-dvh bg-[var(--nt-night)]" : "-mb-8 min-h-[calc(100dvh-60px)] bg-[var(--nt-night)]"}`}>
       <section className="relative mx-auto max-w-2xl pb-24">
-        {/* 🎨 Feed 2026-11-24: the bottom bar — Home · Friends · ＋ · Notifications · Profile */}
-        {!author && !embedded && user && (
-          <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-2xl items-end bg-white pb-[max(10px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-2px_8px_rgba(15,40,100,.06)]">
-            {(
-              [
-                ["Home", null, <path key="h" d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="currentColor" />],
-                ["Friends", "/friends", <g key="f" fill="currentColor"><circle cx="8" cy="8" r="3.5" /><circle cx="16.5" cy="8.5" r="3" /><path d="M1.5 20c0-4 3-6.5 6.5-6.5s6.5 2.5 6.5 6.5zM14 20c0-2.5-.8-4.5-2-5.8 1.2-.6 2.6-.9 4-.9 3.5 0 6.5 2.3 6.5 6.7z" /></g>],
-                ["+", null, null],
-                ["Notifications", "/alerts", <g key="n" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></g>],
-                ["Profile", "/profile/me", <g key="p" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.5 3.6-7 8-7s8 2.5 8 7z" /></g>],
-              ] as [string, string | null, React.ReactNode][]
-            ).map(([label, href, icon]) =>
-              label === "+" ? (
-                <button key="+" type="button" onClick={() => (window.scrollTo({ top: 0, behavior: "smooth" }), setComposing(true))} aria-label="Write a Mig" className="flex flex-1 justify-center">
-                  <span className="mb-1.5 flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#1D4ED8] text-[32px] font-light leading-none text-white shadow-[0_6px_14px_-6px_rgba(29,78,216,.7)] transition active:scale-95">+</span>
-                </button>
-              ) : href ? (
-                <Link key={label} href={href} className="relative flex flex-1 flex-col items-center gap-0.5 text-[11.5px] text-[#3B4763]">
-                  <svg viewBox="0 0 24 24" className="h-6 w-6">{icon}</svg>
-                  {label}
-                  {label === "Notifications" && badges.alerts > 0 && (
-                    <span className="absolute left-1/2 top-[-4px] ml-1 min-w-[18px] rounded-full border-2 border-white bg-[#E53935] px-1 text-center text-[10px] font-bold leading-[14px] text-white">{badges.alerts > 99 ? "99+" : badges.alerts}</span>
-                  )}
-                </Link>
-              ) : (
-                <button key={label} type="button" onClick={() => (setTagView(""), setTab("new"), window.scrollTo({ top: 0, behavior: "smooth" }))} className="flex flex-1 flex-col items-center gap-0.5 text-[11.5px] text-[#1D4ED8]">
-                  <svg viewBox="0 0 24 24" className="h-6 w-6">{icon}</svg>
-                  {label}
-                </button>
-              )
-            )}
-          </nav>
-        )}
         {author ? (
           <div className="px-3 sm:px-6">
             <PageTitle title={`${author}'s Feed`} subtitle="Every Mig by this writer" icon="📰" backHref={`/profile/${encodeURIComponent(author)}`} />
           </div>
         ) : (
-          // 🎨 design A: gradient header band
-          <div className="mb-1 flex items-center justify-between px-5 pb-2 pt-4">
+          // 🌙 Night design: logo · search · bell (a back button on My Migs / Saved / one place)
+          <div className="flex items-center gap-2 px-4 pb-3.5 pt-3">
             {mineOnly ? (
               <button
                 type="button"
                 onClick={() => (placeView ? setPlaceView("") : setTab(tab === "saved" ? "mine" : "new"))}
                 aria-label="Back to the Feed"
-                className="flex min-w-0 items-center gap-2.5 text-[#1E1B4B] transition active:scale-95"
+                className="flex min-w-0 items-center gap-3 transition active:scale-95"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFFFF] text-[18px] font-black shadow-[0_6px_14px_-8px_rgba(60,64,140,.55)]">←</span>
-                <span className="truncate text-[22px] font-black tracking-tight">{placeView ? `📍 ${placeView}` : tab === "saved" ? "🔖 Saved Migs" : "My Migs"}</span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--nt-line)] bg-[var(--nt-surface)]">
+                  <NightIcon name="back" size={20} />
+                </span>
+                <span className="nt-display truncate text-[24px] font-extrabold">{placeView || (tab === "saved" ? "Saved Migs" : "My Migs")}</span>
               </button>
             ) : (
-              <h1 className="feed-logo pl-0.5 pr-1 text-[34px] leading-[1.3]">
-                {/* 🎨 Feed 2026-11-24 (miglife "A"): handwritten Pacifico, blue → violet, soft shadow */}
-                miGlife
-              </h1>
+              <>
+                <NightLogo />
+                <span className="flex-1" />
+                <NightRound icon="search" label="Search" onClick={() => setSearching(true)} />
+                {user ? <NightRound icon="bell" label="Alerts" href="/alerts" badge={badges.alerts} /> : <NightRound icon="user" label="Log in" href="/login" />}
+              </>
             )}
-            {user && !mineOnly && (
-              <div className="flex items-center gap-2.5">
-                {/* ＋ and 🔔 live in the bottom bar; only here when that bar isn't shown (no duplicate) */}
-                {(author || embedded) && (<>
-                {/* ＋ write a Mig */}
-                <button type="button" onClick={() => setComposing(true)} aria-label="Write a Mig" title="Write a Mig" className="flex h-[38px] w-[38px] items-center justify-center rounded-full transition hover:bg-[#E3E9F4] active:scale-95">
-                  <svg viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="none" stroke="#0B1B3F" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
-                {/* 🔔 alerts, with how many are new */}
-                <Link href="/alerts" aria-label="Alerts" title="Alerts" className="relative flex h-[38px] w-[38px] items-center justify-center rounded-full transition hover:bg-[#E3E9F4] active:scale-95">
-                  <svg viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="none" stroke="#0B1B3F" strokeWidth="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
-                  {badges.alerts > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full border-2 border-white bg-[#E53935] px-1 text-center text-[10px] font-bold leading-[14px] text-white">{badges.alerts > 99 ? "99+" : badges.alerts}</span>
-                  )}
-                </Link>
-                </>)}
-                {/* 👤 my picture → my own posts (the Mine tab) */}
-                <button type="button" onClick={() => setTab("mine")} aria-label="My Migs" title="My Migs" className="relative rounded-full transition active:scale-95" style={{ boxShadow: "0 0 0 2.5px #2563EB" }}>
-                  <Avatar name={username} color={meColor} size={40} />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#22C55E]" />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {!author && !mineOnly && TAB_LOOK === "appbar" && (() => {
-          // 🎨 Feed 2026-11-24: a white bar — Home · For You · Popular · 🕌 Prayer · Explore · More;
-          // the chosen one is a blue tile. More opens Friends, Following, Mine, Saved, Search, MigClips.
-          const MAIN: [Tab, string, React.ReactNode][] = [
-            ["new", "Home", <path key="h" d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="currentColor" />],
-            ["foryou", "For You", <path key="f" d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" fill="currentColor" />],
-            ["popular", "Popular", <path key="p" d="M12 2s6 5 6 11a6 6 0 0 1-12 0c0-3 2-5 2-5s0 3 2 4c0-5 2-10 2-10z" fill="currentColor" />],
-            ["explore", "Explore", <g key="e"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M15.5 8.5 13 13l-4.5 2.5L11 11z" fill="currentColor" /></g>],
-          ];
-          const inMore = !MAIN.some(([k]) => k === tab);
-          const MORE: [string, string, () => void][] = [
-            ["👥", "Friends", () => setTab("friends")],
-            ["⭐", "Following", () => setTab("following")],
-            ["👤", "My Migs", () => setTab("mine")],
-            ["🔖", "Saved", () => setTab("saved")],
-            ["🔍", "Search", () => setSearching(true)],
-            ["🎬", "MigClips", () => setReelsStart("")],
-          ];
-          const tile = (on: boolean) => `relative flex flex-1 flex-col items-center gap-[3px] rounded-2xl py-[7px] text-[12px] transition active:scale-95 ${on ? "bg-[#1D4ED8] text-white" : "text-[#1F2A44]"}`;
-          return (
-            <div className="sticky top-0 z-30 bg-[#EEF2F9] px-2.5 pb-2 pt-1">
-              <div className="flex rounded-[22px] bg-white p-[5px] shadow-[0_2px_8px_rgba(15,40,100,.06)]">
-                {MAIN.flatMap(([k, label, icon]) => [
-                  <button
-                    key={k}
-                    ref={(el) => {
-                      tabRefs.current[k] = el;
-                    }}
-                    type="button"
-                    onClick={() => (setTagView(""), setMoreOpen(false), k === tab ? setReload((n) => n + 1) : setTab(k))}
-                    className={tile(tab === k)}
-                  >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5">{icon}</svg>
-                    {label}
-                  </button>,
-                  // 🕌 Prayer Times, between Popular and Explore (miglife 2026-12-04)
-                  ...(k === "popular"
-                    ? [
-                        <button key="prayer" type="button" onClick={() => (setMoreOpen(false), router.push("/prayer"))} className={tile(false)}>
-                          <span className="flex h-5 w-5 items-center justify-center text-[17px] leading-none">🕌</span>
-                          Prayer
-                        </button>,
-                      ]
-                    : []),
-                ])}
-                <button type="button" onClick={() => setMoreOpen((v) => !v)} className={tile(inMore)} aria-expanded={moreOpen}>
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-                  {inMore ? (TABS.find(([k]) => k === tab)?.[1] || "More").replace(/^\S+ /, "") : "More"}
-                </button>
-              </div>
-              {moreOpen && (
-                <>
-                  <span className="fixed inset-0 z-40" onClick={() => setMoreOpen(false)} />
-                  <div className="absolute right-3 top-full z-50 w-48 overflow-hidden rounded-2xl bg-white py-1 shadow-[0_12px_28px_-10px_rgba(15,40,100,.35)]">
-                    {MORE.map(([ic, label, go]) => (
-                      <button key={label} type="button" onClick={() => (setMoreOpen(false), setTagView(""), go())} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[14.5px] text-[#1F2A44] hover:bg-[#EEF2FA]">
-                        <span className="w-5 text-center">{ic}</span>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          );
-        })()}
-        {!author && !mineOnly && TAB_LOOK === "pills" && (
-          // T2 · Gradient pill: a white pill for each tab; the chosen one turns miGlife-colour
-          <div className="no-scrollbar sticky top-0 z-30 mb-2 flex gap-2 overflow-x-auto bg-[#F4F4F8] px-3.5 pb-2 pt-1">
-            {TABS.map(([k, label]) => (
-              <button
-                key={k}
-                ref={(el) => {
-                  tabRefs.current[k] = el;
-                }}
-                type="button"
-                onClick={() => (setTagView(""), k === tab ? setReload((n) => n + 1) : setTab(k))}
-                // 🎨 D3: every tab is a 6D key in its own colour; the chosen one is filled
-                className="mb-1 shrink-0 whitespace-nowrap rounded-[16px] px-4 py-2.5 text-[13.5px] font-black transition active:translate-y-[2px]"
-                style={tabKeyStyle(k, tab === k)}
-              >
-                {k === "popular" ? "🔥 " : ""}
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        {!author && !mineOnly && TAB_LOOK === "underline" && (
-          // T1 · Underline: just the words; a miGlife-colour line slides under the chosen one
-          <div className="sticky top-0 z-30 mb-2 bg-[#F4F4F8]/90 px-2 pt-1 backdrop-blur-md">
-            <div className="relative flex border-b border-[#E3E5F0]">
-              <span
-                aria-hidden
-                className="pointer-events-none absolute -bottom-px h-[3px] rounded-full bg-gradient-to-r from-[#F59E0B] via-[#EC4899] to-[#8B5CF6] transition-[left,width] duration-300 ease-out"
-                style={ind ? { left: ind.left + 8, width: Math.max(0, ind.width - 16) } : { opacity: 0 }}
-              />
-              {TABS.map(([k, label]) => (
-                <button
-                  key={k}
-                  ref={(el) => {
-                    tabRefs.current[k] = el;
-                  }}
-                  type="button"
-                  onClick={() => (setTagView(""), k === tab ? setReload((n) => n + 1) : setTab(k))}
-                  className={`relative flex-1 whitespace-nowrap px-1 pb-3 pt-2 text-[14px] font-extrabold transition-colors ${tab === k ? "text-[#1E1B4B]" : "text-[#8A8FB0]"}`}
-                >
-                  {k === "popular" && tab === k ? "🔥 " : ""}
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {!author && !mineOnly && TAB_LOOK === "icons" && (
-          // T3 · Icon tabs: a white card, an icon over each name; the chosen one glows
-          <div className="sticky top-0 z-30 mx-3.5 mb-3 mt-1 grid grid-cols-5 rounded-[22px] bg-[#FFFFFF]/95 p-1.5 shadow-[0_12px_26px_-18px_rgba(60,64,140,.6)] backdrop-blur-md">
-            <span
-              aria-hidden
-              className="pointer-events-none absolute bottom-1.5 top-1.5 rounded-[16px] bg-gradient-to-br from-[#FFF1E6] to-[#FCE7F3] transition-[left,width] duration-300 ease-out"
-              style={ind ? { left: ind.left, width: ind.width } : { opacity: 0 }}
-            />
-            {TABS.map(([k, label]) => (
-              <button
-                key={k}
-                ref={(el) => {
-                  tabRefs.current[k] = el;
-                }}
-                type="button"
-                onClick={() => (setTagView(""), k === tab ? setReload((n) => n + 1) : setTab(k))}
-                className="relative z-10 flex flex-col items-center gap-0.5 rounded-2xl py-1.5"
-              >
-                <span className={`text-[19px] leading-none transition ${tab === k ? "scale-110" : "opacity-80 grayscale-[.3]"}`}>{TAB_ICONS[k]}</span>
-                <span className={`whitespace-nowrap text-[11px] font-extrabold ${tab === k ? "text-[#DB2777]" : "text-[#8A8FB0]"}`}>{label}</span>
-              </button>
-            ))}
           </div>
         )}
 
         {/* 📸 stories, right under the tabs (miglife 2026-11-24) */}
         {!author && !mineOnly && <StoryRow myUid={user?.uid} myName={username} friends={friends} colorOf={colorOf} />}
+
+        {/* ✍️ "What's on your mind?" — the card, its four buttons open the writer at the right place */}
+        {!author && !mineOnly && (!user || !composing) && (
+          user ? (
+            <div className="mx-4 mb-1.5 rounded-3xl border border-[var(--nt-line)] bg-[var(--nt-surface)] p-[13px]">
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => setTab("mine")} aria-label="My Migs" className="shrink-0 rounded-full">
+                  <NightAvatar name={username} size={38} />
+                </button>
+                <button type="button" onClick={() => setComposing(true)} className="min-w-0 flex-1 truncate py-2 text-left text-[15px] text-[var(--nt-muted)]">
+                  {`What's on your mind, ${username}?`}
+                </button>
+              </div>
+              <input
+                ref={quickPhoto}
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                onChange={(e) => {
+                  const input = e.target;
+                  setComposing(true);
+                  // (cleared only after the upload: the file list is read while it runs)
+                  void cupload(input.files).finally(() => (input.value = ""));
+                }}
+              />
+              <div className="mt-3 flex gap-[7px]">
+                {(
+                  [
+                    ["photo", "Photo", "#2EE59D", () => quickPhoto.current?.click()],
+                    ["smile", "Feeling", "#FFC83D", () => (setComposing(true), setCmoodOpen(true))],
+                    ["poll", "Poll", "#6FA0FF", () => (setComposing(true), setCpoll((v) => v || { options: ["", ""], days: 1, multi: false }))],
+                    ["pin", "Place", "#FF4D7D", () => (setComposing(true), setCplaceOpen(true))],
+                  ] as const
+                ).map(([icon, label, tint, go]) => (
+                  <button key={label} type="button" onClick={go} className="flex h-[37px] min-w-0 flex-1 items-center justify-center gap-[5px] rounded-[13px] bg-[var(--nt-raise)] px-1 text-[13px] font-medium text-[var(--nt-soft)] transition active:scale-95">
+                    <span style={{ color: tint }}>
+                      <NightIcon name={icon} size={16} />
+                    </span>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <Link href="/login" className="mx-4 mb-1.5 block rounded-3xl border border-[var(--nt-line)] bg-[var(--nt-surface)] px-4 py-4 text-[15px] text-[var(--nt-muted)]">
+              Log in to write a Mig
+            </Link>
+          )
+        )}
+
+        {/* the lists, in the app's order; they stay on top while scrolling */}
+        {!author && !mineOnly && (
+          <div className="no-scrollbar sticky top-0 z-30 flex gap-2 overflow-x-auto bg-[var(--nt-night)] px-4 py-[9px]" data-noswipe="">
+            {(
+              [
+                ["new", "Latest"], ["following", "Following"], ["popular", "Trending"], ["explore", "Explore"], ["clips", "MigClips"],
+                ["foryou", "For you"], ["friends", "Friends"], ["mine", "My Migs"], ["saved", "Saved"], ["prayer", "Prayer times"],
+              ] as const
+            ).map(([k, label]) => (
+              <NightChip
+                key={k}
+                text={label}
+                on={tab === k}
+                chipRef={(el) => {
+                  tabRefs.current[k] = el;
+                }}
+                onClick={() => {
+                  if (k === "clips") return setReelsStart("");
+                  if (k === "prayer") return router.push("/prayer");
+                  setTagView("");
+                  if (k === tab) setReload((n) => n + 1);
+                  else setTab(k);
+                }}
+              />
+            ))}
+          </div>
+        )}
         {/* 🕌 Prayer times for my city (hidden with ✕, back in the Prayer page's ⚙) */}
-        {!author && !mineOnly && !embedded && user && <div className="px-2.5 pt-2"><PrayerFeedCard /></div>}
+        {!author && !mineOnly && !embedded && user && <div className="px-4 pb-1"><PrayerFeedCard /></div>}
         {/* #️⃣ trending hashtags (New / Popular / For You) */}
-        {!author && !mineOnly && (tab === "new" || tab === "popular" || tab === "foryou") && trending.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto px-3.5 pb-1.5 pt-0.5 [scrollbar-width:none]">
-            <span className="shrink-0 pl-1 pr-0.5 text-[12.5px] font-black text-[#6D28D9]">🔥 Trending</span>
+        {!author && !mineOnly && (tab === "popular" || tab === "explore") && trending.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto px-4 pb-2 pt-0.5 [scrollbar-width:none]" data-noswipe="">
+            <span className="shrink-0 pr-0.5 text-[13px] font-bold">🔥 Trending</span>
             {trending.map((t) => (
-              <button key={t.tag} type="button" onClick={() => setTagView(t.tag)} className="shrink-0 px-1 py-1 text-[12.5px] font-extrabold text-[#6D28D9]">
+              <button key={t.tag} type="button" onClick={() => setTagView(t.tag)} className="shrink-0 px-1 py-1 text-[13px] font-semibold text-[var(--nt-link)]">
                 #{t.tag}
-                <span className="ml-1 text-[10.5px] font-bold text-[#A78BFA]">{t.count}</span>
+                <span className="ml-1 text-[10.5px] font-medium text-[var(--nt-muted)]">{t.count}</span>
               </button>
             ))}
           </div>
@@ -2173,27 +2022,6 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
             document.body
           );
         })()}
-        {!author && !placeView && (!user || !composing) && !(user && (tab === "mine" || tab === "saved")) && (
-          user ? (
-            <button
-              type="button"
-              onClick={() => setComposing(true)}
-              className="group mx-2.5 mb-3 mt-1 flex w-[calc(100%-1.25rem)] items-center gap-3 rounded-[18px] bg-[#FFFFFF] px-4 py-3.5 text-left shadow-[0_2px_8px_rgba(15,40,100,.05)] transition duration-200 active:scale-[.99]"
-            >
-              {/* 🎨 Feed 2026-11-24: a feather, the placeholder, and › */}
-              <span className="text-[24px] leading-none">🪶</span>
-              <span className="min-w-0 flex-1 truncate text-[15px] text-[#4B5875]">{`What's on your mind, ${username}?`}</span>
-              <span className="text-[20px] leading-none text-[#1F2A44]">›</span>
-            </button>
-          ) : (
-            <Link href="/login" className="mx-2.5 mb-3 mt-1 flex items-center gap-3 rounded-[18px] bg-white px-4 py-3.5 shadow-[0_2px_8px_rgba(15,40,100,.05)]">
-              <span className="text-[24px] leading-none">🪶</span>
-              <span className="min-w-0 flex-1 truncate text-[15px] text-[#4B5875]">Log in to write a Mig</span>
-              <span className="text-[20px] leading-none text-[#1F2A44]">›</span>
-            </Link>
-          )
-        )}
-
         {/* 🧱 My wall (Mine tab): one tidy card — picture, name, my numbers, New post */}
         {!author && !placeView && tab === "mine" && user && posts && !composing && (() => {
           const since = Date.now() - 7 * 86400000;
@@ -2276,7 +2104,8 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             // ↑ new Migs: floats at the top while you read (the page never jumps by itself)
-            className="feed-pop sticky top-[76px] z-20 mx-auto mt-2 flex w-max items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#2C9BEA] to-[#1A78C8] px-4 py-2 text-[13px] font-extrabold text-white shadow-[0_3px_0_#13589A,0_6px_14px_rgba(0,0,0,.2)] transition active:translate-y-[2px] active:shadow-[0_1px_0_#13589A]"
+            data-nodark=""
+            className="feed-pop sticky top-[66px] z-20 mx-auto mt-2 flex w-max items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#3D7BFF] to-[#8B5CFF] px-4 py-2 text-[13px] font-semibold text-white shadow-[0_8px_20px_#3D7BFF55] transition active:scale-95"
           >
             {freshBy.length > 0 && (
               <span className="flex pl-1.5">
@@ -2365,16 +2194,20 @@ export function FeedList({ author = "", embedded = false }: { author?: string; e
             {user && !author && tab !== "mine" && tab !== "saved" && <p className="mt-1 text-sm">Be the first — tap “What's on your mind?”.</p>}
           </div>
         ) : (
-          <div className="space-y-6 px-3.5">
+          <div className="space-y-3.5 px-4">
             {user && !author && !placeView && (tab === "new" || tab === "foryou") && <MemoriesCard onOpen={openSheet} onShare={shareMemory} />}
             {rankFeed((shown || []).filter((p) => !hiddenIds.includes(p.id) && !blockSets.hidden.has(p.author.toLowerCase()) && !blockSets.hidden.has(String(p.sharedAuthor || "").toLowerCase())).filter((p) => (media !== "photos" || !!(p.cover || p.firstImage)) && (cat === "all" || p.category === cat)), !author && !placeView && (tab === "popular" || tab === "foryou"), friendSet, likedAuthors, tab === "foryou").map((p, i, arr) => (
               <Fragment key={p.id}>
               {seenTab && seenMs > 0 && p.createdMs <= seenMs && i > 0 && arr[i - 1].createdMs > seenMs && (
-                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-[#14B88F]">
-                  <span className="h-[2px] flex-1 rounded bg-[#BFEBDD]" />✓ You&apos;re all caught up<span className="h-[2px] flex-1 rounded bg-[#BFEBDD]" />
+                <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[var(--nt-muted)]">
+                  <span className="h-px flex-1 bg-[var(--nt-line)]" />✓ You&apos;re all caught up<span className="h-px flex-1 bg-[var(--nt-line)]" />
                 </div>
               )}
               <FeedCard key={p.id} onOpenPost={openSheet} onSysOptOut={user && p.system ? sysOptOut : undefined} onGift={user && p.authorUid !== user.uid && p.privacy !== "me" && !p.system ? () => setGiftFor(p) : undefined} onGifts={() => setGiversOf(p)} p={p} onPhoto={(i) => setPhotoView({ p, i })} onPhotoMenu={(photo) => setPhotoMenu({ p, photo })} onReels={() => setReelsStart(p.id)} following={followed.includes(p.author)} canFollow={!!user && p.author !== username} onFollow={() => toggleFollow(p.author)} why={whyFor(p)} verified={verifiedAuthors.has(p.author)} vip={vipAuthors.has(p.author)} roleBadge={authorBadge[p.author] || ""} rolePill={authorRole[p.author] || ""} roleImg={badgeImages[authorBadge[p.author] || ""] || ""} color={colorOf(p.author)} liked={liked.has(p.id)} reaction={reactOf[p.id] || (liked.has(p.id) ? "👍" : "")} onReact={(e) => react(p, e)} onLike={() => like(p)} onShare={() => setSharing(p)} onReactors={() => setReactorsOf(p)} saved={savedIds.has(p.id)} onSave={() => toggleSave(p)} onPlace={() => (setPlaceView(p.place), window.scrollTo({ top: 0 }))} onOpen={() => openSheet(p.id)} onEdit={user && p.authorUid === user.uid ? () => startEdit(p) : undefined} onDelete={user && p.authorUid === user.uid ? () => deleteMig(p) : undefined} onPrivacy={user && p.authorUid === user.uid ? (k) => setMigPrivacy(p, k) : undefined} onInsights={user && p.authorUid === user.uid ? () => setInsightsOf(p.id) : undefined} canReport={!!user && p.authorUid !== user.uid} signedIn={!!user} me={username} onRemoveMate={user && (p.mates || []).some((n) => n.toLowerCase() === username.toLowerCase()) ? () => removeMeAsMate(p) : undefined} />
+                {/* 🎬 the MigClips row after the second Mig */}
+                {i === Math.min(1, arr.length - 1) && !author && !embedded && (tab === "new" || tab === "popular" || tab === "foryou" || tab === "following") && (
+                  <NightClips onOpen={setReelsStart} hidden={blockSets.hidden} />
+                )}
               </Fragment>
             ))}
             {media === "photos" && !posts.some((p) => p.cover || p.firstImage) && (
@@ -2838,22 +2671,17 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
     // 🎨 each card carries a light colour: blue or pink, picked from the post id
     <article
       ref={cardRef}
-      className="relative overflow-hidden rounded-[20px]"
-      // 🎨 Feed 2026-11-24: a plain white card with a soft shadow
-      style={{
-        boxShadow: "0 2px 8px rgba(15,40,100,.06)",
-        background: "#FFFFFF",
-      }}
+      className="nt relative overflow-hidden rounded-3xl border border-[var(--nt-line)] bg-[var(--nt-surface)]"
     >
       {/* who wrote it */}
-      <div className="flex items-center gap-2.5 px-3.5 pb-2.5 pt-3 text-[#16264A]">
-        <Link href={`/profile/${encodeURIComponent(p.author)}`} onClick={(e) => e.stopPropagation()} className="relative flex shrink-0 rounded-full" style={{ boxShadow: "0 0 0 2.5px #fff, 0 0 0 5px #2563EB" }}>
-          <Avatar name={p.author} color={c} size={46} />
+      <div className="flex items-center gap-2.5 px-3.5 pb-2.5 pt-3 text-[var(--nt-ink)]">
+        <Link href={`/profile/${encodeURIComponent(p.author)}`} onClick={(e) => e.stopPropagation()} className="relative flex shrink-0 rounded-full">
+          <NightAvatar name={p.author} size={42} />
           {rolePill && ROLE_DOTS[rolePill] && (
             // 🏷 R2: A (Admin) · S (Staff) · M (Merchant) … on the picture's corner
             <span
               title={role}
-              className="absolute -bottom-1.5 -right-1.5 flex h-[21px] min-w-[21px] items-center justify-center rounded-full border-2 border-white px-[3px] text-[10px] font-black leading-none text-white"
+              className="absolute -bottom-1.5 -right-1.5 flex h-[21px] min-w-[21px] items-center justify-center rounded-full border-2 border-[var(--nt-surface)] px-[3px] text-[10px] font-black leading-none text-white"
               style={{ background: `linear-gradient(180deg, ${ROLE_DOTS[rolePill][1]}, ${ROLE_DOTS[rolePill][2]})`, boxShadow: `0 2px 0 ${ROLE_DOTS[rolePill][3]}` }}
             >
               {ROLE_DOTS[rolePill][0]}
@@ -2862,7 +2690,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
         </Link>
         <div className="min-w-0 flex-1 leading-tight">
           <div className="flex min-w-0 items-center gap-1">
-            <span data-notranslate className="line-clamp-2 min-w-0 break-words text-[14.5px] font-extrabold leading-tight">
+            <span data-notranslate className="line-clamp-2 min-w-0 break-words text-[16px] font-semibold leading-5">
               {p.author}
               {verified && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -2874,23 +2702,23 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
               )}
               {p.system && <SysTag />}
               {blogMood(p.mood) && (
-                <span className="font-semibold text-[#55658F]">
-                  {" "}is {blogMood(p.mood)![0]} <b className="font-extrabold text-[#16264A]">{blogMood(p.mood)![1]}</b>
+                <span className="font-semibold text-[var(--nt-soft)]">
+                  {" "}is {blogMood(p.mood)![0]} <b className="font-extrabold text-[var(--nt-ink)]">{blogMood(p.mood)![1]}</b>
                 </span>
               )}
               {p.mates?.length > 0 && (
                 // 🤝 MigMates who said yes
-                <span className="font-semibold text-[#55658F]">
+                <span className="font-semibold text-[var(--nt-soft)]">
                   {" "}— with{" "}
                   {p.mates.slice(0, 2).map((n, i) => (
                     <span key={n}>
                       {i > 0 ? (p.mates.length === 2 ? " and " : ", ") : ""}
-                      <Link href={`/profile/${encodeURIComponent(n)}`} onClick={(e) => e.stopPropagation()} className="font-extrabold text-[#16264A] hover:underline">
+                      <Link href={`/profile/${encodeURIComponent(n)}`} onClick={(e) => e.stopPropagation()} className="font-extrabold text-[var(--nt-ink)] hover:underline">
                         {n}
                       </Link>
                     </span>
                   ))}
-                  {p.mates.length > 2 && <b className="font-extrabold text-[#16264A]"> and {p.mates.length - 2} other{p.mates.length - 2 > 1 ? "s" : ""}</b>}
+                  {p.mates.length > 2 && <b className="font-extrabold text-[var(--nt-ink)]"> and {p.mates.length - 2} other{p.mates.length - 2 > 1 ? "s" : ""}</b>}
                 </span>
               )}
             </span>
@@ -2901,15 +2729,15 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
             <div className="flex items-center gap-1.5">
               <SongLine title={p.song.title} className="max-w-[230px]" />
               {pollOnly && (
-                <button type="button" onClick={(e) => (e.stopPropagation(), song.toggle())} className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F1F4FA] text-[12px]">
+                <button type="button" onClick={(e) => (e.stopPropagation(), song.toggle())} className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--nt-raise)] text-[12px]">
                   {song.playing ? "⏸" : "▶"}
                 </button>
               )}
             </div>
           )}
-          <div className="truncate text-[11.5px] font-semibold text-[#7C88A6]">
+          <div className="truncate text-[12.5px] font-medium text-[var(--nt-muted)]">
             {p.place && (
-              <button type="button" onClick={(e) => (e.stopPropagation(), onPlace())} className="mr-1 font-extrabold text-[#55658F] underline-offset-2 hover:underline">
+              <button type="button" onClick={(e) => (e.stopPropagation(), onPlace())} className="mr-1 font-extrabold text-[var(--nt-soft)] underline-offset-2 hover:underline">
                 📍 {p.place} ·
               </button>
             )}
@@ -2918,21 +2746,8 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
             {why && <span className="sr-only"> {why}</span>}
           </div>
         </div>
-        {canFollow && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onFollow();
-            }}
-            // 🎨 a 6D key: purple "+ Follow", soft grey "Following"
-            className={`mb-1 shrink-0 whitespace-nowrap rounded-[13px] px-3 py-2 text-[12.5px] font-black transition active:translate-y-[2px] ${following ? "bg-gradient-to-b from-white to-[#EEF3FB] text-[#55658F] shadow-[0_3px_0_#C9D8EA]" : "bg-gradient-to-b from-[#818CF8] to-[#6366F1] text-white shadow-[inset_0_2px_0_#ffffff55,0_4px_0_#4338CA]"}`}
-          >
-            {following ? "Following" : "+ Follow"}
-          </button>
-        )}
         {/* ⋯ my Mig: Edit · Privacy · Save · Delete — someone else's: Save · Report */}
-        {(onEdit || canReport || onRemoveMate) && (
+        {(onEdit || canReport || onRemoveMate || canFollow) && (
           <div className="relative shrink-0">
             <button
               type="button"
@@ -2945,42 +2760,47 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                 setMenuAt(window.innerHeight - r.bottom > 380 ? { right, top: r.bottom + 6 } : { right, bottom: window.innerHeight - r.top + 6 });
                 setMenu((v) => !v);
               }}
-              className="mb-1 ml-1 flex h-9 w-7 items-center justify-center rounded-full text-[20px] font-black leading-none text-[#1F2A44] transition active:scale-90"
+              className="ml-1 flex h-10 w-8 items-center justify-center rounded-full text-[var(--nt-soft)] transition active:scale-90"
             >
-              ⋮
+              <NightIcon name="moreV" size={20} />
             </button>
             {menu && typeof document !== "undefined" && createPortal(
               <>
                 <span className="fixed inset-0 z-[60]" onClick={(e) => (e.stopPropagation(), setMenu(false))} />
                 <div
                   ref={menuBoxRef}
-                  className="fixed z-[61] max-h-[80vh] w-48 overflow-y-auto rounded-2xl bg-[#FFFFFF] py-1 text-[14px] font-bold text-[#1E1B4B] shadow-[0_12px_28px_-10px_rgba(30,27,75,.45)]"
+                  className="fixed z-[61] max-h-[80vh] w-48 overflow-y-auto rounded-2xl bg-[var(--nt-surface)] py-1 text-[14px] font-bold text-[var(--nt-ink)] shadow-[0_12px_28px_-10px_rgba(30,27,75,.45)]"
                   style={menuAt}
                 >
+                  {canFollow && (
+                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onFollow())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
+                      {following ? `✓ Following ${p.author}` : `➕ Follow ${p.author}`}
+                    </button>
+                  )}
                   {onEdit && (
-                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onEdit())} className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]">
+                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onEdit())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
                       ✏️ Edit
                     </button>
                   )}
                   {onSysOptOut && p.system && (
-                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onSysOptOut())} className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]">
+                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onSysOptOut())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
                       🙈 Don&apos;t mention me in System posts
                     </button>
                   )}
                   {onInsights && (
-                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onInsights())} className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]">
+                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onInsights())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
                       📊 Insights
                     </button>
                   )}
                   {onPrivacy && !p.sharedId && (
-                    <div className="border-y border-[#F0F1F7] py-1">
+                    <div className="border-y border-[var(--nt-line)] py-1">
                       <div className="px-4 pb-0.5 pt-1 text-[10.5px] font-black uppercase tracking-wider text-[#8B5CFF]">Who can see it</div>
                       {BLOG_PRIVACY.map(([k, icon, label]) => (
                         <button
                           key={k || "all"}
                           type="button"
                           onClick={(e) => (e.stopPropagation(), setMenu(false), p.privacy !== k && onPrivacy(k))}
-                          className={`flex w-full items-center justify-between px-4 py-2 text-left text-[13.5px] hover:bg-[#F4F6FD] ${p.privacy === k ? "text-[#6366F1]" : ""}`}
+                          className={`flex w-full items-center justify-between px-4 py-2 text-left text-[13.5px] hover:bg-[var(--nt-raise)] ${p.privacy === k ? "text-[#6366F1]" : ""}`}
                         >
                           <span>
                             {icon} {label}
@@ -2991,15 +2811,15 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                     </div>
                   )}
                   {onRemoveMate && (
-                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onRemoveMate())} className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]">
+                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onRemoveMate())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
                       🤝 Remove me from MigMates
                     </button>
                   )}
-                  <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onSave())} className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]">
+                  <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), onSave())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
                     {saved ? "🔖 Unsave" : "🔖 Save"}
                   </button>
                   {hasWords && (
-                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), trToggle.toggle())} className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]">
+                    <button type="button" onClick={(e) => (e.stopPropagation(), setMenu(false), trToggle.toggle())} className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]">
                       {trToggle.on ? "🌐 See original" : trToggle.busy ? "🌐 Translating…" : "🌐 Translate"}
                     </button>
                   )}
@@ -3007,7 +2827,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                     <button
                       type="button"
                       onClick={(e) => (e.stopPropagation(), setMenu(false), openReport({ kind: "blog_post", targetUsername: p.author, messageId: p.id, preview: p.title }))}
-                      className="block w-full px-4 py-2.5 text-left hover:bg-[#F4F6FD]"
+                      className="block w-full px-4 py-2.5 text-left hover:bg-[var(--nt-raise)]"
                     >
                       🚩 Report
                     </button>
@@ -3031,7 +2851,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
       )}
       {/* the words of a photo / video Mig, above it */}
       {media && text && (
-        <p onClick={open} className="cursor-pointer px-4 pb-2.5 text-[14.5px] leading-snug text-[#1E2A44]">
+        <p onClick={open} className="cursor-pointer px-4 pb-2.5 text-[14.5px] leading-snug text-[var(--nt-ink)]">
           <RichText text={text} />
         </p>
       )}
@@ -3043,7 +2863,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
         </div>
       )}
       {/* the picture / video, the Text Art, or the words */}
-      {!p.sys && (<div onClick={tapCard} className={`relative cursor-pointer select-none ${media || (!plain && !pollOnly) ? "mx-2.5 overflow-hidden rounded-[18px]" : ""}`}>
+      {!p.sys && (<div onClick={tapCard} className={`relative cursor-pointer select-none ${media || (!plain && !pollOnly) ? "mx-3.5 overflow-hidden rounded-[18px]" : ""}`}>
         {p.video && onReels ? (
           // 🎬 tap ▶ → Reels, starting with this video
           <button
@@ -3136,7 +2956,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
           // 📊 a poll: the question, then the answers, right on the white card
           <div className="px-4 pb-1 text-left">
             {text && (
-              <p className="mb-1 whitespace-pre-line break-words text-[16px] font-extrabold leading-snug text-[#16264A]">
+              <p className="mb-1 whitespace-pre-line break-words text-[16px] font-extrabold leading-snug text-[var(--nt-ink)]">
                 📊 <RichText text={text} />
               </p>
             )}
@@ -3166,11 +2986,11 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                   })}
                 </div>
               ) : (
-              <p className={`whitespace-pre-line break-words leading-[1.5] ${long ? "text-[15px] font-medium" : "text-[18px] font-bold"}`} style={{ color: sysKind ? "#ffffff" : "#16264A" }}>
+              <p className={`whitespace-pre-line break-words leading-[1.5] ${long ? "text-[15px] font-medium" : "text-[18px] font-bold"}`} style={{ color: sysKind ? "#ffffff" : "var(--nt-ink)" }}>
                 <RichText text={long ? fullText : text} />
               </p>
               )}
-              {long && !more && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-white" />}
+              {long && !more && <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-[var(--nt-surface)]" />}
             </div>
             {long && (
               <button
@@ -3238,52 +3058,39 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
       )}
       {/* a shared Mig (photo / plain) shows what it shares under it */}
       {p.sharedId && (media || plain || pollOnly) && (
-        <button type="button" onClick={() => router.push(`/feed/${p.sharedId}`)} className="mx-3 mt-2.5 block w-[calc(100%-1.5rem)] rounded-2xl border border-[#E6EAF2] bg-[#F7F9FC] p-2.5 text-left">
-          <span className="block text-[11.5px] font-bold text-[#7C88A6]">↗ {p.sharedAuthor}</span>
-          <span className="mt-0.5 line-clamp-2 block text-[13px] font-bold text-[#16264A]">{p.sharedTitle}</span>
+        <button type="button" onClick={() => router.push(`/feed/${p.sharedId}`)} className="mx-3 mt-2.5 block w-[calc(100%-1.5rem)] rounded-2xl border border-[var(--nt-line)] bg-[var(--nt-raise)] p-2.5 text-left">
+          <span className="block text-[11.5px] font-bold text-[var(--nt-muted)]">↗ {p.sharedAuthor}</span>
+          <span className="mt-0.5 line-clamp-2 block text-[13px] font-bold text-[var(--nt-ink)]">{p.sharedTitle}</span>
         </button>
       )}
 
-      {/* 🎁 14 gifts · Nila, Tania … (tap: 🏆 Top Gifters) */}
-      {onGifts && <PostGiftBar p={p} onOpen={onGifts} />}
-      {/* the reactions people used, then the buttons — on the white card */}
-      {/* 😍😂👍 anima, vip and 46 others ·········· 👁 120 */}
-      <div className="flex items-center gap-2 px-4 pt-2.5 text-[12.5px] font-semibold text-[#5B6B8C]">
-        {p.likes > 0 ? (
-          <button type="button" onClick={onReactors} className="min-w-0 flex-1 truncate text-left">
-            <span className="mr-1 tracking-[-2px]">{topReacts || "👍"}</span> {reactLine(p, me)}
-          </button>
-        ) : (
-          <span className="flex-1" />
+      {/* 🌙 ♥ · 💬 · 🎁 with their numbers, share and save on the right */}
+      <div onClick={(e) => e.stopPropagation()}>
+        {pick && (
+          // 😀 the six reactions: tap one (tap the same again to take it back)
+          <div className="ml-3 mt-2 flex w-fit gap-1 rounded-full border border-[var(--nt-line)] bg-[var(--nt-raise)] px-2 py-1">
+            {["👍", "❤️", "😂", "😮", "😢", "😡"].map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => {
+                  setPick(false);
+                  setFly({ e, k: Date.now() });
+                  onReact(e);
+                }}
+                className={`flex h-[38px] w-[38px] items-center justify-center rounded-full text-[22px] transition hover:scale-125 ${reaction === e ? "bg-[var(--nt-line)]" : ""}`}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
         )}
-        <span className="shrink-0 text-[11.5px] font-bold text-[#8A8FB0]">👁 {blogShort(p.views)}</span>
-      </div>
-      <div className="px-3 pb-3.5 pt-2 text-[#16264A]" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+        <div className="flex items-center px-1.5 pt-[5px] text-[14.5px] font-semibold text-[var(--nt-soft)]">
+          <div className="relative">
             {fly && (
-              <span key={fly.k} className="feed-fly pointer-events-none absolute bottom-12 left-3 z-30 text-[24px]">
+              <span key={fly.k} className="feed-fly pointer-events-none absolute bottom-10 left-2 z-30 text-[24px]">
                 {fly.e}
               </span>
-            )}
-            {pick && (
-              // 😀 the six reactions: tap one (tap the same again to take it back)
-              <div className="absolute bottom-12 left-0 z-20 flex gap-1 rounded-full bg-[#FFFFFF] px-2 py-1 shadow-[0_8px_20px_-6px_rgba(16,63,145,.45)]">
-                {["👍", "❤️", "😂", "😮", "😢", "😡"].map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    onClick={() => {
-                      setPick(false);
-                      setFly({ e, k: Date.now() });
-                      onReact(e);
-                    }}
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-[20px] transition hover:-translate-y-0.5 hover:scale-125 ${reaction === e ? "bg-[#E6F0FF]" : ""}`}
-                  >
-                    {e}
-                  </button>
-                ))}
-              </div>
             )}
             <button
               type="button"
@@ -3303,7 +3110,7 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                 setPick(true);
               }}
               aria-label={liked ? "Unlike" : "Like"}
-              className={`relative flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#EEF2FA] text-[14px] font-semibold transition active:scale-[.98] ${liked ? "text-[#1D4ED8]" : "text-[#1F2A44]"}`}
+              className={`relative flex h-[42px] items-center gap-[7px] rounded-full px-[9px] transition active:scale-[.97] ${liked ? "text-[#FF4D7D]" : ""}`}
             >
               {burst > 0 &&
                 ["❤️", "💖", "✨", "💕"].map((h, i) => (
@@ -3311,29 +3118,56 @@ function FeedCard({ onGift, onGifts, p, onPhoto, onPhotoMenu, onReels, color, li
                     {h}
                   </span>
                 ))}
-              <span key={burst} className={`flex items-center gap-1.5 ${burst > 0 ? "feed-pop" : ""}`}>
-                {liked ? reaction || "👍" : "👍"} {p.likes > 0 ? blogShort(p.likes) : "Like"}
+              <span key={burst} className={`flex items-center gap-[7px] ${burst > 0 ? "feed-pop" : ""}`}>
+                {liked && reaction && reaction !== "👍" && reaction !== "❤️" ? <span className="text-[18px] leading-none">{reaction}</span> : <NightIcon name="heart" size={21} fill={liked} />}
+                {p.likes > 0 && blogShort(p.likes)}
               </span>
             </button>
           </div>
-          {/* 🎨 K1·M3: 💬 blue and ↗ purple 6D buttons next to the pink ❤️ */}
-          <button type="button" onClick={open} aria-label="Comments" className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#EEF2FA] text-[14px] font-semibold text-[#1F2A44] transition active:scale-[.98]">
-            💬 {blogShort(p.comments)}
+          <button type="button" onClick={open} aria-label="Comments" className="flex h-[42px] items-center gap-[7px] rounded-full px-[9px]">
+            <NightIcon name="chat" size={20} />
+            {p.comments > 0 && blogShort(p.comments)}
           </button>
+          {/* 🎁 the box = send a gift (not on my own Mig) · the number = who gave */}
+          {(onGift || p.gifts > 0) && (
+            <span className="flex items-center text-[#FF7A1A]">
+              <button type="button" onClick={onGift || onGifts} aria-label="Send a gift" className="flex h-[42px] items-center pl-[9px] pr-0.5">
+                <NightIcon name="gift" size={20} />
+              </button>
+              {p.gifts > 0 && (
+                <button type="button" onClick={onGifts} aria-label="Who sent gifts" className="h-[42px] px-[7px]">
+                  {blogShort(p.gifts)}
+                </button>
+              )}
+            </span>
+          )}
+          <span className="flex-1" />
           {/* 🔒 a 👥 / 🔒 post can't be shared */}
           {!p.privacy && (
-            <button type="button" onClick={onShare} aria-label="Share" className="flex h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-[#EEF2FA] text-[14px] font-semibold text-[#1F2A44] transition active:scale-[.98]">
-              ↗ Share
+            <button type="button" onClick={onShare} aria-label="Share" className="flex h-[42px] w-[42px] items-center justify-center rounded-full">
+              <NightIcon name="share" size={20} />
             </button>
           )}
-          {/* 🎁 a gift to the writer (not on my own Mig) */}
-          {onGift && (
-            <button type="button" onClick={onGift} aria-label="Send a gift" className="flex h-10 flex-1 items-center justify-center gap-1 rounded-[13px] bg-gradient-to-b from-[#FFF8E1] to-[#FFE7A8] text-[13.5px] font-black text-[#9A6B00] shadow-[0_3px_0_#E8C66A] transition active:translate-y-[2px] active:shadow-[0_1px_0_#E8C66A]">
-              <GiftBoxIcon /> Gift
-            </button>
-          )}
-          {/* 🔖 Save lives in the ⋯ menu now */}
+          <button type="button" onClick={onSave} aria-label={saved ? "Unsave" : "Save"} className={`flex h-[42px] w-[42px] items-center justify-center rounded-full ${saved ? "text-[#FFC83D]" : ""}`}>
+            <NightIcon name="bookmark" size={20} fill={saved} />
+          </button>
         </div>
+      </div>
+      {/* "Liked by anima, vip and 46 others" ·········· 120 views */}
+      <div className="flex items-center gap-2 px-[15px] pb-[13px] pt-px">
+        {p.likes > 0 ? (
+          <button type="button" onClick={(e) => (e.stopPropagation(), onReactors())} className="flex min-w-0 flex-1 items-center text-left text-[13px] font-medium text-[var(--nt-soft)]">
+            {(p.reactNames || []).slice(0, Math.min(2, p.likes)).map((n, i) => (
+              <span key={n} className={`rounded-full ring-[1.5px] ring-[var(--nt-surface)] ${i ? "-ml-2" : ""}`}>
+                <NightAvatar name={n} size={23} />
+              </span>
+            ))}
+            <span className={`min-w-0 truncate ${(p.reactNames || []).length ? "ml-1.5" : ""}`}>Liked by {reactLine(p, me)}</span>
+          </button>
+        ) : (
+          <span className="flex-1" />
+        )}
+        {p.views > 0 && <span className="shrink-0 text-[12px] text-[var(--nt-muted)]">{blogShort(p.views)} views</span>}
       </div>
 
       {viewing && pic && (

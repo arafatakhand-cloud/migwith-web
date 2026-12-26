@@ -10,7 +10,7 @@ import { StartupPopups } from "../_components/StartupPopups";
 // 📰 Feed is the first tab (before Lobby) and where the site opens.
 export default function FeedPage() {
   return (
-    <PageShell light>
+    <PageShell light hideTopBar>
       <Suspense>
         <FeedAuthor />
       </Suspense>
