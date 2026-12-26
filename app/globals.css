@@ -2031,5 +2031,6 @@ html.has-night-nav [data-swipe-body] { padding-bottom: 92px; }
 .nt-auth { background: radial-gradient(circle min(105vw, 640px) at 50% -2%, var(--nt-glow-top), transparent), radial-gradient(circle min(75vw, 460px) at 102% 98%, var(--nt-glow-warm), transparent), var(--nt-night); }
 .nt-field { border-radius: 20px; border: 1px solid var(--nt-line); background: var(--nt-field); transition: border-color .15s, box-shadow .15s; }
 .nt-field:focus-within { border-color: #3D7BFF; box-shadow: 0 0 0 3px rgba(61,123,255,.22); }
+html[data-theme="dark_night"] .nt-field input[type="date"], html[data-theme="dark_night"] .nt-field select { color-scheme: dark; }
 .nt-field.bad { border-color: var(--nt-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-error) 22%, transparent); }
 .nt-field input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--nt-field) inset; -webkit-text-fill-color: var(--nt-ink); caret-color: var(--nt-ink); }
