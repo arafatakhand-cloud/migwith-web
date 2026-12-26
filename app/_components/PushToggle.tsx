@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { pushStatus, turnPushOff, turnPushOn, type PushStatus } from "../../lib/push";
+import { NightIcon, NIGHT_PRIMARY, NIGHT_SECONDARY } from "./night/parts";
 
 /* "Notifications on this device" card (Alerts page). */
 export function PushToggle() {
@@ -30,35 +31,28 @@ export function PushToggle() {
   };
 
   return (
-    <div className="mt-3 rounded-2xl bg-white p-4 text-[#0B2A5B] shadow-sm">
+    <div className="mt-3 rounded-[22px] border border-[var(--nt-line)] bg-[var(--nt-surface)] p-3.5 text-[var(--nt-ink)]">
       <div className="flex items-center gap-3">
-        <span className="text-2xl">{status === "on" ? "🔔" : "🔕"}</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--nt-raise)]">
+          <NightIcon name={status === "on" ? "bell" : "bellOff"} size={20} />
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold">
-            {status === "on" ? "Notifications are on" : "Get notifications on this device"}
-          </p>
-          <p className="text-xs text-[#5B6B8C]">
+          <p className="text-[14.5px] font-semibold">{status === "on" ? "Notifications are on" : "Get notifications on this device"}</p>
+          <p className="text-[12.5px] leading-4 text-[var(--nt-muted)]">
             {status === "ios-install"
-              ? "On iPhone, first add MIGlife to your Home Screen (Share → Add to Home Screen), then open it from there."
+              ? "On iPhone, first add miGlife to your Home Screen (Share → Add to Home Screen), then open it from there."
               : status === "blocked"
                 ? "Notifications are blocked. Allow them for this site in your browser settings."
-                : "Messages, gifts, friend requests and invites — even when MIGlife is closed."}
+                : "Messages, gifts, friend requests and invites — even when miGlife is closed."}
           </p>
         </div>
         {(status === "on" || status === "off") && (
-          <button
-            type="button"
-            onClick={toggle}
-            disabled={busy}
-            className={`shrink-0 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50 ${
-              status === "on" ? "border border-[#D5E3F5] text-[#5B6B8C]" : "bg-[#2F80ED] text-white"
-            }`}
-          >
+          <button type="button" onClick={toggle} disabled={busy} className={`${status === "on" ? NIGHT_SECONDARY : NIGHT_PRIMARY} h-9 px-4 text-[13.5px]`}>
             {busy ? "Please wait…" : status === "on" ? "Turn off" : "Turn on"}
           </button>
         )}
       </div>
-      {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+      {error && <p className="mt-2 text-[12.5px] text-[var(--nt-error)]">{error}</p>}
     </div>
   );
 }
