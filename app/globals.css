@@ -2036,5 +2036,8 @@ html[data-theme="dark_night"] .nt-field input[type="date"], html[data-theme="dar
 .nt-tile { background: color-mix(in srgb, var(--tint) 12%, transparent); color: color-mix(in srgb, var(--tint), black 12%); }
 html[data-theme="dark_night"] .nt-tile { background: color-mix(in srgb, var(--tint) 22%, transparent); color: color-mix(in srgb, var(--tint), white 42%); }
 html[data-theme="dark_night"] .nt select { color-scheme: dark; }
+/* 🌙 Leaderboard: the violet light behind the first three */
+.nt-board { background: radial-gradient(circle min(78vw, 406px) at 50% 300px, rgba(139,92,255,.38), rgba(139,92,255,.13) 35%, transparent), var(--nt-night); }
+html[data-theme="dark_night"] .nt-board { background: radial-gradient(circle min(78vw, 406px) at 50% 300px, rgba(139,92,255,.55), rgba(139,92,255,.19) 35%, transparent), var(--nt-night); }
 .nt-field.bad { border-color: var(--nt-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-error) 22%, transparent); }
 .nt-field input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--nt-field) inset; -webkit-text-fill-color: var(--nt-ink); caret-color: var(--nt-ink); }
