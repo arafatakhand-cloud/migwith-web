@@ -2014,12 +2014,12 @@ html[data-theme="dark_night"] [data-wishes] .wish-cell { border-color: #2B3446; 
 :root {
   --nt-night: #F5F3FB; --nt-surface: #FFFFFF; --nt-raise: #EEEAFB; --nt-line: #E4DFF4;
   --nt-ink: #17133A; --nt-soft: #4F4977; --nt-muted: #6E6794; --nt-link: #2C5FD6;
-  --nt-chip-on: #17133A; --nt-chip-text: #FFFFFF; --nt-error: #D02947; --nt-green: #0E8F63; --nt-rose: #D02947;
+  --nt-chip-on: #17133A; --nt-chip-text: #FFFFFF; --nt-error: #D02947; --nt-green: #0E8F63; --nt-rose: #D02947; --nt-field: #FFFFFF; --nt-glow-top: rgba(205,187,255,.6); --nt-glow-warm: rgba(255,199,163,.5);
 }
 html[data-theme="dark_night"] {
   --nt-night: #0F0C26; --nt-surface: #17133A; --nt-raise: #221C4E; --nt-line: #302A60;
   --nt-ink: #F5F3FF; --nt-soft: #BDB7E0; --nt-muted: #9790C4; --nt-link: #8FB1FF;
-  --nt-chip-on: #F5F3FF; --nt-chip-text: #17133A; --nt-error: #FF6B81; --nt-green: #55E0A8; --nt-rose: #FF8FAE;
+  --nt-chip-on: #F5F3FF; --nt-chip-text: #17133A; --nt-error: #FF6B81; --nt-green: #55E0A8; --nt-rose: #FF8FAE; --nt-field: #221C4E; --nt-glow-top: rgba(74,50,184,.62); --nt-glow-warm: rgba(154,63,18,.42);
 }
 .nt { font-family: var(--font-nt-body), system-ui, sans-serif; color: var(--nt-ink); }
 .nt-display { font-family: var(--font-nt-display), var(--font-nt-body), system-ui, sans-serif; letter-spacing: -0.02em; }
@@ -2027,3 +2027,9 @@ html[data-theme="dark_night"] {
 main[data-shell]:has([data-night]), html[data-theme] main[data-shell]:has([data-night]) { background: var(--nt-night) !important; }
 /* room at the end of a tab page, so its last row is not under the bottom menu */
 html.has-night-nav [data-swipe-body] { padding-bottom: 92px; }
+/* 🌙 Log in / Create ID: the soft light and the fields */
+.nt-auth { background: radial-gradient(circle min(105vw, 640px) at 50% -2%, var(--nt-glow-top), transparent), radial-gradient(circle min(75vw, 460px) at 102% 98%, var(--nt-glow-warm), transparent), var(--nt-night); }
+.nt-field { border-radius: 20px; border: 1px solid var(--nt-line); background: var(--nt-field); transition: border-color .15s, box-shadow .15s; }
+.nt-field:focus-within { border-color: #3D7BFF; box-shadow: 0 0 0 3px rgba(61,123,255,.22); }
+.nt-field.bad { border-color: var(--nt-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-error) 22%, transparent); }
+.nt-field input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--nt-field) inset; -webkit-text-fill-color: var(--nt-ink); caret-color: var(--nt-ink); }

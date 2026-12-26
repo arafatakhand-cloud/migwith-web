@@ -12,13 +12,13 @@ import { CountryPickerDialog } from "../_components/CountryPicker";
 import { isMainFounderName } from "../../lib/founder";
 import { migAliasEmail } from "../../lib/migAlias";
 import { useSession } from "../_components/AppSession";
-import { BackPill } from "../_components/BackButton";
-import { useIsClassic } from "../../lib/uiStyle";
+import { NightIcon, NightLogo, NightRound, NIGHT_PRIMARY, NIGHT_SECONDARY } from "../_components/night/parts";
+import { AuthField, AuthNote, AuthPage, EyeButton, NightMascot } from "../_components/night/Auth";
+import { WalletSheet } from "../_components/night/WalletParts";
 import { passwordProblem } from "../../lib/password";
 
-// Create ID, the same flow (and the same redesigned look) as the app's
-// RegisterPage — 👤 Account → 🪪 Profile → ✉️ Verify: fill in the form, get a
-// 6-character code by email (sendEmailVerificationCode), enter it
+// Create ID, the same flow (and the same look) as the app's Night create page:
+// fill in one page, get a 6-character code by email (sendEmailVerificationCode), enter it
 // (verifyEmailVerificationCode), then createNormalUserId makes the account
 // and we sign straight in. Open only while the founder has "Other Users ID
 // Creation" switched on (app_settings/id_creation); the server checks again.
@@ -30,42 +30,8 @@ const createId = httpsCallable<Record<string, unknown>, { username?: string }>(f
 const setSecurityPin = httpsCallable(functions, "setSecurityPin");
 
 const GENDERS = ["Male", "Female", "Other"];
-// Register page colour: its own dark look in Modern, a light look in 📟 Classic
-// (white page, navy text, orange buttons, blue accents) — see .classic-light.
-// Set by RegisterPage on every render (the server always draws Modern first).
-let classicRender = false;
-const rc = (dark: string, classic: string) => (classicRender ? classic : dark);
-const goldC = () => rc("#FFC84A", "#F07A00");
-const goldButton = () => rc("linear-gradient(90deg, #FFD86B, #F5B533, #E09A1E)", "linear-gradient(90deg, #FF9D2E, #F07A00, #E06A00)");
-const fieldBox =
-  "flex items-center gap-2 rounded-2xl border border-[#2E3A58] bg-[#141C33] px-3 focus-within:border-[#FFC84A] focus-within:bg-[#18223D]";
-const fieldInput = "min-w-0 flex-1 bg-transparent py-3.5 text-[15px] text-white outline-none placeholder:text-[#66718C] disabled:opacity-60";
-const fieldLabel = "mb-1 block pl-1 text-[11px] font-bold tracking-[1.2px] text-[#9EA9C0]";
-
-function Field({ icon, label, right, children }: { icon: string; label: string; right?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div>
-      <span className={fieldLabel}>{label}</span>
-      <div className={fieldBox}>
-        <span className="pl-1 text-[17px]">{icon}</span>
-        {children}
-        {right}
-      </div>
-    </div>
-  );
-}
-
-// Password strength, like the app: 4 bars.
-function strengthOf(pw: string): [number, string, string] {
-  const n = [pw.length >= 6, pw.length >= 10, /\d/.test(pw) && /[A-Za-z]/.test(pw), /[^A-Za-z0-9]/.test(pw) || /[A-Z]/.test(pw)].filter(Boolean).length;
-  if (n <= 1) return [n, "Weak", "#FF6B6B"];
-  if (n === 2) return [n, "Okay", "#FFB84A"];
-  if (n === 3) return [n, "Good", "#8BE36B"];
-  return [n, "Strong", "#52E38A"];
-}
 
 export default function RegisterPage() {
-  classicRender = useIsClassic();
   const router = useRouter();
   const { username } = useSession();
   const isFounder = isMainFounderName(username);
@@ -78,10 +44,13 @@ export default function RegisterPage() {
   const [gender, setGender] = useState("");
   const [country, setCountry] = useState("");
   const [referral, setReferral] = useState("");
-  const [terms, setTerms] = useState(false);
   const [code, setCode] = useState("");
-  // 1 Account · 2 Profile · 3 Verify
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  // the email code, in a sheet over the page
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [sentTo, setSentTo] = useState({ email: "", at: 0 });
+  // the field that is wrong ("" = the message goes above the button)
+  const [errorAt, setErrorAt] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
   const [resendWait, setResendWait] = useState(0);
@@ -111,9 +80,9 @@ export default function RegisterPage() {
     try {
       await sendCode({ email: cleanEmail, migId: migId.trim() });
       setCode("");
-      setStep(3);
+      setCodeOpen(true);
+      setSentTo({ email: cleanEmail, at: Date.now() });
       setResendWait(60);
-      setInfo("A 6-character verification code was sent to your email.");
     } catch (e: any) {
       setError(e?.message || "Could not send verification code.");
     } finally {
@@ -158,38 +127,42 @@ export default function RegisterPage() {
   }, [cleanId, idOk]);
   const liveId = idState && idState.id === cleanId.toLowerCase() ? idState : null;
 
-  // Step 1 → 2: MIG ID and password.
-  const nextFromStep1 = async () => {
+  const fail = (at: string, text: string) => {
+    setErrorAt(at);
+    setError(text);
+    if (at) window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const typed = () => {
     setError("");
-    if (!isFounder && !enabled) return setError("ID creation is currently disabled by the founder.");
-    if (!idOk)
-      return setError(`MIG ID must be ${minLen}-${maxLen} characters and start with a small English letter (a-z). Allowed: a-z, 0-9, . _ -`);
-    const pwErr = passwordProblem(password);
-    if (pwErr) return setError(pwErr);
-    if (password !== confirm) return setError("Passwords do not match.");
-    if (liveId?.s === "taken") return setError("This MIG ID is already taken. Please choose another.");
-    // 🆔 ask the server right away whether this MIG ID is free (before the email step)
+    setErrorAt("");
+  };
+
+  // one page: check everything, then the code is sent
+  const submit = async () => {
     if (busy) return;
+    typed();
+    if (!isFounder && !enabled) return fail("", "ID creation is currently disabled by the founder.");
+    if (!idOk) return fail("id", `${minLen}-${maxLen} characters: a-z 0-9 . _ - and a letter first.`);
+    if (liveId?.s === "taken") return fail("id", "This miG ID is already taken. Please choose another.");
+    const pwErr = passwordProblem(password);
+    if (pwErr) return fail("pass", pwErr);
+    if (password !== confirm) return fail("pass2", confirm ? "Passwords do not match." : "Type the password again.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return fail("email", "Please enter a valid email.");
+    if (!GENDERS.includes(gender)) return fail("gender", "Please select your gender.");
+    if (!country) return fail("country", "Please select your country.");
+    // a code is already in this inbox and still good (they last 10 minutes)
+    if (sentTo.email === cleanEmail && Date.now() - sentTo.at < 9 * 60_000) return setCodeOpen(true);
+    // 🆔 is the miG ID free? (before the email is sent)
     setBusy("checking");
     try {
       await checkId({ migId: cleanId });
     } catch (e: any) {
       // an older server without this check: carry on, the next steps check again
-      if (e?.code !== "functions/not-found") return setError(e?.message || "Could not check the MIG ID. Please try again.");
-    } finally {
-      setBusy("");
+      if (e?.code !== "functions/not-found") {
+        setBusy("");
+        return fail("id", e?.message || "Could not check the MIG ID. Please try again.");
+      }
     }
-    setStep(2);
-  };
-
-  // Step 2 → 3: profile, then the code is sent.
-  const submitForm = () => {
-    setError("");
-    if (!isFounder && !enabled) return setError("ID creation is currently disabled by the founder.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return setError("Please enter a valid email.");
-    if (!GENDERS.includes(gender)) return setError("Please select Male, Female or Other.");
-    if (!country) return setError("Please select your country.");
-    if (!terms) return setError("You must be 18 or older and agree to the Terms & Privacy.");
     send();
   };
 
@@ -205,6 +178,7 @@ export default function RegisterPage() {
       setBusy("");
       return setError(e?.message || "Invalid or expired verification code.");
     }
+    typed();
     setInfo("✓ Email verified. Creating your MIG ID...");
     setBusy("creating");
     const id = migId.trim();
@@ -218,6 +192,7 @@ export default function RegisterPage() {
         gender,
         country,
         referralCode: referral.trim(),
+        // the line under the button says so: tapping Create agrees to it
         termsAccepted: true,
         verificationCode: c,
         // 📵 the server allows at most 3 new IDs a day per browser / network
@@ -242,376 +217,276 @@ export default function RegisterPage() {
     }
   };
 
-  const shell = (children: React.ReactNode) => (
-    <main className="classic-light relative min-h-screen overflow-hidden bg-gradient-to-b from-[#060914] via-[#0E1530] to-[#1B0F2E] px-[18px] py-3 text-white">
-      {/* soft glows, like the app */}
-      <span className="classic-hide pointer-events-none absolute -right-[110px] -top-[90px] h-[340px] w-[340px] rounded-full bg-[radial-gradient(circle,rgba(156,91,255,.27),transparent_70%)]" />
-      <span className="classic-hide pointer-events-none absolute -bottom-[80px] -left-[100px] h-[300px] w-[300px] rounded-full bg-[radial-gradient(circle,rgba(255,200,74,.19),transparent_70%)]" />
-      <div className="relative mx-auto w-full max-w-md">{children}</div>
-    </main>
-  );
-  const goldBtn = (label: React.ReactNode, onClick: () => void, enabledBtn: boolean) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!enabledBtn}
-      className={`h-14 w-full rounded-[18px] text-base font-extrabold tracking-[0.5px] shadow-[0_6px_18px_rgba(255,200,74,.35)] disabled:text-[#9EA9C0] disabled:shadow-none ${classicRender ? "text-white" : "text-black"}`}
-      style={{ background: enabledBtn || busy ? goldButton() : rc("#3A4360", "#C9D2DE") }}
-    >
-      {label}
-    </button>
-  );
+  const off = !!busy;
+  const ci = countryInfoFor(country);
+  const busyLabel = busy === "checking" ? "Checking miG ID…" : busy === "sending" ? "Sending code…" : busy === "verifying" ? "Verifying…" : "Creating your ID…";
+  const bad = (at: string) => !!error && errorAt === at;
 
-  if (enabled === null) return shell(<p className="pt-24 text-center text-sm text-[#9EA9C0]">Loading…</p>);
-
-  if (!isFounder && !enabled) {
-    return shell(
-      <div
-        className="mt-24 rounded-[28px] bg-[#111833]/90 p-[26px] text-center"
-        style={classicRender ? { background: "#FFFFFF", border: "1px solid #C9D2DE" } : { border: "1.5px solid transparent", background: "linear-gradient(rgba(17,24,51,.92), rgba(17,24,51,.92)) padding-box, linear-gradient(135deg, #FFC84A, #9C5BFF) border-box" }}
-      >
-        <div className="text-[44px]">🔒</div>
-        <p className="mt-3 text-[21px] font-extrabold text-[#FFD66B]">ID CREATION IS OFF</p>
-        <p className="mt-2 text-[13px] text-[#B8C1D3]">New IDs can&apos;t be created right now. Please try again later.</p>
-        <Link href="/login" className={`mt-[18px] inline-block rounded-[18px] px-[26px] py-[13px] font-extrabold ${classicRender ? "text-white" : "text-black"}`} style={{ background: goldButton() }}>
-          BACK TO LOGIN
-        </Link>
-      </div>
+  if (enabled === null || (!isFounder && !enabled)) {
+    return (
+      <AuthPage>
+        <div className="mx-auto flex min-h-dvh max-w-[460px] flex-col items-center justify-center px-7 text-center">
+          {enabled === null ? (
+            <p className="text-[15px] text-[var(--nt-muted)]">Loading…</p>
+          ) : (
+            <>
+              <NightMascot color={1} mood={2} width={92} />
+              <p className="nt-display mt-5 text-[26px] font-extrabold">New IDs are closed</p>
+              <p className="mt-2 text-[15px] text-[var(--nt-soft)]">New IDs can&apos;t be created right now. Please try again later.</p>
+            </>
+          )}
+          <Link href="/login" className={`${NIGHT_SECONDARY} mt-6 h-12 px-7 text-[15px]`}>
+            Back to log in
+          </Link>
+        </div>
+      </AuthPage>
     );
   }
 
-  const off = !!busy;
-  const ci = countryInfoFor(country);
-  const [pwN, pwLabel, pwColor] = strengthOf(password);
-  const busyLabel = busy === "checking" ? "Checking MIG ID…" : busy === "sending" ? "Sending code…" : busy === "verifying" ? "Verifying…" : "Creating your ID…";
-  const back = () => {
-    if (off) return;
-    setError("");
-    setInfo("");
-    if (step > 1) setStep((s) => (s - 1) as 1 | 2 | 3);
-    else router.push("/login");
-  };
+  const same = !!confirm && confirmOk;
+  const differs = !!confirm && !confirmOk && confirm.length >= password.length;
+  const mark = (ok: boolean) => <NightIcon name={ok ? "check" : "close"} size={ok ? 20 : 18} className={ok ? "text-[var(--nt-green)]" : "text-[var(--nt-error)]"} />;
 
-  return shell(
-    <div className="space-y-3.5">
+  return (
+    // 🌙 the app's Night create page (NightCreate.kt): one page, then the email code
+    <>
+      <AuthPage>
+        <div className="mx-auto flex w-full max-w-[460px] flex-col items-center px-[18px] pb-5 pt-3">
+          <div className="relative flex w-full justify-center">
+            <div className="absolute left-0 top-0">
+              <NightRound icon="back" label="Back" onClick={() => !off && router.push("/login")} />
+            </div>
+            <div className="pt-3.5">
+              <NightLogo w={104} />
+            </div>
+          </div>
+          <p className="nt-display mt-4 text-[30px] font-extrabold leading-[34px]">Join miGlife</p>
+          <p className="mb-4 mt-1 text-[15px] text-[var(--nt-soft)]">One page, less than a minute.</p>
+
+          <form
+            className="w-full space-y-2.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            {/* ---- miG ID */}
+            <AuthField
+              icon="at"
+              bad={bad("id") || liveId?.s === "taken" || liveId?.s === "bad"}
+              value={migId}
+              onChange={(e) => {
+                setMigId(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, maxLen));
+                typed();
+              }}
+              placeholder="miG ID"
+              autoComplete="username"
+              autoCapitalize="none"
+              disabled={off}
+              trailing={liveId?.s === "free" ? mark(true) : liveId?.s === "taken" || liveId?.s === "bad" ? mark(false) : liveId?.s === "checking" ? <span className="text-[13px] text-[var(--nt-muted)]">…</span> : null}
+            />
+            {bad("id") ? (
+              <AuthNote tone="bad">{error}</AuthNote>
+            ) : liveId?.s === "free" ? (
+              <AuthNote tone="ok">{cleanId} is free</AuthNote>
+            ) : liveId?.s === "taken" ? (
+              <AuthNote tone="bad">{cleanId} is already taken. Please choose another.</AuthNote>
+            ) : liveId?.s === "bad" ? (
+              <AuthNote tone="bad">{liveId.msg || "This miG ID can't be used."}</AuthNote>
+            ) : migId && !idOk ? (
+              <AuthNote>{`${minLen}-${maxLen} characters: a-z 0-9 . _ - and a letter first.`}</AuthNote>
+            ) : null}
+            {/* ---- password, twice */}
+            <AuthField
+              icon="lock"
+              bad={bad("pass")}
+              type={showPw ? "text" : "password"}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value.slice(0, 64));
+                typed();
+              }}
+              placeholder="Password (8+, letters and numbers)"
+              autoComplete="new-password"
+              disabled={off}
+              trailing={<EyeButton shown={showPw} onClick={() => setShowPw((v) => !v)} />}
+            />
+            {bad("pass") && <AuthNote tone="bad">{error}</AuthNote>}
+            <AuthField
+              icon="lock"
+              bad={bad("pass2") || differs}
+              type={showPw ? "text" : "password"}
+              value={confirm}
+              onChange={(e) => {
+                setConfirm(e.target.value.slice(0, 64));
+                typed();
+              }}
+              placeholder="Password again"
+              autoComplete="new-password"
+              disabled={off}
+              trailing={same ? mark(true) : differs ? mark(false) : null}
+            />
+            {bad("pass2") ? <AuthNote tone="bad">{error}</AuthNote> : differs ? <AuthNote tone="bad">Passwords do not match.</AuthNote> : null}
+            {/* ---- email */}
+            <AuthField
+              icon="mail"
+              bad={bad("email")}
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value.trim().slice(0, 120));
+                typed();
+              }}
+              placeholder="Email"
+              autoComplete="email"
+              disabled={off}
+            />
+            {bad("email") && <AuthNote tone="bad">{error}</AuthNote>}
+            {/* ---- gender */}
+            <div className={`nt-field flex h-14 gap-1 p-1 ${bad("gender") ? "bad" : ""}`}>
+              {GENDERS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  disabled={off}
+                  aria-pressed={gender === g}
+                  onClick={() => {
+                    setGender(g);
+                    typed();
+                  }}
+                  className={`flex-1 rounded-2xl text-[15.5px] ${gender === g ? "bg-gradient-to-r from-[#3D7BFF] to-[#8B5CFF] font-semibold text-white" : "font-medium text-[var(--nt-soft)]"}`}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+            {bad("gender") && <AuthNote tone="bad">{error}</AuthNote>}
+            {/* ---- country */}
+            <button type="button" disabled={off} onClick={() => setCountryOpen(true)} className={`nt-field flex h-14 w-full items-center gap-3 px-4 text-left ${bad("country") ? "bad" : ""}`}>
+              {ci ? <span className="text-[18px] leading-none">{countryFlag(ci.iso)}</span> : <NightIcon name="globe" size={20} className="text-[var(--nt-muted)]" />}
+              <span className={`min-w-0 flex-1 truncate text-[16.5px] ${country ? "font-medium" : "text-[var(--nt-muted)]"}`}>{country || "Country"}</span>
+              <NightIcon name="down" size={18} className="text-[var(--nt-muted)]" />
+            </button>
+            {bad("country") && <AuthNote tone="bad">{error}</AuthNote>}
+            {/* ---- invite code, only for who has one */}
+            {inviteOpen ? (
+              <AuthField
+                icon="userTag"
+                value={referral}
+                onChange={(e) => {
+                  setReferral(e.target.value.trim().slice(0, 40));
+                  typed();
+                }}
+                placeholder="Invite code"
+                disabled={off}
+              />
+            ) : (
+              <button type="button" onClick={() => setInviteOpen(true)} className="flex items-center gap-1.5 px-2 py-2 text-[15px] font-semibold text-[var(--nt-link)]">
+                <NightIcon name="plus" size={17} />I have an invite code
+              </button>
+            )}
+            <button type="submit" hidden aria-hidden tabIndex={-1} />
+          </form>
+
+          {error && !errorAt && !codeOpen && <p className="w-full px-2 py-1 text-[14px] font-medium text-[var(--nt-error)]">{error}</p>}
+          {info && !error && !codeOpen && <p className="w-full px-2 py-1 text-[14px] font-medium text-[var(--nt-green)]">{info}</p>}
+          <button type="button" disabled={off} onClick={submit} className={`${NIGHT_PRIMARY} mt-2 h-[54px] w-full text-[17px]`}>
+            {busy ? busyLabel : "Create my ID"}
+          </button>
+
+          <p className="mt-3.5 text-center text-[13.5px] text-[var(--nt-soft)]">
+            By tapping Create you say you are 18 or older
+            <br />
+            and agree to the{" "}
+            <a href="/terms" target="_blank" rel="noreferrer" className="font-semibold text-[var(--nt-link)]">
+              Terms
+            </a>{" "}
+            and{" "}
+            <a href="/privacy" target="_blank" rel="noreferrer" className="font-semibold text-[var(--nt-link)]">
+              Privacy Policy
+            </a>
+          </p>
+          <Link href="/login" className="mt-1 px-3.5 py-2.5 text-[15px] text-[var(--nt-soft)]">
+            Already have an ID? <span className="font-bold text-[var(--nt-ink)]">Log in</span>
+          </Link>
+        </div>
+      </AuthPage>
+
       {countryOpen && (
         <CountryPickerDialog
           selected={country}
           onPick={(n) => {
             setCountry(n);
             setCountryOpen(false);
-            setError("");
+            typed();
           }}
           onClose={() => setCountryOpen(false)}
         />
       )}
-      <BackPill variant="dark" label="Back" disabled={off} onClick={back} />
 
-      {/* header: logo + title */}
-      <div className="flex flex-col items-center text-center">
-        <div className="rounded-full bg-gradient-to-br from-[#FFC84A] to-[#9C5BFF] p-[3px] shadow-[0_0_24px_rgba(255,200,74,.45)]">
-          <div className="flex h-[78px] w-[78px] items-center justify-center rounded-full bg-[#0E1530]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon-192.png" alt="miGlife" className="h-[60px] w-[60px] rounded-full" />
-          </div>
-        </div>
-        <p className="mt-3 text-[28px] font-extrabold text-[#FFD66B]">Create your ID</p>
-        <p className="text-[13px] text-[#B8C1D3]">
-          {step === 1 ? "Pick your MIG ID and a password" : step === 2 ? "A little about you" : "Check your email"}
-        </p>
-      </div>
-
-      {/* glass card */}
-      <div
-        className="space-y-[13px] rounded-[30px] p-[18px] shadow-[0_10px_40px_rgba(156,91,255,.3)]"
-        style={
-          classicRender
-            ? { background: "#FFFFFF", border: "1.2px solid #C9D2DE" }
-            : {
-                border: "1.2px solid transparent",
-                background:
-                  "linear-gradient(180deg, rgba(20,28,54,.95), rgba(13,19,40,.95)) padding-box, linear-gradient(135deg, rgba(255,200,74,.67), rgba(156,91,255,.4), rgba(255,255,255,.13)) border-box",
-              }
-        }
-      >
-        {/* steps: progress bar + labels */}
-        <div>
-          <div className="flex gap-1.5">
-            {[0, 1, 2].map((i) => (
+      {/* a tap outside does nothing: the code may still be on its way */}
+      {codeOpen && (
+        <WalletSheet
+          title="Check your email"
+          sub={`We sent a 6-character code to ${cleanEmail}`}
+          onAway={() => {}}
+          onClose={() => {
+            if (off) return;
+            typed();
+            setCodeOpen(false);
+          }}
+        >
+          <label className="relative flex gap-2">
+            <input
+              autoFocus
+              value={code}
+              onChange={(e) => {
+                if (off) return;
+                setCode(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6));
+                typed();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && code.length === 6 && !off) verifyAndCreate();
+              }}
+              aria-label="6-character code"
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              className="absolute inset-0 h-full w-full cursor-text opacity-0"
+            />
+            {[0, 1, 2, 3, 4, 5].map((i) => (
               <span
                 key={i}
-                className="h-[5px] flex-1 rounded-full"
-                style={{ background: step > i ? `linear-gradient(90deg, ${goldC()}, ${rc("#FF9BD2", "#FFB46B")})` : rc("#26314D", "#E3E8EE") }}
-              />
-            ))}
-          </div>
-          <div className="mt-2 flex">
-            {["👤 Account", "🪪 Profile", "✉️ Verify"].map((l, i) => (
-              <span
-                key={l}
-                className={`flex-1 text-center text-[11px] ${step === i + 1 ? "font-bold" : "font-medium"}`}
-                style={{ color: step === i + 1 ? goldC() : step > i + 1 ? "#52E38A" : rc("#7D88A3", "#8A97A8") }}
-              >
-                {step > i + 1 ? "✓ " : ""}
-                {l}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {step === 1 && (
-          <>
-            <div>
-              <Field
-                icon="🆔"
-                label={`MIG ID (${minLen}-${maxLen} CHARACTERS)`}
-                right={
-                  cleanId && (
-                    <span className="pr-1 text-base">
-                      {!idOk || liveId?.s === "taken" || liveId?.s === "bad" ? "⚠️" : liveId?.s === "free" ? "✅" : liveId?.s === "checking" ? "⏳" : "✅"}
-                    </span>
-                  )
-                }
-              >
-                <input
-                  value={migId}
-                  onChange={(e) => {
-                    setMigId(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, maxLen));
-                    setError("");
-                  }}
-                  placeholder="Letters, numbers, . _ -"
-                  autoComplete="username"
-                  disabled={off}
-                  className={fieldInput}
-                />
-              </Field>
-              <p className="mt-1 flex items-center gap-2 pl-3 text-[11px] text-[#7D88A3]">
-                <span>
-                  {cleanId.length} / {maxLen}
-                </span>
-                {liveId?.s === "checking" && <span className="font-bold text-[#9EA9C0]">Checking…</span>}
-                {liveId?.s === "free" && <span className="font-bold text-[#6BF0A0]">✓ {cleanId.toLowerCase()} is available</span>}
-                {liveId?.s === "taken" && <span className="font-bold text-[#FF9A9A]">✗ {cleanId.toLowerCase()} is already taken — choose another</span>}
-                {liveId?.s === "bad" && <span className="font-bold text-[#FF9A9A]">✗ {liveId.msg || "This MIG ID can't be used"}</span>}
-              </p>
-            </div>
-            <Field
-              icon="🔑"
-              label="PASSWORD (AT LEAST 8, LETTERS + NUMBERS)"
-              right={
-                <button type="button" onClick={() => setShowPw((v) => !v)} aria-label="Show password" className="rounded-full p-2 text-lg">
-                  {showPw ? "🙈" : "👁"}
-                </button>
-              }
-            >
-              <input
-                type={showPw ? "text" : "password"}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value.slice(0, 64));
-                  setError("");
-                }}
-                autoComplete="new-password"
-                disabled={off}
-                className={fieldInput}
-              />
-            </Field>
-            {password && (
-              <div className="flex items-center gap-2.5">
-                <div className="flex flex-1 gap-1">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} className="h-1 flex-1 rounded-full" style={{ background: i < pwN ? pwColor : rc("#26314D", "#E3E8EE") }} />
-                  ))}
-                </div>
-                <span className="text-[11px] font-bold" style={{ color: pwColor }}>
-                  {pwLabel}
-                </span>
-              </div>
-            )}
-            <Field icon="🔒" label="CONFIRM PASSWORD" right={confirm && <span className="pr-1 text-base">{confirmOk ? "✅" : "❌"}</span>}>
-              <input
-                type={showPw ? "text" : "password"}
-                value={confirm}
-                onChange={(e) => {
-                  setConfirm(e.target.value.slice(0, 64));
-                  setError("");
-                }}
-                autoComplete="new-password"
-                disabled={off}
-                className={fieldInput}
-              />
-            </Field>
-          </>
-        )}
-
-        {step === 2 && (
-          <>
-            <Field icon="📧" label="EMAIL (A CODE WILL BE SENT HERE)">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value.trim().slice(0, 120));
-                  setError("");
-                }}
-                placeholder="you@example.com"
-                autoComplete="email"
-                disabled={off}
-                className={fieldInput}
-              />
-            </Field>
-            <div>
-              <span className={fieldLabel}>GENDER</span>
-              <div className="grid grid-cols-3 gap-2.5">
-                {(
-                  [
-                    ["Male", "👨"],
-                    ["Female", "👩"],
-                    ["Other", "🧑"],
-                  ] as const
-                ).map(([g, icon]) => {
-                  const sel = gender === g;
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      disabled={off}
-                      onClick={() => {
-                        setGender(g);
-                        setError("");
-                      }}
-                      className={`flex flex-col items-center rounded-2xl border-[1.3px] py-3 ${
-                        sel ? "border-[#FFC84A] bg-gradient-to-b from-[#FFC84A]/30 to-[#9C5BFF]/[0.13]" : "border-[#2E3A58] bg-[#141C33]"
-                      }`}
-                    >
-                      <span className="text-2xl">{icon}</span>
-                      <span className={`mt-1 text-[13px] ${sel ? "font-bold text-[#FFC84A]" : "font-medium text-[#D6DCE8]"}`}>{g}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <span className={fieldLabel}>COUNTRY</span>
-              <button
-                type="button"
-                disabled={off}
-                onClick={() => setCountryOpen(true)}
-                className={`flex w-full items-center gap-3 rounded-2xl border bg-[#141C33] px-3.5 py-[15px] text-left ${
-                  country ? "border-[#FFC84A]" : "border-[#2E3A58]"
+                className={`nt-display flex h-[54px] min-w-0 flex-1 items-center justify-center rounded-2xl border bg-[var(--nt-raise)] text-[22px] font-bold ${
+                  error ? "border-2 border-[var(--nt-error)]" : i === code.length ? "border-2 border-[#8B5CFF]" : "border-[var(--nt-line)]"
                 }`}
               >
-                <span className="text-[22px] leading-none">{ci ? countryFlag(ci.iso) : "🌍"}</span>
-                <span className={`min-w-0 flex-1 truncate text-[15px] ${country ? "font-semibold text-white" : "text-[#66718C]"}`}>
-                  {country || "Select your country"}
-                </span>
-                <span className="text-lg text-[#FFC84A]">▾</span>
-              </button>
-            </div>
-            <Field icon="🎟️" label="REFERRAL / INVITE CODE (OPTIONAL)">
-              <input
-                value={referral}
-                onChange={(e) => {
-                  setReferral(e.target.value.trim().slice(0, 40));
-                  setError("");
-                }}
-                disabled={off}
-                className={fieldInput}
-              />
-            </Field>
-            <label className="flex cursor-pointer items-center gap-2.5 rounded-[14px] bg-white/[0.08] px-3 py-2.5 text-xs text-[#D6DCE8]">
-              <input
-                type="checkbox"
-                checked={terms}
-                onChange={(e) => {
-                  setTerms(e.target.checked);
-                  setError("");
-                }}
-                disabled={off}
-                className="h-5 w-5 shrink-0 accent-[#FFC84A]"
-              />
-              <span>
-                I am 18 or older and agree to the{" "}
-                <a href="/terms" target="_blank" rel="noreferrer" className="font-bold text-[#FFC84A] underline" onClick={(e) => e.stopPropagation()}>
-                  Terms &amp; Community Rules
-                </a>{" "}
-                and{" "}
-                <a href="/privacy" target="_blank" rel="noreferrer" className="font-bold text-[#FFC84A] underline" onClick={(e) => e.stopPropagation()}>
-                  Privacy Policy
-                </a>
-                .
+                {code[i] || ""}
               </span>
-            </label>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
-            <div className="mx-auto flex h-[72px] w-[72px] items-center justify-center rounded-full bg-gradient-to-br from-[#FFC84A]/30 to-[#9C5BFF]/30 text-[34px]">
-              ✉️
-            </div>
-            <p className="text-center text-[13px] text-[#B8C1D3]">Enter the 6-character code we sent to</p>
-            <p className="break-all text-center text-[15px] font-bold text-[#FFC84A]">{cleanEmail}</p>
-            <div>
-              <span className={fieldLabel}>VERIFICATION CODE</span>
-              <input
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6));
-                  setError("");
-                }}
-                placeholder="e.g. A576D4"
-                aria-label="6-character code"
-                disabled={off}
-                className="w-full rounded-2xl border border-[#2E3A58] bg-[#141C33] px-3 py-3 text-center text-2xl font-extrabold tracking-[8px] text-white outline-none placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[#66718C] focus:border-[#FFC84A]"
-              />
-            </div>
-            <div className="flex justify-between">
-              <button
-                type="button"
-                disabled={off}
-                onClick={() => {
-                  setError("");
-                  setInfo("");
-                  setStep(2);
-                }}
-                className="px-2 py-2 text-sm font-semibold text-[#FFC84A] disabled:opacity-50"
-              >
-                ✎ Change email
-              </button>
-              <button
-                type="button"
-                disabled={off || resendWait > 0}
-                onClick={send}
-                className={`px-2 py-2 text-sm font-semibold ${resendWait > 0 ? "text-[#7D88A3]" : "text-[#FFC84A]"}`}
-              >
-                {resendWait > 0 ? `Resend in ${resendWait}s` : "↻ Resend code"}
-              </button>
-            </div>
-          </>
-        )}
-
-        {error && (
-          <p className="rounded-[14px] border border-[#FF6B6B]/50 bg-[#FF6B6B]/15 p-3 text-[13px] font-bold text-[#FF9A9A]">⚠️ {error}</p>
-        )}
-        {info && !error && (
-          <p className="rounded-[14px] border border-[#52E38A]/40 bg-[#52E38A]/[0.13] p-3 text-[13px] font-bold text-[#6BF0A0]">{info}</p>
-        )}
-
-        {goldBtn(
-          busy ? busyLabel : step === 1 ? "NEXT  ➜" : step === 2 ? "SEND CODE  ➜" : "VERIFY & CREATE ID  ✨",
-          step === 1 ? nextFromStep1 : step === 2 ? submitForm : verifyAndCreate,
-          !off && (step !== 3 || code.length === 6)
-        )}
-
-        {step === 1 && (
-          <Link href="/login" className="block py-1 text-center text-sm">
-            <span className="text-[#9EA9C0]">Already have an account? </span>
-            <span className="font-bold text-[#FFC84A]">Sign In</span>
-          </Link>
-        )}
-      </div>
-    </div>
+            ))}
+          </label>
+          <p className={`px-1 pt-2.5 text-[13.5px] font-medium ${error ? "text-[var(--nt-error)]" : "text-[var(--nt-muted)]"}`}>{error || info || "It can take a minute. Look in Spam too."}</p>
+          <div className="flex justify-between pb-2.5 pt-1.5 text-[15px] font-semibold">
+            <button
+              type="button"
+              disabled={off}
+              onClick={() => {
+                typed();
+                setCodeOpen(false);
+              }}
+              className="px-1 py-2 text-[var(--nt-link)]"
+            >
+              Change email
+            </button>
+            <button type="button" disabled={off || resendWait > 0} onClick={send} className={`px-1 py-2 ${resendWait > 0 ? "text-[var(--nt-muted)]" : "text-[var(--nt-link)]"}`}>
+              {resendWait > 0 ? `Send again in ${resendWait}s` : "Send again"}
+            </button>
+          </div>
+          <button type="button" disabled={off || code.length !== 6} onClick={verifyAndCreate} className={`${NIGHT_PRIMARY} mb-1 h-[52px] w-full text-[16px]`}>
+            {busy ? busyLabel : "Create my ID"}
+          </button>
+        </WalletSheet>
+      )}
+    </>
   );
 }
 
