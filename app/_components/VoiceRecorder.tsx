@@ -1,6 +1,7 @@
 "use client";
 
 import { BAR_BTN, MIC_BG, MIC_REC_BG, MicGlyph, SEND_VOICE_BG, SendGlyph } from "./ChatBar";
+import { NightIcon } from "./night/parts";
 import { useEffect, useRef, useState } from "react";
 
 // 🎤 Voice message recorder: tap to record up to 60 s (same as the app),
@@ -29,8 +30,8 @@ export function VoiceRecorder({
   size,
 }: {
   disabled: boolean;
-  /** Bigger buttons and bar: "md" for the room bar, "lg" for private chat. */
-  size?: "md" | "lg";
+  /** Bigger buttons and bar: "md" for the room bar, "night" inside the private chat box. */
+  size?: "md" | "night";
   /** True while recording or while a clip waits, so the parent hides the text box. */
   onActive?: (active: boolean) => void;
   onSend: (audio: Blob, seconds: number) => Promise<void>;
@@ -156,13 +157,50 @@ export function VoiceRecorder({
     }
   };
 
-  const btn =
-    size === "lg"
-      ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-      : size === "md"
-        ? "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full"
-        : BAR_BTN;
-  const barH = size === "lg" ? "h-11" : size === "md" ? "h-[40px]" : "h-9";
+  // 🌙 inside the Night message box: the bar first, its button on the right
+  if (size === "night") {
+    const round = "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full disabled:opacity-40";
+    if (state === "idle")
+      return (
+        <button type="button" onClick={onTap} disabled={disabled} aria-label="Record a voice message" title="Record a voice message" className={`${round} text-[var(--nt-soft)]`}>
+          <NightIcon name="mic" size={21} />
+        </button>
+      );
+    if (state === "recording")
+      return (
+        <>
+          <div className="flex h-[38px] min-w-0 flex-1 items-center gap-[9px] pl-4 pr-2">
+            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[var(--nt-error)]" />
+            <span className={`text-[14.5px] font-semibold ${seconds >= MAX_VOICE_MS / 1000 - 10 ? "text-[#FF7A1A]" : "text-[var(--nt-ink)]"}`}>
+              {clock(seconds)} / {clock(MAX_VOICE_MS / 1000)}
+            </span>
+            <span className="ml-auto truncate text-[12.5px] text-[var(--nt-muted)]">Tap to stop</span>
+          </div>
+          <button type="button" onClick={onTap} aria-label="Stop recording" title="Stop recording" className={`${round} bg-[var(--nt-error)]`}>
+            <span className="block h-3 w-3 rounded-[3px] bg-white" />
+          </button>
+        </>
+      );
+    return (
+      <>
+        <button type="button" onClick={reset} disabled={state === "sending"} aria-label="Cancel recording" className={`${round} text-[var(--nt-error)]`}>
+          <NightIcon name="trash" size={19} />
+        </button>
+        <div className="flex h-[38px] min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
+          {[...WAVE, ...WAVE].map((h, i) => (
+            <span key={i} className="w-[2.5px] shrink-0 rounded-sm bg-[var(--nt-link)]" style={{ height: `${h * 20}px` }} />
+          ))}
+        </div>
+        <span className="pr-2.5 text-[13px] font-semibold text-[var(--nt-soft)]">{seconds}s</span>
+        <button type="button" onClick={send} disabled={state === "sending"} aria-label="Send voice message" className={`${round} bg-gradient-to-br from-[#3D7BFF] to-[#8B5CFF] text-white`}>
+          {state === "sending" ? "…" : <NightIcon name="send" size={18} />}
+        </button>
+      </>
+    );
+  }
+
+  const btn = size === "md" ? "flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full" : BAR_BTN;
+  const barH = size === "md" ? "h-[40px]" : "h-9";
 
   const mic = (
     <button

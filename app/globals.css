@@ -2039,5 +2039,12 @@ html[data-theme="dark_night"] .nt select { color-scheme: dark; }
 /* 🌙 Leaderboard: the violet light behind the first three */
 .nt-board { background: radial-gradient(circle min(78vw, 406px) at 50% 300px, rgba(139,92,255,.38), rgba(139,92,255,.13) 35%, transparent), var(--nt-night); }
 html[data-theme="dark_night"] .nt-board { background: radial-gradient(circle min(78vw, 406px) at 50% 300px, rgba(139,92,255,.55), rgba(139,92,255,.19) 35%, transparent), var(--nt-night); }
+/* 🌙 Private chat: a soft blue and violet glow behind the messages */
+.nt-talk { background: radial-gradient(circle min(95vw, 520px) at 0% 22%, rgba(61,123,255,.10), transparent), radial-gradient(circle min(95vw, 520px) at 100% 75%, rgba(139,92,255,.10), transparent), var(--nt-night); }
+html[data-theme="dark_night"] .nt-talk { background: radial-gradient(circle min(95vw, 520px) at 0% 22%, rgba(61,123,255,.16), transparent), radial-gradient(circle min(95vw, 520px) at 100% 75%, rgba(139,92,255,.16), transparent), var(--nt-night); }
+.nt .emote-editor:empty::before { color: var(--nt-muted); }
+html.chat-page:has(.h-screen-minus-bar[data-night]), html.chat-page:has(.h-screen-minus-bar[data-night]) body { background: var(--nt-night) !important; }
+.nt-dot { width: 7px; height: 7px; border-radius: 9999px; background: var(--nt-muted); animation: nt-dot .45s ease-in-out infinite alternate; }
+@keyframes nt-dot { to { transform: translateY(-5px); } }
 .nt-field.bad { border-color: var(--nt-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nt-error) 22%, transparent); }
 .nt-field input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--nt-field) inset; -webkit-text-fill-color: var(--nt-ink); caret-color: var(--nt-ink); }

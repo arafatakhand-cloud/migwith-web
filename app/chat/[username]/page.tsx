@@ -10,6 +10,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteDoc,
   doc,
   limit,
   onSnapshot,
@@ -35,16 +36,15 @@ import { storageSafeSegment, uploadChatImage } from "../../../lib/imageUpload";
 import type { PickedSticker } from "../../../lib/stickers";
 import { GiftPanel, loadGiftCatalog, type Gift } from "../../_components/GiftPanel";
 import { previousPath } from "../../../lib/navHistory";
-import { BackButton } from "../../_components/BackButton";
 import { addOpenChat, removeOpenChat } from "../../../lib/openChats";
-import { useDarkTheme } from "../../_components/SideMenuQ";
 import { ReactionShakeEmoji } from "../../_components/ReactionShakeEmoji";
 import { chatPx, useChatTextSize } from "../../../lib/chatTextSize";
-import { useIsClassic } from "../../../lib/uiStyle";
 import { GiftImg } from "../../_components/GiftImg";
 import { openReport } from "../../_components/ReportDialog";
 import { VoiceRecorder } from "../../_components/VoiceRecorder";
-import { PHOTO_BG, PhotoGlyph, SEND_BG, SendGlyph } from "../../_components/ChatBar";
+import { NightAvatar, NightIcon, NightRound, NIGHT_PRIMARY, NIGHT_SECONDARY } from "../../_components/night/parts";
+import type { NightIconName } from "../../../lib/nightIcons";
+import { useSenderColors } from "../../../lib/senderColors";
 import { saveBlockedNames, watchBlockedBy, watchBlockedNames } from "../../../lib/blocks";
 import { ZoomImageViewer } from "../../_components/ImageViewer";
 import { StickerImg } from "../../_components/StickerImg";
@@ -52,10 +52,10 @@ import { PhotoEditor } from "../../_components/PhotoEditor";
 import { MediaChooser } from "../../_components/MediaChooser";
 import { MORE_REACTIONS, QUICK_REACTIONS } from "../../../lib/reactions";
 
-// 1:1 chat, like the app's PrivateChatPage: bubbles (mine blue, theirs
-// white), tap a message to reply, long-press for reactions, ⋮ menu with
-// Send File / Send Gift / Clear Chat / View Profile / Send Credit / Block /
-// Report / Close Chat, and 🎤 voice messages.
+// 🌙 1:1 chat, like the app's MaPrivateChatPage (Night design): mine blue-violet,
+// theirs a plain card, tap a message to reply, long-press for reactions, the ＋
+// menu (photo, file, gift, credit, profile, clear, block, report, close) and
+// voice messages.
 
 type PrivateMessage = {
   id: string;
@@ -64,6 +64,7 @@ type PrivateMessage = {
   type: string;
   giftName: string;
   giftIcon: string;
+  giftMessage: string;
   imageUrl: string;
   /** ✍️ the words sent with a photo */
   caption: string;
@@ -104,10 +105,6 @@ export default function PrivateChatPage() {
   // Emotes the same size as in room chat (Settings → Chat text size), like the app.
   const emoteFontPx = chatPx(useChatTextSize());
 
-  const classic = useIsClassic();
-  // 🍑 A "Peach Cream" (miglife 2026-12-10, like the app): light mode only — dark / Classic keep theirs
-  const darkUi = useDarkTheme();
-  const peach = !classic && !darkUi;
   // 📋 the message just copied (the menu shows "✓ Copied" for a moment)
   const [copiedId, setCopiedId] = useState<string | null>(null);
   // 💬 this chat stays as a tab in the top bar until it is closed (like the app)
@@ -118,6 +115,11 @@ export default function PrivateChatPage() {
   // 😊 emotes open under the input bar (like the app's emoji box)
   const [emoteSlot, setEmoteSlot] = useState<HTMLDivElement | null>(null);
   const [friendLastActive, setFriendLastActive] = useState(0);
+  const [friendVip, setFriendVip] = useState(false);
+  // ✍️ "typing…" (private_typing/{chatId}__{uid}, like the app)
+  const [partnerTyping, setPartnerTyping] = useState(false);
+  const typingWrote = useRef(0);
+  useSenderColors(friend ? [friend] : []); // their photo
   // 🟢 the friend's heartbeat from miGlife's server (liveOnline), on top of Firestore's
   const friendLiveAt = useLiveOnline([friend]);
   const [, setNow] = useState(0);
@@ -153,7 +155,6 @@ export default function PrivateChatPage() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<EmoteEditorHandle>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const stickToBottom = useRef(true);
   const marked = useRef(new Set<string>());
@@ -191,6 +192,7 @@ export default function PrivateChatPage() {
           type: String(d.get("messageType") || ""),
           giftName: String(d.get("giftName") || ""),
           giftIcon: String(d.get("giftIcon") || ""),
+          giftMessage: String(d.get("giftMessage") || ""),
           imageUrl: String(d.get("imageUrl") || ""),
           caption: String(d.get("caption") || ""),
           fileUrl: String(d.get("fileUrl") || ""),
@@ -275,10 +277,48 @@ export default function PrivateChatPage() {
   // Friend's "Online / Last seen" (users.lastActiveAt).
   useEffect(() => {
     if (!user || !friend) return;
-    return onSnapshot(query(collection(db, "profiles"), where("username", "==", friend), limit(1)), (snap) =>
-      setFriendLastActive(toMillis(snap.docs[0]?.get("lastActiveAt", { serverTimestamps: "estimate" })))
-    );
+    return onSnapshot(query(collection(db, "profiles"), where("username", "==", friend), limit(1)), (snap) => {
+      setFriendLastActive(toMillis(snap.docs[0]?.get("lastActiveAt", { serverTimestamps: "estimate" })));
+      setFriendVip(Number(snap.docs[0]?.get("vipBadgeUntil") || 0) > Date.now());
+    });
   }, [user, friend]);
+
+  // ✍️ their "typing" note, fresh for 3 seconds (like the app)
+  useEffect(() => {
+    if (!user || !chatId || !username || self || lockedOut !== false) return;
+    const me = username.toLowerCase();
+    let stamps: [string, number][] = [];
+    const off = onSnapshot(
+      query(collection(db, "private_typing"), where("chatId", "==", chatId)),
+      (snap) => {
+        stamps = snap.docs.map((d) => [String(d.get("username") || ""), toMillis(d.get("at", { serverTimestamps: "estimate" })) || Date.now()]);
+      },
+      () => {}
+    );
+    const t = window.setInterval(() => setPartnerTyping(stamps.some(([name, at]) => name !== me && at > Date.now() - 3000)), 500);
+    return () => {
+      off();
+      window.clearInterval(t);
+      setPartnerTyping(false);
+    };
+  }, [user, chatId, username, self, lockedOut]);
+
+  // …and mine: written at most every 2 seconds, removed on send and on leaving
+  const markTyping = () => {
+    const uid = user?.uid;
+    if (!uid || !chatId || !username || self || blocked || blockedMe || lockedOut !== false) return;
+    if (Date.now() - typingWrote.current < 2000) return;
+    typingWrote.current = Date.now();
+    setDoc(doc(db, "private_typing", `${chatId}__${uid}`), { chatId, uid, username: username.toLowerCase(), at: serverTimestamp() }).catch(() => {});
+  };
+  const clearTyping = () => {
+    if (!typingWrote.current || !user || !chatId) return;
+    typingWrote.current = 0;
+    deleteDoc(doc(db, "private_typing", `${chatId}__${user.uid}`)).catch(() => {});
+  };
+  const clearTypingRef = useRef(clearTyping);
+  clearTypingRef.current = clearTyping;
+  useEffect(() => () => clearTypingRef.current(), [chatId]);
 
   // 🎁 came here from the gift button on their profile: the gift picker opens
   const giftAsked = useRef(false);
@@ -316,7 +356,7 @@ export default function PrivateChatPage() {
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight;
   };
   const lastId = visible[visible.length - 1]?.id || "";
-  useLayoutEffect(scrollToBottom, [visible.length, lastId]);
+  useLayoutEffect(scrollToBottom, [visible.length, lastId, partnerTyping]);
 
   // The message box grows with the text, up to 4 lines.
   useLayoutEffect(() => {
@@ -328,7 +368,7 @@ export default function PrivateChatPage() {
       return;
     }
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 88)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 84)}px`;
   }, [text]);
 
   const base = () => ({ chatId, fromUsername: username, fromUid: user?.uid || "", toUsername: friend, read: false, createdAt: serverTimestamp() });
@@ -336,6 +376,7 @@ export default function PrivateChatPage() {
   const send = async () => {
     const clean = text.trim();
     if ((!clean && !pendingPhoto) || !user || !username) return;
+    clearTyping();
     if (self) return setError("You cannot message yourself.");
     if (blocked) return setError(`You blocked ${friend}. Unblock to send a message.`);
     if (blockedMe) return setError(`You can't message ${friend}.`);
@@ -492,39 +533,6 @@ export default function PrivateChatPage() {
     }
   };
 
-  if (loading || !user) {
-    return (
-      <PageShell light>
-        <p className="py-20 text-center text-sm text-[#5B6B8C]">Loading…</p>
-      </PageShell>
-    );
-  }
-
-  // 🤝 Friends only: no chat at all with someone who is not my friend.
-  if (!self && lockedOut !== false) {
-    return (
-      <PageShell light>
-        {lockedOut === null ? (
-          <p className="py-20 text-center text-sm text-[#5B6B8C]">Loading…</p>
-        ) : (
-          <div className="mx-auto flex max-w-md flex-col items-center px-6 py-16 text-center">
-            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#E8EEF9] text-4xl">🔒</span>
-            <p className="mt-4 text-lg font-extrabold text-[#0B2A5B]">{friend}</p>
-            <p className="mt-2 text-sm font-semibold text-[#35507E]">{lockedChatText(friend)}</p>
-            <div className="mt-5 flex gap-2">
-              <Link href={`/profile/${encodeURIComponent(friend)}`} className="rounded-full bg-[#2F80ED] px-5 py-2.5 text-sm font-bold text-white">
-                👤 Profile · Add Friend
-              </Link>
-              <button type="button" onClick={() => router.back()} className="rounded-full bg-white px-5 py-2.5 text-sm font-bold text-[#35507E] shadow-sm">
-                ‹ Back
-              </button>
-            </div>
-          </div>
-        )}
-      </PageShell>
-    );
-  }
-
   // ← / Close Chat: really go back to where the chat was opened from, so the
   // phone's back gesture can't bring the chat up again; opened directly (a
   // link, a notification) → the Messages list in its place.
@@ -533,568 +541,557 @@ export default function PrivateChatPage() {
     if (prev && !prev.startsWith("/chat/")) router.back();
     else router.replace("/messages");
   };
-  // 🚪 ⋮ → Close Chat: the tab goes away too (← only goes back; the tab stays, like the app)
+  // 🚪 ＋ → Close Chat: the tab goes away too (← only goes back; the tab stays, like the app)
   const closeChat = () => {
     if (user && friend) removeOpenChat(user.uid, friend);
     leaveChat();
   };
 
+  const waiting = (
+    <PageShell light pale bottomNav={false}>
+      <div data-night="" className="nt min-h-[calc(100dvh-57px)] bg-[var(--nt-night)]">
+        <p className="py-20 text-center text-sm text-[var(--nt-muted)]">Loading…</p>
+      </div>
+    </PageShell>
+  );
+  if (loading || !user) return waiting;
+
+  // 🤝 Friends only: no chat at all with someone who is not my friend.
+  if (!self && lockedOut !== false) {
+    if (lockedOut === null) return waiting;
+    return (
+      <PageShell light pale bottomNav={false}>
+        <div data-night="" data-nodark="" className="nt min-h-[calc(100dvh-57px)] bg-[var(--nt-night)]">
+          <div className="mx-auto flex max-w-[520px] flex-col items-center px-[18px] py-3 text-center">
+            <div className="flex w-full items-center justify-between">
+              <NightRound icon="back" label="Back" onClick={leaveChat} />
+              {/* its tab can be closed here too (the ＋ menu isn't on this page) */}
+              <button type="button" onClick={closeChat} className={`${NIGHT_SECONDARY} h-10 gap-2 px-4 text-[14px]`}>
+                <NightIcon name="close" size={15} />
+                Close chat
+              </button>
+            </div>
+            <span className="mt-20">
+              <NightAvatar name={friend} size={84} />
+            </span>
+            <p data-notranslate="" className="nt-display mt-4 max-w-full truncate text-[21px] font-bold">{friend}</p>
+            <p className="mt-2 text-[15px] text-[var(--nt-soft)]">{lockedChatText(friend).replace(/^🔒\s*/, "")}</p>
+            <Link href={`/profile/${encodeURIComponent(friend)}`} className={`${NIGHT_PRIMARY} mt-5 h-11 px-6 text-[14.5px]`}>
+              Profile · Add Friend
+            </Link>
+          </div>
+        </div>
+      </PageShell>
+    );
+  }
+
   const status = lastSeenLabel(Math.max(friendLastActive, friendLiveAt[friend.toLowerCase()] || 0));
   const online = status === "Online";
-  const menu: [string, string, () => void][] = [
-    ["📎", "Send File", () => (lockedOut ? setError(lockedChatText(friend)) : fileRef.current?.click())],
-    ["🎁", "Send Gift", () => (lockedOut ? setError(lockedChatText(friend)) : setGiftOpen(true))],
-    ["🧹", "Clear Chat", clearChat],
-    ["👤", "View Profile", () => router.push(`/profile/${encodeURIComponent(friend)}`)],
-    ["💰", "Send Credit", () => router.push(`/wallet?to=${encodeURIComponent(friend)}`)],
-    blocked ? ["✓", `Unblock ${friend}`, () => setBlock(false)] : ["🚫", `Block ${friend}`, () => setBlock(true)],
-    ["🚩", `Report ${friend}`, () => openReport({ kind: "user", targetUsername: friend })],
-    ["🚪", "Close Chat", closeChat],
+  const menu: [NightIconName, string, () => void, boolean?][] = [
+    ["photo", "Photo or video", () => (lockedOut ? setError(lockedChatText(friend)) : setMediaOpen(true))],
+    ["clip", "Send File", () => (lockedOut ? setError(lockedChatText(friend)) : fileRef.current?.click())],
+    ...(self ? [] : [["gift", "Gift Store", () => (lockedOut ? setError(lockedChatText(friend)) : setGiftOpen(true))] as [NightIconName, string, () => void]]),
+    ["wallet", "Send Credit", () => router.push(`/wallet?to=${encodeURIComponent(friend)}`)],
+    ["user", "View Profile", () => router.push(`/profile/${encodeURIComponent(friend)}`)],
+    ["eraser", "Clear Chat", clearChat],
+    ["ban", blocked ? `Unblock ${friend}` : `Block ${friend}`, () => setBlock(!blocked)],
+    ["flag", `Report ${friend}`, () => openReport({ kind: "user", targetUsername: friend })],
+    ["logout", "Close Chat", closeChat, true],
   ];
 
+  const copy = (id: string, words: string) => {
+    const done = () => {
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId(null);
+        setPickerFor(null);
+      }, 900);
+    };
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = words;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch { /* not allowed */ }
+      ta.remove();
+      done();
+    };
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(words).then(done, fallback);
+    else fallback();
+  };
+
+  const dayNote = (ms: number) => (
+    <div className="flex w-full justify-center py-2">
+      <span className="rounded-full bg-[var(--nt-surface)] px-[13px] py-[5px] text-[12.5px] font-medium text-[var(--nt-muted)]">{dayLabel(ms)}</span>
+    </div>
+  );
+  const tool = "flex h-7 w-7 shrink-0 items-center justify-center rounded-full";
+
   return (
-    <PageShell light bottomNav={false}>
-      {/* 💬 C3 (2026-11): a soft mint page with a faint dot pattern */}
-      <div
-        className="mx-auto flex h-screen-minus-bar max-w-3xl flex-col sm:my-3 sm:overflow-hidden sm:rounded-3xl"
-        style={
-          classic
-            ? { background: "linear-gradient(180deg, #D6ECFB, #BFE0F7)" }
-            : peach
-              ? { background: "#FFFAF5" }
-              : {
-                backgroundColor: "#EAF6F3",
-                backgroundImage: "radial-gradient(rgba(20,184,143,.12) 1.1px, transparent 1.3px), linear-gradient(180deg, #EAF6F3, #E3F1F4)",
-                backgroundSize: "22px 22px, 100% 100%",
-              }
-        }
-      >
-        {/* Header: teal → blue, like the top bar */}
-        <div
-          data-keep-color=""
-          className={`flex items-center gap-2.5 px-3.5 py-2 ${peach ? "shadow-[0_1px_3px_rgba(200,112,48,.25)]" : "rounded-b-3xl shadow-lg"}`}
-          style={{ background: classic ? "linear-gradient(90deg, #0B2A5B, #15589B)" : peach ? "#FFE7D3" : "linear-gradient(90deg, #14B88F, #2C9BEA)" }}
-        >
-          <BackButton variant={peach ? "light" : "dark"} onClick={leaveChat} />
-          <span className="relative h-11 w-11 shrink-0">
-            <span
-              className={`flex h-full w-full items-center justify-center rounded-full text-lg font-extrabold text-white ${peach ? "" : "border-2 border-white/85 bg-gradient-to-br from-white/35 to-[#0E7C8C]/55"}`}
-              style={peach ? { background: "#F2711C" } : undefined}
-            >
-              {(friend[0] || "?").toUpperCase()}
-            </span>
-            {online && <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 bg-[#3DDC84] ${peach ? "border-[#FFE7D3]" : "border-white"}`} />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <Link href={`/profile/${encodeURIComponent(friend)}`} className={`block truncate text-[19px] ${peach ? "font-black text-[#2B1406]" : "font-bold text-white"}`} data-notranslate>
-              {friend || "Chat"}
+    <PageShell light pale bottomNav={false}>
+      <div data-night="" className="nt nt-talk mx-auto flex h-screen-minus-bar max-w-[520px] flex-col">
+        <div data-nodark="" className="flex min-h-0 flex-1 flex-col">
+          {/* header */}
+          <div className="flex items-center gap-2.5 px-[14px] py-[9px]">
+            <NightRound icon="back" label="Back" onClick={leaveChat} />
+            <Link href={`/profile/${encodeURIComponent(friend)}`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl">
+              <span className="relative block shrink-0">
+                <NightAvatar name={friend} size={44} />
+                {online && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[var(--nt-night)] bg-[#22C98A]" />}
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <span data-notranslate="" className="truncate text-[16.5px] font-semibold">{friend || "Chat"}</span>
+                  {friendVip && (
+                    <span className="flex h-[18px] shrink-0 items-center rounded-full bg-gradient-to-r from-[#FFE08A] to-[#FFC23D] px-[7px] text-[10.5px] font-bold text-[#5A3A00]">VIP</span>
+                  )}
+                </span>
+                <span className={`block truncate text-[13px] font-medium ${partnerTyping || online ? "text-[var(--nt-green)]" : "text-[var(--nt-muted)]"}`}>
+                  {partnerTyping ? "typing…" : status}
+                </span>
+              </span>
             </Link>
-            <p className={`truncate text-[11px] ${peach ? (online ? "text-[#1E7A3C]" : "text-[#8A5A38]") : online ? "text-[#E6FFF6]" : "text-white/80"}`}>{online ? "● Active now" : status}</p>
-          </div>
-          {/* 📞 audio call (2026-11-24) */}
-          {callsOn && !self && !blocked && !blockedMe && user && username && (
-            <button
-              type="button"
-              onClick={() => void startCall({ uid: user.uid, username }, friend)}
-              aria-label={`Call ${friend}`}
-              title={`Audio call ${friend}`}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[18px] transition active:scale-95 ${peach ? "bg-white text-[#2B1406] shadow-[0_2px_6px_-2px_rgba(200,112,48,.45)]" : "bg-white/20 text-white"}`}
-            >
-              📞
-            </button>
-          )}
-        </div>
-
-        {/* Messages */}
-        <div
-          ref={listRef}
-          data-notranslate
-          onLoadCapture={scrollToBottom}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          }}
-          className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden overscroll-x-none px-3.5 py-3"
-        >
-          {visible.length === 0 && <p className="pt-10 text-center text-[15px] text-[#35507E]">Say hi to {friend} 👋</p>}
-          {visible.map((m, i) => {
-            const mine = m.from.toLowerCase() === username.toLowerCase();
-            // 📅 "Today" / "Yesterday" / "12 Nov 2026" when the day changes
-            const day = dayKey(m.createdAtMs);
-            const showDay = !classic && day !== "" && day !== dayKey(visible[i - 1]?.createdAtMs ?? 0);
-            // 🖼 a photo / sticker alone: no bubble, just the picture
-            // 😂 only 1–3 emojis (no words): animated, without a bubble (2026-12-03)
-            const emojis = !classic && (!m.type || m.type === "text") && !m.text.startsWith("↩ ") ? emojiOnly(m.text) : null;
-            const barePic = !classic && ((!!m.imageUrl && ((m.type === "image" && !m.caption) || m.type === "sticker")) || !!emojis);
-            const label = mine ? "You" : friend;
-            // 📟 Classic: every line on the LEFT as "name: message", your own name
-            // too, no bubbles (blue for you, orange for them).
-            const mineRight = mine && !classic;
-            const pmName = mine ? username : friend;
-            const pmNameColor = mine ? "#2F6ABD" : "#F07A00";
-            let quote: string | null = null;
-            let body = m.text;
-            if (body.startsWith("↩ ") && body.includes("\n")) {
-              quote = body.slice(2, body.indexOf("\n"));
-              body = body.slice(body.indexOf("\n") + 1);
-            }
-            // 🍑 C "Cream" (miglife 2026-12-10): my bubble is a light cream with brown words
-            const ink = peach ? "text-[#2B1406]" : mineRight && !barePic ? "text-white" : "text-[#12233F]";
-            const sub = peach ? "text-[#8A5A38]" : mineRight && !barePic ? "text-white/75" : "text-[#6D7A90]";
-            // 📞 a call line ("📞 Audio call · 3:24" / "📞 Missed audio call"), in the middle
-            if (m.type === "call") {
-              const missed = /missed|declined/i.test(m.text);
-              return (
-                <div key={m.id} className="flex flex-col items-center">
-                  {showDay && (
-                    <span className={`my-1.5 rounded-[10px] bg-white px-3 py-1 text-[11px] font-semibold ${peach ? "text-[#8A5A38]" : "text-[#0E8F74]"} shadow-[0_1px_3px_rgba(11,42,91,.12)]`}>{dayLabel(m.createdAtMs)}</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => user && username && !self && void startCall({ uid: user.uid, username }, friend)}
-                    className="flex items-center gap-2.5 rounded-[14px] bg-white px-3.5 py-2 text-left shadow-[0_1px_4px_rgba(15,40,100,.08)]"
-                  >
-                    <span className={`flex h-[30px] w-[30px] items-center justify-center rounded-full text-[15px] ${missed ? "bg-[#FEE2E2]" : "bg-[#DCFCE7]"}`}>{missed ? "↙" : "📞"}</span>
-                    <span>
-                      <span className={`block text-[13.5px] ${missed ? "text-[#DC2626]" : "text-[#0B1B3F]"}`}>{m.text.replace(/^📞\s*/, "")}</span>
-                      <span className="block text-[11.5px] text-[#64748B]">
-                        {new Date(m.createdAtMs || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                        {missed && !mine ? " · tap to call back" : ""}
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              );
-            }
-            return (
-              <div key={m.id} className={`flex flex-col ${mineRight ? "items-end" : "items-start"}`}>
-                {showDay && (
-                  <div className="flex w-full justify-center py-1.5">
-                    <span className={`rounded-[10px] bg-white px-3 py-1 text-[11px] font-semibold ${peach ? "text-[#8A5A38]" : "text-[#0E8F74]"} shadow-[0_1px_3px_rgba(11,42,91,.12)]`}>
-                      {dayLabel(m.createdAtMs)}
-                    </span>
-                  </div>
-                )}
-                {pickerFor === m.id && moreFor === m.id && (
-                  <div className="mb-1 grid w-[248px] grid-cols-8 gap-0.5 rounded-[18px] bg-[#1E2A47] p-1.5">
-                    {MORE_REACTIONS.map((e) => (
-                      <button
-                        key={e}
-                        type="button"
-                        onClick={() => {
-                          react(m, e);
-                          setPickerFor(null);
-                        }}
-                        className={`flex h-[28px] w-[28px] items-center justify-center rounded-full text-[18px] ${m.reactions[e]?.includes(user.uid) ? "bg-[#3984D9]/40" : ""}`}
-                      >
-                        {e}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {pickerFor === m.id && (
-                  <div className="mb-1.5 flex max-w-[92vw] flex-wrap items-center gap-x-2 gap-y-1 rounded-[22px] bg-[#1E2A47] px-2.5 py-1.5">
-                    {REACTIONS.map((e) => (
-                      <button
-                        key={e}
-                        type="button"
-                        onClick={() => {
-                          react(m, e);
-                          setPickerFor(null);
-                        }}
-                        className={`text-xl ${m.reactions[e]?.includes(user.uid) ? "rounded-full bg-[#3984D9]/40 p-0.5" : ""}`}
-                      >
-                        {e}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      aria-label="More reactions"
-                      onClick={() => setMoreFor((v) => (v === m.id ? null : m.id))}
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-[17px] font-black text-white"
-                    >
-                      {moreFor === m.id ? "×" : "+"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        startReply(label, body);
-                        setPickerFor(null);
-                      }}
-                      className="text-[13px] font-bold text-[#FFC04A]"
-                    >
-                      Reply
-                    </button>
-                    {/* 📋 2026-12-10 (miglife): copy the words of a message, like the app */}
-                    {(m.type !== "image" || !!m.caption) && m.type !== "voice" && m.type !== "file" && (m.caption || body).trim() !== "" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const t = (m.type === "image" ? m.caption || "" : body).trim();
-                          const done = () => {
-                            setCopiedId(m.id);
-                            window.setTimeout(() => {
-                              setCopiedId(null);
-                              setPickerFor(null);
-                            }, 900);
-                          };
-                          const fallback = () => {
-                            const ta = document.createElement("textarea");
-                            ta.value = t;
-                            ta.style.position = "fixed";
-                            ta.style.opacity = "0";
-                            document.body.appendChild(ta);
-                            ta.select();
-                            try { document.execCommand("copy"); } catch { /* not allowed */ }
-                            ta.remove();
-                            done();
-                          };
-                          if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done, fallback);
-                          else fallback();
-                        }}
-                        className="text-[13px] font-bold text-[#8FD3FF]"
-                      >
-                        {copiedId === m.id ? "✓ Copied" : "📋 Copy"}
-                      </button>
-                    )}
-                    {!mine && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPickerFor(null);
-                          openReport({
-                            kind: "private_message",
-                            targetUsername: friend,
-                            messageId: m.id,
-                            preview: m.type === "image" ? "📷 Photo" : m.type === "file" ? "📎 File" : body.slice(0, 200),
-                          });
-                        }}
-                        className="text-[13px] font-bold text-[#FF8A80]"
-                      >
-                        🚩 Report
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div
-                  onPointerDown={() => {
-                    longPressed.current = false;
-                    pressTimer.current = setTimeout(() => {
-                      longPressed.current = true;
-                      setPickerFor((p) => (p === m.id ? null : m.id));
-                    }, 450);
-                  }}
-                  onPointerUp={() => pressTimer.current && clearTimeout(pressTimer.current)}
-                  onPointerLeave={() => pressTimer.current && clearTimeout(pressTimer.current)}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPickerFor((p) => (p === m.id ? null : m.id));
-                  }}
-                  onClick={() => {
-                    if (longPressed.current) return;
-                    if (m.type !== "image" && m.type !== "file") startReply(label, body);
-                  }}
-                  data-own-bubble={mine ? "" : undefined}
-                  className={`cursor-pointer select-none ${
-                    classic
-                      ? "w-full px-1 py-[3px]"
-                      : barePic
-                        ? "max-w-[260px]"
-                        : mine
-                          ? peach
-                            ? "max-w-[260px] rounded-[18px] rounded-br-[4px] border border-[#F6D2B4] bg-[#FFEBDB] px-3.5 py-2.5 shadow-[0_2px_6px_-3px_rgba(200,112,48,.4)]"
-                            : "max-w-[260px] rounded-[18px] rounded-br-[4px] bg-gradient-to-br from-[#14B88F] to-[#2C9BEA] px-3.5 py-2.5 shadow-[0_2px_6px_rgba(20,140,160,.25)]"
-                          : "max-w-[260px] rounded-[18px] rounded-bl-[4px] bg-white px-3.5 py-2.5 shadow-[0_1px_3px_rgba(11,42,91,.10)]"
-                  }`}
-                >
-                  {/* Classic: "name:" over pictures, files and gifts (text lines get it at the start). */}
-                  {classic && (m.type === "image" || m.type === "file" || m.type === "gift") && (
-                    <p data-notranslate className="text-sm font-bold" style={{ color: pmNameColor }}>
-                      {pmName}:
-                    </p>
-                  )}
-                  {quote && (
-                    <p className={`mb-1.5 line-clamp-2 rounded-lg px-2 py-1 text-xs ${peach ? "bg-[#F2711C]/10 text-[#2B1406]/85" : mineRight ? "bg-white/20 text-white/90" : "bg-[#14B88F]/10 text-[#12233F]/85"}`}>
-                      {quote}
-                    </p>
-                  )}
-                  {m.type === "image" && m.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={m.imageUrl}
-                      alt="Photo"
-                      loading="lazy"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setViewImage(m.imageUrl);
-                      }}
-                      className="max-h-64 max-w-full rounded-2xl shadow-[0_2px_8px_rgba(11,42,91,.15)]"
-                    />
-                  ) : null}
-                  {/* ✍️ the words sent with the photo */}
-                  {m.type === "image" && m.imageUrl && m.caption ? (
-                    <p data-notranslate className="mt-1 whitespace-pre-wrap break-words">
-                      {withEmotes(m.caption, 16)}
-                    </p>
-                  ) : m.type === "image" && m.imageUrl ? null : m.type === "sticker" && m.imageUrl ? (
-                    // 🎨 a sticker: big, no frame
-                    <StickerImg url={m.imageUrl} className="h-28 w-28 object-contain" />
-                  ) : m.type === "voice" && m.audioUrl ? (
-                    <div className="flex items-center gap-2 py-0.5" onClick={(e) => e.stopPropagation()}>
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base ${peach ? "bg-[#F2711C]/10" : mineRight ? "bg-white/20" : "bg-[#1F63C4]/10"}`}>
-                        🎤
-                      </span>
-                      <audio controls preload="metadata" src={m.audioUrl} className="h-9 w-[200px] max-w-full" />
-                      {m.durationSec > 0 && <span className={`text-[11px] font-bold ${sub}`}>{m.durationSec}s</span>}
-                    </div>
-                  ) : m.type === "file" ? (
-                    <a
-                      href={m.fileUrl || undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-2.5 py-0.5"
-                    >
-                      <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-lg ${peach ? "bg-[#F2711C]/10" : mineRight ? "bg-white/20" : "bg-[#1F63C4]/10"}`}>
-                        📎
-                      </span>
-                      <span className="min-w-0 max-w-[170px]">
-                        <span className={`line-clamp-2 text-sm font-semibold ${ink}`}>{m.fileName || m.text.replace(/^📎 /, "")}</span>
-                        <span className={`block text-[11px] ${sub}`}>{m.fileSize >= 0 ? `${formatBytes(m.fileSize)} • Tap to open` : "Tap to open"}</span>
-                      </span>
-                    </a>
-                  ) : m.type === "gift" ? (
-                    <span className="flex items-center gap-1.5">
-                      {giftImages.get((m.giftName || m.text).toLowerCase()) ? (
-                        <GiftImg
-                          src={giftImages.get((m.giftName || m.text).toLowerCase()) || ""}
-                          fallback={m.giftIcon || "🎁"}
-                          className="h-5 w-5 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-xl">{m.giftIcon || "🎁"}</span>
-                      )}
-                      <span className={`text-xl font-bold ${ink}`}>{m.giftName || m.text}</span>
-                    </span>
-                  ) : emojis ? (
-                    <span className="inline-flex gap-0.5">
-                      {emojis.map((e, k) => (
-                        // 🔊 a message that just came in (or I just sent) plays its sound once
-                        <AnimatedEmoji key={k} emoji={e} size={25} soundKey={k === 0 && (!m.createdAtMs || Date.now() - m.createdAtMs < 15000) ? m.id : undefined} />
-                      ))}
-                    </span>
-                  ) : (
-                    <p className={`whitespace-pre-wrap break-words text-[15px] ${ink}`}>
-                      {classic && (
-                        <b data-notranslate style={{ color: pmNameColor }}>
-                          {pmName}:{" "}
-                        </b>
-                      )}
-                      {withEmotes(body, emoteFontPx)}
-                    </p>
-                  )}
-                  {m.createdAtMs > 0 && <p className={`mt-0.5 text-[9px] ${sub}`}>{timeLabel(m.createdAtMs)}</p>}
-                </div>
-                {Object.keys(m.reactions).length > 0 && (
-                  <div className="relative z-[1] -mt-1.5 flex gap-1 px-2">
-                    {Object.entries(m.reactions).map(([e, uids]) => (
-                      <button
-                        key={e}
-                        type="button"
-                        onClick={() => react(m, e)}
-                        className={`rounded-xl px-1.5 py-0.5 text-xs font-semibold text-[#35507E] shadow-[0_1px_4px_rgba(11,42,91,.18)] ${uids.includes(user.uid) ? (peach ? "bg-[#FFF1E4] ring-1 ring-[#F2711C]" : "bg-[#E3FAF3] ring-1 ring-[#14B88F]") : "bg-white"}`}
-                      >
-                        <ReactionShakeEmoji emoji={e} count={uids.length} />
-                        {uids.length > 1 ? ` ${uids.length}` : ""}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {error && <p className="px-3.5 py-1 text-xs text-[#B3261E]">{error}</p>}
-
-        {blockedMe && !blocked && (
-          <div className="bg-[#F3F4F6] px-3.5 py-2 text-[13px] font-semibold text-[#4B5563]">🚫 You can&apos;t message {friend}.</div>
-        )}
-
-        {lockedOut && !blocked && !blockedMe && (
-          <div className="bg-[#FFF8E1] px-3.5 py-2 text-[13px] font-semibold text-[#7A5A00]">{lockedChatText(friend)}</div>
-        )}
-
-        {blocked && (
-          <div className="flex items-center gap-2 bg-[#FFF4F3] px-3.5 py-2 text-[13px] text-[#8A1C14]">
-            <span className="flex-1">🚫 You blocked {friend}. Their messages are hidden.</span>
-            <button type="button" onClick={() => setBlock(false)} className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#174EA6] shadow-sm">
-              Unblock
-            </button>
-          </div>
-        )}
-
-        {pendingPhoto && (
-          <div className="flex items-center gap-2.5 bg-white px-3.5 pb-1 pt-2">
-            <span className="relative shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={pendingSrc} alt="Photo to send" className="h-16 w-16 rounded-xl object-cover shadow-[0_2px_8px_rgba(11,31,58,.2)]" />
-              <button
-                type="button"
-                onClick={() => setPendingPhoto(null)}
-                aria-label="Remove photo"
-                className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#1B2440] text-[11px] font-black text-white"
-              >
-                ✕
-              </button>
-            </span>
-            <span className="text-[12px] font-bold text-[#5B6585]">
-              1 photo
-              {pendingPhoto.type !== "image/gif" && (
-                <>
-                  {" · "}
-                  <button type="button" onClick={() => (setEditingPhoto(pendingPhoto), setPendingPhoto(null))} className="text-[#2563EB]">
-                    ✏️ Edit
-                  </button>
-                </>
-              )}
-              <span className="block text-[11px] font-semibold text-[#8A97A8]">Write something (optional), then ➤</span>
-            </span>
-          </div>
-        )}
-        {reply && (
-          <div className="flex items-center bg-white px-3.5 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-[#0B5CA8]">Replying to {reply.label}</p>
-              <p className="truncate text-xs text-[#52627A]">{reply.snippet}</p>
-            </div>
-            <button type="button" onClick={() => setReply(null)} className="pl-2 text-base text-[#52627A]" aria-label="Cancel reply">
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Input bar: ⋮ menu, a rounded message box (photo, text, emoji) and
-            🎤 voice, which turns into ➤ send as soon as something is typed. */}
-        <div data-chatbar="" className="keep-round relative mx-2 mb-2 flex items-end gap-1.5 rounded-[28px] bg-white px-2 py-1.5 shadow-[0_4px_16px_rgba(11,42,91,.14)]">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((v) => !v)}
-              className="flex h-10 w-9 items-center justify-center rounded-full text-[22px] font-bold text-[#35507E] hover:bg-[#EEF4FB]"
-              aria-label="Menu"
-            >
-              ⋮
-            </button>
-            {menuOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
-                <div className="pc-menu absolute bottom-11 left-0 z-40 w-44 overflow-hidden rounded-[16px] bg-white py-0.5 shadow-xl">
-                  {menu.map(([icon, label, act], i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        act();
-                      }}
-                      className={`flex w-full items-center gap-2.5 px-3 py-[7px] text-left text-[13px] font-medium text-[#12233F] hover:bg-[#F4F9FF] ${
-                        i > 0 ? "pc-menu-line border-t border-[#E8EEF5]" : ""
-                      }`}
-                    >
-                      <span className="text-[15px]">{icon}</span>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </>
+            {callsOn && !self && !blocked && !blockedMe && user && username && (
+              <NightRound icon="phone" label={`Call ${friend}`} onClick={() => void startCall({ uid: user.uid, username }, friend)} />
             )}
           </div>
-          <input
-            ref={photoRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) (setPendingPhoto(f), inputRef.current?.focus());
+
+          {/* Messages */}
+          <div
+            ref={listRef}
+            data-notranslate=""
+            onLoadCapture={scrollToBottom}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}
-          />
-          <input ref={fileRef} type="file" hidden onChange={(e) => (sendFile(e.target.files?.[0]), (e.target.value = ""))} />
-          {/* 📷 Camera · 🎥 Record · 🖼 Gallery: a photo waits in the box; a video goes as a file (the usual size limit) */}
-          <MediaChooser
-            open={mediaOpen}
-            onClose={() => setMediaOpen(false)}
-            accept="image/*"
-            allowVideo
-            onFile={(f) => {
-              if (!f) return;
-              if (f.type.startsWith("video/")) sendFile(f);
-              else (setPendingPhoto(f), inputRef.current?.focus());
-            }}
-          />
-          {!voiceActive && (
-            /* 💬 C3: the same message box as room chat (ChatBar) */
-            <div
-              className="keep-round min-w-0 flex-1 rounded-[21px] p-[1.5px]"
-              style={{ background: classic ? "linear-gradient(90deg, #FF9D2E, #F07A00)" : peach ? "linear-gradient(90deg, #F6C9A6, #F2A46C)" : "linear-gradient(90deg, #5B8DEF, #8B6CF0, #3FB6F2)" }}
-            >
-              <div className="chat-field keep-round flex min-h-[34px] items-end gap-1 rounded-[19.5px] bg-white py-[2px] pl-[2px] pr-1">
-                <button
-                  type="button"
-                  onClick={() => setMediaOpen(true)}
-                  disabled={uploading || self}
-                  className="glass-shine flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-full text-sm text-white disabled:opacity-40"
-                  style={peach ? { background: "linear-gradient(135deg,#F7913F,#E2621A)" } : PHOTO_BG}
-                  aria-label="Send a photo"
-                >
-                  {uploading ? "⏳" : <PhotoGlyph />}
-                </button>
-                {/* Wraps onto up to 4 lines; Enter still sends (no AutoFill bar, see ChatBar). */}
-                {/* 🙂 the box shows emotes as pictures (EmoteEditor); Enter sends. */}
-                <EmoteEditor
-                  ref={inputRef}
-                  value={text}
-                  onChange={(v) => setText(v.replace(/\u200B/g, "").replace(/\r/g, "").slice(0, 2000))}
-                  newLineOnEnter
-                  // 🖼 a GIF / sticker from the keyboard (or a pasted picture) → the same as 📷 (preview, then ➤)
-                  onImage={(f) => setPendingPhoto(f)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      send();
-                    }
-                  }}
-                  placeholder="Type a message…"
-                  className="my-[4px] h-5 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-0 text-[15px] leading-5 text-[#0B2A5B] outline-none placeholder:text-[13px] placeholder:text-[#7A8599]/80"
-                />
-                <span className="flex h-[28px] shrink-0 items-center">
-                  <EmojiPicker inputRef={inputRef} value={text} onChange={setText} inline dockTo={emoteSlot} onSticker={sendSticker} />
-                </span>
-              </div>
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-x-none px-[14px] py-3"
+          >
+            {/* a short chat sits at the bottom, like the app */}
+            <div className="flex min-h-full flex-col justify-end gap-2">
+              {visible.length === 0 && <p className="mb-auto pt-10 text-center text-[15px] font-medium text-[var(--nt-muted)]">Say hi to {friend}</p>}
+              {visible.map((m, i) => {
+                const mine = m.from.toLowerCase() === username.toLowerCase();
+                // 📅 "Today" / "Yesterday" / "12 Nov 2026" when the day changes
+                const day = dayKey(m.createdAtMs);
+                const showDay = day !== "" && day !== dayKey(visible[i - 1]?.createdAtMs ?? 0);
+                // 😂 only 1–3 emojis (no words): animated, without a bubble
+                const emojis = (!m.type || m.type === "text") && !m.text.startsWith("↩ ") ? emojiOnly(m.text) : null;
+                // 🖼 a photo / sticker / gift alone: no bubble, just the thing
+                const bare = (!!m.imageUrl && ((m.type === "image" && !m.caption) || m.type === "sticker")) || m.type === "gift" || !!emojis;
+                const label = mine ? "You" : friend;
+                let quote: string | null = null;
+                let body = m.text;
+                if (body.startsWith("↩ ") && body.includes("\n")) {
+                  quote = body.slice(2, body.indexOf("\n"));
+                  body = body.slice(body.indexOf("\n") + 1);
+                }
+                const white = mine && !bare;
+                const sub = white ? "text-white/80" : "text-[var(--nt-muted)]";
+                const tile = white ? "bg-white/20 text-white" : "bg-[var(--nt-raise)] text-[var(--nt-ink)]";
+                // 📞 a call line ("📞 Audio call · 3:24" / "📞 Missed audio call"), in the middle
+                if (m.type === "call") {
+                  const missed = /missed|declined/i.test(m.text);
+                  return (
+                    <div key={m.id} className="flex flex-col items-center">
+                      {showDay && dayNote(m.createdAtMs)}
+                      <button
+                        type="button"
+                        onClick={() => user && username && !self && void startCall({ uid: user.uid, username }, friend)}
+                        className="flex items-center gap-2.5 rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3.5 py-2 text-left"
+                      >
+                        <span className={`flex h-8 w-8 items-center justify-center rounded-full bg-[var(--nt-raise)] ${missed ? "text-[var(--nt-error)]" : "text-[var(--nt-green)]"}`}>
+                          <NightIcon name="phone" size={16} />
+                        </span>
+                        <span>
+                          <span className={`block text-[13.5px] font-medium ${missed ? "text-[var(--nt-error)]" : ""}`}>{m.text.replace(/^📞\s*/, "")}</span>
+                          <span className="block text-[11.5px] text-[var(--nt-muted)]">
+                            {timeLabel(m.createdAtMs || Date.now())}
+                            {missed && !mine ? " · tap to call back" : ""}
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+                  );
+                }
+                const giftImage = m.type === "gift" ? giftImages.get((m.giftName || m.text).toLowerCase()) : "";
+                const giftName = m.giftName || m.text;
+                const copyWords = (m.type === "image" ? m.caption : m.type === "voice" || m.type === "file" ? "" : body).trim();
+                return (
+                  <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                    {showDay && dayNote(m.createdAtMs)}
+                    {pickerFor === m.id && moreFor === m.id && (
+                      <div className="mb-1 grid grid-cols-8 gap-0.5 rounded-[20px] border border-[var(--nt-line)] bg-[var(--nt-raise)] p-1.5">
+                        {MORE_REACTIONS.map((e) => (
+                          <button
+                            key={e}
+                            type="button"
+                            onClick={() => {
+                              react(m, e);
+                              setPickerFor(null);
+                            }}
+                            className={`flex h-[30px] w-[30px] items-center justify-center rounded-full text-[19px] ${m.reactions[e]?.includes(user.uid) ? "bg-[#3D7BFF]/40" : ""}`}
+                          >
+                            {e}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {pickerFor === m.id && (
+                      <div className="no-scrollbar mb-1.5 flex max-w-full items-center gap-[9px] overflow-x-auto rounded-full border border-[var(--nt-line)] bg-[var(--nt-raise)] px-3 py-[7px]">
+                        {REACTIONS.map((e) => (
+                          <button
+                            key={e}
+                            type="button"
+                            onClick={() => {
+                              react(m, e);
+                              setPickerFor(null);
+                            }}
+                            className={`shrink-0 text-[20px] leading-none ${m.reactions[e]?.includes(user.uid) ? "rounded-full bg-[#3D7BFF]/40 p-[3px]" : ""}`}
+                          >
+                            {e}
+                          </button>
+                        ))}
+                        <button type="button" aria-label="More reactions" onClick={() => setMoreFor((v) => (v === m.id ? null : m.id))} className={`${tool} bg-[var(--nt-line)]`}>
+                          <NightIcon name={moreFor === m.id ? "close" : "plus"} size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Reply"
+                          title="Reply"
+                          onClick={() => {
+                            startReply(label, body);
+                            setPickerFor(null);
+                          }}
+                          className={tool}
+                        >
+                          <NightIcon name="reply" size={18} />
+                        </button>
+                        {copyWords !== "" && (
+                          <button type="button" aria-label="Copy" title="Copy" onClick={() => copy(m.id, copyWords)} className={tool}>
+                            <NightIcon name={copiedId === m.id ? "check" : "copy"} size={18} />
+                          </button>
+                        )}
+                        {!mine && (
+                          <button
+                            type="button"
+                            aria-label="Report"
+                            title="Report"
+                            onClick={() => {
+                              setPickerFor(null);
+                              openReport({
+                                kind: "private_message",
+                                targetUsername: friend,
+                                messageId: m.id,
+                                preview: m.type === "image" ? "📷 Photo" : m.type === "file" ? "📎 File" : body.slice(0, 200),
+                              });
+                            }}
+                            className={`${tool} text-[var(--nt-error)]`}
+                          >
+                            <NightIcon name="flag" size={18} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <div
+                      onPointerDown={() => {
+                        longPressed.current = false;
+                        pressTimer.current = setTimeout(() => {
+                          longPressed.current = true;
+                          setPickerFor((p) => (p === m.id ? null : m.id));
+                        }, 450);
+                      }}
+                      onPointerUp={() => pressTimer.current && clearTimeout(pressTimer.current)}
+                      onPointerLeave={() => pressTimer.current && clearTimeout(pressTimer.current)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setPickerFor((p) => (p === m.id ? null : m.id));
+                      }}
+                      onClick={() => {
+                        if (longPressed.current) return;
+                        if (m.type !== "image" && m.type !== "file" && m.type !== "gift") startReply(label, body);
+                      }}
+                      className={`cursor-pointer select-none ${
+                        bare
+                          ? "max-w-[300px]"
+                          : mine
+                            ? "max-w-[288px] rounded-[20px] rounded-tr-[6px] bg-gradient-to-br from-[#3D7BFF] to-[#8B5CFF] px-3.5 py-2.5 text-white"
+                            : "max-w-[288px] rounded-[20px] rounded-tl-[6px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3.5 py-2.5"
+                      }`}
+                    >
+                      {quote && (
+                        <p className={`mb-1.5 line-clamp-2 rounded-lg px-2 py-[5px] text-[12px] ${mine ? "bg-white/20 text-white/90" : "bg-[var(--nt-raise)]"}`}>{quote}</p>
+                      )}
+                      {m.type === "image" && m.imageUrl ? (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={m.imageUrl}
+                            alt="Photo"
+                            loading="lazy"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewImage(m.imageUrl);
+                            }}
+                            className="max-h-64 max-w-full rounded-[18px]"
+                          />
+                          {/* ✍️ the words sent with the photo */}
+                          {m.caption && <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{withEmotes(m.caption, 16)}</p>}
+                        </>
+                      ) : m.type === "sticker" && m.imageUrl ? (
+                        <StickerImg url={m.imageUrl} className="h-28 w-28 object-contain" />
+                      ) : m.type === "voice" && m.audioUrl ? (
+                        <div className="flex items-center gap-2 py-0.5" onClick={(e) => e.stopPropagation()}>
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tile}`}>
+                            <NightIcon name="mic" size={16} />
+                          </span>
+                          <audio controls preload="metadata" src={m.audioUrl} className="h-9 w-[200px] max-w-full" />
+                          {m.durationSec > 0 && <span className={`text-[11px] font-bold ${sub}`}>{m.durationSec}s</span>}
+                        </div>
+                      ) : m.type === "file" ? (
+                        <a href={m.fileUrl || undefined} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-2.5 py-0.5">
+                          <span className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full ${tile}`}>
+                            <NightIcon name="clip" size={18} />
+                          </span>
+                          <span className="min-w-0 max-w-[170px]">
+                            <span className="line-clamp-2 break-all text-[14px] font-semibold">{m.fileName || m.text.replace(/^📎 /, "")}</span>
+                            <span className={`block text-[11px] ${sub}`}>{m.fileSize >= 0 ? `${formatBytes(m.fileSize)} · Tap to open` : "Tap to open"}</span>
+                          </span>
+                        </a>
+                      ) : m.type === "gift" ? (
+                        // 🎁 the gift card, with "Thank" on one that came to me
+                        <div className="flex items-center gap-[11px] rounded-[20px] border border-[#FF7A1A]/45 p-2.5" style={{ background: "linear-gradient(135deg, rgba(255,122,26,.22), rgba(255,77,125,.2)), var(--nt-surface)" }}>
+                          <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-[#FF9A3D] to-[#FF4D7D] text-[25px] text-white">
+                            {giftImage ? (
+                              <GiftImg src={giftImage} fallback={m.giftIcon || "🎁"} className="h-9 w-9 object-contain" />
+                            ) : m.giftIcon ? (
+                              m.giftIcon
+                            ) : (
+                              <NightIcon name="gift" size={24} />
+                            )}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="line-clamp-2 text-[14.5px] font-semibold">{mine ? `You sent ${giftName}` : `${friend} sent you ${giftName}`}</span>
+                            <span className="line-clamp-2 text-[12.5px] text-[var(--nt-soft)]">{m.giftMessage || (mine ? `To ${friend}` : "A gift for you")}</span>
+                          </span>
+                          {!mine && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setText(`Thank you for the ${giftName}!`);
+                                window.setTimeout(() => inputRef.current?.focus(), 0);
+                              }}
+                              className={`${NIGHT_SECONDARY} h-9 px-3.5 text-[13.5px]`}
+                            >
+                              Thank
+                            </button>
+                          )}
+                        </div>
+                      ) : emojis ? (
+                        <span className="inline-flex gap-0.5">
+                          {emojis.map((e, k) => (
+                            // 🔊 a message that just came in (or I just sent) plays its sound once
+                            <AnimatedEmoji key={k} emoji={e} size={25} soundKey={k === 0 && (!m.createdAtMs || Date.now() - m.createdAtMs < 15000) ? m.id : undefined} />
+                          ))}
+                        </span>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-[15px] leading-[21px]">{withEmotes(body, emoteFontPx)}</p>
+                      )}
+                    </div>
+                    {m.createdAtMs > 0 && (
+                      <p className="px-1.5 pt-[3px] text-[11.5px] text-[var(--nt-muted)]">
+                        {timeLabel(m.createdAtMs)}
+                        {mine && m.read ? " · Seen" : ""}
+                      </p>
+                    )}
+                    {Object.keys(m.reactions).length > 0 && (
+                      <div className="flex gap-1 px-1.5 py-0.5">
+                        {Object.entries(m.reactions).map(([e, uids]) => (
+                          <button
+                            key={e}
+                            type="button"
+                            onClick={() => react(m, e)}
+                            className={`rounded-full border bg-[var(--nt-raise)] px-2 py-[3px] text-[12px] font-semibold text-[var(--nt-soft)] ${uids.includes(user.uid) ? "border-[#3D7BFF]" : "border-[var(--nt-line)]"}`}
+                          >
+                            <ReactionShakeEmoji emoji={e} count={uids.length} />
+                            {uids.length > 1 ? ` ${uids.length}` : ""}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {partnerTyping && (
+                <div aria-label={`${friend} is typing`} className="flex w-fit gap-1 rounded-[20px] rounded-tl-[6px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-4 pb-3 pt-4">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="nt-dot" style={{ animationDelay: `${i * 0.15}s` }} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {blockedMe && !blocked && <p className="bg-[var(--nt-surface)] px-3.5 py-2 text-[13.5px] font-medium text-[var(--nt-soft)]">You can&apos;t message {friend}.</p>}
+          {lockedOut && !blocked && !blockedMe && <p className="bg-[var(--nt-surface)] px-3.5 py-2 text-[13px] font-semibold text-[var(--nt-soft)]">{lockedChatText(friend)}</p>}
+          {blocked && (
+            <div className="flex items-center gap-2 bg-[var(--nt-surface)] px-3.5 py-2 text-[13px] text-[var(--nt-soft)]">
+              <span className="flex-1">You blocked {friend}. Their messages are hidden.</span>
+              <button type="button" onClick={() => setBlock(false)} className={`${NIGHT_SECONDARY} h-8 px-3 text-[12.5px]`}>
+                Unblock
+              </button>
             </div>
           )}
-          {text.trim() || pendingPhoto ? (
-            <button
-              type="button"
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={send}
-              className="chat-send-shine glass-shine relative flex h-[35px] w-[35px] shrink-0 items-center justify-center overflow-hidden rounded-full text-white active:scale-95"
-              style={peach ? { background: "linear-gradient(135deg,#F7913F,#E2621A)" } : SEND_BG}
-              aria-label="Send"
-            >
-              <SendGlyph />
-            </button>
-          ) : (
-            <VoiceRecorder size="lg" disabled={self || blocked || blockedMe || uploading} onSend={sendVoice} onError={setError} onActive={setVoiceActive} />
+          {error && <p className="px-3.5 py-1 text-[12px] text-[var(--nt-error)]">{error}</p>}
+          {reply && (
+            <div className="flex items-center bg-[var(--nt-surface)] py-1 pl-4 pr-2">
+              <NightIcon name="reply" size={17} className="text-[var(--nt-link)]" />
+              <div className="min-w-0 flex-1 pl-2.5">
+                <p className="truncate text-[12.5px] font-semibold text-[var(--nt-link)]">Replying to {reply.label}</p>
+                <p className="truncate text-[13px] text-[var(--nt-soft)]">{reply.snippet}</p>
+              </div>
+              <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--nt-muted)]">
+                <NightIcon name="close" size={17} />
+              </button>
+            </div>
           )}
+          {uploading && <p className="px-4 py-1 text-[12.5px] text-[var(--nt-muted)]">Sending…</p>}
+          {/* 🖼 the waiting photo, above the bar: ✕ removes it, Edit edits it */}
+          {pendingPhoto && (
+            <div className="flex items-center px-3.5 pb-2 pt-1.5">
+              <span className="relative shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={pendingSrc} alt="Photo to send" className="h-16 w-16 rounded-xl object-cover shadow-md" />
+                <button
+                  type="button"
+                  onClick={() => setPendingPhoto(null)}
+                  aria-label="Remove photo"
+                  className="absolute -right-1.5 -top-1.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#0F0C26] text-white"
+                >
+                  <NightIcon name="close" size={12} stroke={2.4} />
+                </button>
+              </span>
+              <span className="pl-3">
+                <span className="block text-[13px] font-medium text-[var(--nt-soft)]">
+                  1 photo
+                  {pendingPhoto.type !== "image/gif" && (
+                    <>
+                      {" · "}
+                      <button type="button" onClick={() => (setEditingPhoto(pendingPhoto), setPendingPhoto(null))} className="font-semibold text-[var(--nt-link)]">
+                        Edit
+                      </button>
+                    </>
+                  )}
+                </span>
+                <span className="block text-[12.5px] text-[var(--nt-muted)]">Write something if you like, then send.</span>
+              </span>
+            </div>
+          )}
+
+          {/* ＋ menu, then the message box with 🙂 and send / mic inside */}
+          <div className="flex items-end gap-2 px-3 pb-[9px] pt-1.5">
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="Menu"
+                aria-expanded={menuOpen}
+                className="flex h-[46px] w-[46px] items-center justify-center rounded-full border border-[var(--nt-line)] bg-[var(--nt-surface)] transition active:scale-95"
+              >
+                <NightIcon name={menuOpen ? "close" : "plus"} size={20} />
+              </button>
+              {menuOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
+                  <div className="absolute bottom-[56px] left-0 z-40 max-h-[60dvh] w-[232px] overflow-y-auto rounded-[22px] border border-[var(--nt-line)] bg-[var(--nt-raise)] p-1.5 shadow-2xl">
+                    {menu.map(([icon, words, act, danger]) => (
+                      <button
+                        key={words}
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          act();
+                        }}
+                        className={`flex w-full items-center gap-[13px] rounded-[14px] px-3 py-[11px] text-left text-[14.5px] font-medium ${danger ? "text-[var(--nt-error)]" : ""}`}
+                      >
+                        <NightIcon name={icon} size={19} className={danger ? "" : "text-[var(--nt-soft)]"} />
+                        <span className="min-w-0 truncate">{words}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <div
+              className={`flex min-h-[46px] min-w-0 flex-1 items-center rounded-[23px] border bg-[var(--nt-surface)] pr-1 ${voiceActive ? "border-[var(--nt-error)]" : "border-[var(--nt-line)]"}`}
+            >
+              {!voiceActive && (
+                <>
+                  {/* 🙂 the box shows emotes as pictures (EmoteEditor); Enter sends. */}
+                  <EmoteEditor
+                    ref={inputRef}
+                    value={text}
+                    onChange={(v) => {
+                      const next = v.replace(/\u200B/g, "").replace(/\r/g, "").slice(0, 2000);
+                      setText(next);
+                      if (next.trim()) markTyping();
+                    }}
+                    newLineOnEnter
+                    // 🖼 a GIF / sticker from the keyboard (or a pasted picture) → the same as a photo
+                    onImage={(f) => setPendingPhoto(f)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        send();
+                      }
+                    }}
+                    placeholder={`Message ${friend}`}
+                    className="my-3 h-5 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent pl-4 pr-1 text-[15px] leading-5 outline-none"
+                  />
+                  <span className="flex h-[44px] shrink-0 items-center self-end">
+                    <EmojiPicker inputRef={inputRef} value={text} onChange={setText} inline night dockTo={emoteSlot} onSticker={sendSticker} />
+                  </span>
+                </>
+              )}
+              <span className={`flex shrink-0 items-center ${voiceActive ? "min-w-0 flex-1" : "h-[44px] self-end"}`}>
+                {!voiceActive && (text.trim() || pendingPhoto) ? (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={send}
+                    aria-label="Send"
+                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3D7BFF] to-[#8B5CFF] text-white active:scale-95"
+                  >
+                    <NightIcon name="send" size={18} />
+                  </button>
+                ) : (
+                  <VoiceRecorder size="night" disabled={self || blocked || blockedMe || uploading} onSend={sendVoice} onError={setError} onActive={setVoiceActive} />
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="pb-safe" />
         </div>
-        <div className="pb-safe" />
         <div ref={setEmoteSlot} />
       </div>
 
+      <input ref={fileRef} type="file" hidden onChange={(e) => (sendFile(e.target.files?.[0]), (e.target.value = ""))} />
+      {/* 📷 Camera · 🎥 Record · 🖼 Gallery: a photo waits in the box; a video goes as a file (the usual size limit) */}
+      <MediaChooser
+        open={mediaOpen}
+        onClose={() => setMediaOpen(false)}
+        accept="image/*"
+        allowVideo
+        onFile={(f) => {
+          if (!f) return;
+          if (f.type.startsWith("video/")) sendFile(f);
+          else (setPendingPhoto(f), inputRef.current?.focus());
+        }}
+      />
       {/* ✏️ edit the waiting photo; the edited one goes back above the box */}
       {editingPhoto && (
         <PhotoEditor

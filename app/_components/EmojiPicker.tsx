@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { EmoteEditorHandle } from "./EmoteEditor";
 import { createPortal } from "react-dom";
+import { NightIcon } from "./night/parts";
 import { EmotePanel } from "./Emote";
 import { StickerPanel } from "./StickerPanel";
 import type { PickedSticker } from "../../lib/stickers";
@@ -18,6 +19,7 @@ export function EmojiPicker({
   onChange,
   disabled,
   inline = false,
+  night = false,
   dockTo,
   onSticker,
 }: {
@@ -27,6 +29,8 @@ export function EmojiPicker({
   disabled?: boolean;
   /** Borderless 😊 sitting inside the text box (the popup opens to the left). */
   inline?: boolean;
+  /** 🌙 the Night message box: a line icon instead of the emoji. */
+  night?: boolean;
   /** Element under the chat bar the panel opens in (the app's place for it). */
   dockTo?: HTMLElement | null;
   /** 🎨 With this, the panel gets "Emoji | Stickers" tabs; a sticker tap sends it. */
@@ -134,14 +138,16 @@ export function EmojiPicker({
         aria-label={open ? "Keyboard" : "Emoji"}
         aria-expanded={open}
         className={
-          inline
+          night
+            ? "flex h-9 w-9 items-center justify-center rounded-full text-[var(--nt-soft)] disabled:opacity-40"
+            : inline
             ? "flex h-8 w-8 items-center justify-center rounded-full text-xl disabled:opacity-40"
             : `rounded-xl border px-2.5 text-lg sm:px-3 disabled:opacity-40 ${
                 open ? "border-[#2F80ED] bg-[#DCEBFB]" : "border-[#D5E3F5] bg-[#F4F9FF] hover:bg-[#EAF4FE]"
               }`
         }
       >
-        {open ? "⌨️" : "🙂"}
+        {night ? <NightIcon name={open ? "keyboard" : "smile"} size={21} /> : open ? "⌨️" : "🙂"}
       </button>
       {open &&
         dockTo &&
