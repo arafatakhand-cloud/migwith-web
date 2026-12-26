@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_MARKS, WINNER_STYLE, readMarks, type NameMarks } from "./winnerMarks";
 import { useEffect, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "./firebase";
@@ -50,8 +51,8 @@ export const SPECIAL_COLOR_STYLE_NAMES = [
 /** 🎂 The birthday colour (style 6): on for the whole birthday (24 hours). */
 export const BIRTHDAY_STYLE = 6;
 
-type Holders = { until: Map<string, number>; style: Map<string, number>; bdayDate: string; bday: Set<string>; rainbow: Set<string> };
-let holders: Holders = { until: new Map(), style: new Map(), bdayDate: "", bday: new Set(), rainbow: new Set() };
+type Holders = { until: Map<string, number>; style: Map<string, number>; bdayDate: string; bday: Set<string>; rainbow: Set<string>; marks: NameMarks };
+let holders: Holders = { until: new Map(), style: new Map(), bdayDate: "", bday: new Set(), rainbow: new Set(), marks: NO_MARKS };
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => {
   subs.add(f);
@@ -100,7 +101,7 @@ export function useSpecialColorListener(uid: string | undefined) {
       doc(db, "app_settings", "rainbow_names"),
       (snap) => {
         const names = ((snap.get("names") as unknown[]) || []).map((n) => String(n).trim().toLowerCase()).filter(Boolean);
-        holders = { ...holders, rainbow: new Set(names) };
+        holders = { ...holders, rainbow: new Set(names), marks: readMarks(names) }; // 🎄 winners share this list
         subs.forEach((f) => f());
       },
       () => {}
@@ -130,14 +131,23 @@ export const BANGLADESH_NAMES = new Set(["bangladesh"]);
 export const BANGLADESH_STYLE = 7;
 
 /** A coloured name: VIP / miglife, the "bangladesh" ID, or the birthday colour for the day. */
+/** 🎄 a contest winner right now */
+export function winnerNow(h: Holders, name?: string | null): boolean {
+  return (h.marks.winners.get(key(name).replace(/:$/, "")) || 0) > Date.now();
+}
+
 export function specialColorHas(h: Holders, name?: string | null): boolean {
+  // miglife's own rainbow can be turned off (Secret → Rainbow names); 🎂 still shows
+  if (h.marks.miglifeOff && isMainFounderName(key(name))) return birthdayToday(h, name);
+  if (winnerNow(h, name)) return true;
   return specialColorPaid(h, name) || birthdayToday(h, name) || BANGLADESH_NAMES.has(key(name)) || h.rainbow.has(key(name));
 }
 
 /** 0 = miglife's original rainbow, 1-5 = the buyer's own animation, 6 = 🎂 birthday. */
 export function specialColorStyle(h: Holders, name?: string | null): number {
   const n = key(name);
-  if (isMainFounderName(n)) return 0;
+  if (isMainFounderName(n)) return h.marks.miglifeOff && birthdayToday(h, n) ? BIRTHDAY_STYLE : 0;
+  if (winnerNow(h, n)) return WINNER_STYLE; // 🎄 contest winners, 30 days
   if (h.rainbow.has(n)) return 0;
   if (BANGLADESH_NAMES.has(n)) return BANGLADESH_STYLE;
   if (!specialColorPaid(h, n) && birthdayToday(h, n)) return BIRTHDAY_STYLE;
@@ -152,6 +162,11 @@ export function useSpecialColors() {
     birthday: (name?: string | null) => birthdayToday(h, name),
     /** 🌈 in miglife's Rainbow names list (its own Share Permissions row) */
     inRainbowList: (name?: string | null) => h.rainbow.has(key(name)),
+    /** 🎄 contest winners (lib/winnerMarks.ts) */
+    winner: (name?: string | null) => winnerNow(h, name),
+    winners: () => h.marks.winners,
+    winnerColors: () => h.marks.colors,
+    winnerStill: () => h.marks.still,
     styleOf: (name?: string | null) => specialColorStyle(h, name),
     /** Styles (1-5) held by people whose colour is on right now. */
     takenStyles: (exceptName?: string) => {

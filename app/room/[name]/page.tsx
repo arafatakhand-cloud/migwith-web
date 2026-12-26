@@ -112,6 +112,7 @@ import { NotInRoomPage } from "../../_components/NotInRoomPage";
 import { handleRoomCommand } from "../../../lib/roomCommands";
 import { handleWishCommand, wishLineOf } from "../../../lib/wishes";
 import { WishButton, WishCard } from "../../_components/RoomWishes";
+import { KickVoteBanner, sendKickVote } from "../../_components/KickVote";
 import { handleExtraCommand } from "../../../lib/extraCommands";
 import { rememberRecentRoom, useRoomPrefs } from "../../../lib/roomPrefs";
 import { storageSafeSegment, uploadChatImage } from "../../../lib/imageUpload";
@@ -1748,6 +1749,13 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   }, [loading, user, blocked]);
 
   // Everything the moderator commands and the ⋯ menu need.
+  // 🗳️ Public Kick: the server counts the votes
+  const voteKick = (name: string) => {
+    const resolved = roomUsers.find((u) => u.username.toLowerCase() === name.trim().toLowerCase())?.username || name.trim();
+    void sendKickVote(roomName, resolved).then((err) => {
+      if (err) note(`🗳️ ${err}`);
+    });
+  };
   const modCtx = (): ModContext | null => {
     if (!user || !profile) return null;
     // A hidden founder's moderation lines carry no name (they say "Admin").
@@ -1770,6 +1778,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       post: (t, type = "chat") => write({ text: t, type, giftName: "", clientCreatedAt: Date.now() }),
       postModeration: (t, color) => write({ text: t, type: "moderation", moderationColor: color }),
       clearForMe: () => clearChatRef.current?.(),
+      voteKick,
     };
   };
 
@@ -2634,6 +2643,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden border-[#CFE3F5] sm:rounded-2xl sm:border ${classic ? "bg-white" : "room-chat-bg bg-[#FFFFFF]"}`}>
             {/* The chat area: the /gift and @ name lists sit over it (never over the message box). */}
             <div className="relative flex min-h-0 flex-1 flex-col">
+            {/* 🗳️ running Public Kick votes */}
+            {user && <KickVoteBanner room={roomName} uid={user.uid} myName={profile?.username || ""} onVote={voteKick} />}
             {feelStep && feelStep.options.length > 0 ? (
               <FeelPicker
                 feels={feelStep.options}
@@ -3455,6 +3466,11 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                       type="button"
                       onClick={() => {
                         // Not allowed → only a short note; the list stays open (like the reference).
+                        if (!perms.canKick && perms.canVoteKick) {
+                          setKickOpen(false);
+                          voteKick(u.username);
+                          return;
+                        }
                         if (!perms.canKick) {
                           showKickToast(perms.isUserRoom ? "You are not authorized to kick him" : "Public kick is disabled for this room");
                           return;
@@ -4514,6 +4530,7 @@ function MessageRow({
                 brandMiglife(senderName)
               )}
               {!isRoomLine && isNexName(senderName) && <NexBadge className="ml-1" size={Math.max(15, Math.round(fontPx * 1.15))} />}
+              {!isRoomLine && special.winner(senderName) && <span title="Contest winner"> 🎄</span>}
               {avatarRow ? "" : ":"}
             </span>
           )}

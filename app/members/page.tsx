@@ -13,6 +13,7 @@ import { PageTitle, PastelCard, SectionLabel } from "../_components/LightCards";
 import { isMainFounderName } from "../../lib/founder";
 import { NexBadge, NEX_JADE } from "../_components/NexBadge";
 import { NexMembers } from "./_Nex";
+import { ContestWinners } from "../_components/ContestWinners";
 import { useIsClassic } from "../../lib/uiStyle";
 import { CountryPickerDialog } from "../_components/CountryPicker";
 import { countryFlag, countryInfoFor, countryWithFlag } from "../../lib/countries";
@@ -142,6 +143,8 @@ const MANAGEMENT: Category[] = [
   { id: "elite_user", icon: <HonorIcon />, title: "Honor Members", subtitle: "Honor members", color: "#1565D8", roles: ["elite_user", "elite"] },
 ];
 const COMMUNITY: Category[] = [
+  // 🎄 2026-12-25 (miglife): winners of the last 30 days (ContestWinners.tsx)
+  { id: "contest", icon: "🎄", title: "Contest Winners", subtitle: "Winners of the last 30 days", color: "#D3283A", roles: [] },
   { id: "mentor", icon: "💼", title: "Mentor", subtitle: "Mentors", color: "#E12A2A", roles: ["mentor"] },
   { id: "merchant", icon: "🏪", title: "Merchant", subtitle: "Verified merchants", color: "#7B1FB8", roles: ["merchant"] },
   { id: "top", icon: "🏆", title: "Top Level Users", subtitle: "Highest level users", color: "#E0B000", roles: [] },
@@ -319,7 +322,9 @@ export default function MembersPage() {
           <>
             {/* ‹ goes back to all the categories */}
             <PageTitle title={selected.title} subtitle={selected.subtitle} icon={selected.icon} onBack={() => setSelected(null)} />
-            {selected.id === "nex" ? (
+            {selected.id === "contest" ? (
+              <ContestWinners />
+            ) : selected.id === "nex" ? (
               <NexMembers isMiglife={isFounder} />
             ) : (
               <>

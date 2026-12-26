@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { useSpecialColors } from "../../lib/specialColor";
 
 // 🌈 Rainbow names, like the app's appendMiglifeRainbow:
 //   style 0 = miglife's original rainbow
@@ -11,6 +12,7 @@ import type { CSSProperties } from "react";
 //   5 Gold Sparkle — rainbow letters with a white sparkle running across
 //   6 🎂 Birthday   — pink ↔ gold wave, for the whole birthday (everyone)
 //   7 🇧🇩 Bangladesh — the flag's green ↔ red wave (the "bangladesh" ID)
+//   8 🎄 Contest winner — red · gold · green, or the colours miglife picked
 // Every letter runs the same CSS cycle (globals.css .rb-*) from its own
 // starting point, so the page needs no timers.
 
@@ -43,7 +45,43 @@ function letterStyle(style: number, i: number, n: number): [string, CSSPropertie
   }
 }
 
+const WINNER_DEFAULT = ["#E22636", "#E09608", "#129E52"];
+
+// 🎄 style 8, like the app's winnerLetter: moving (each letter stays cleanly in one colour and
+// changes over quickly; one colour = a soft light running along), or standing still.
+function WinnerName({ name, className }: { name: string; className: string }) {
+  const special = useSpecialColors();
+  const own = special.winnerColors();
+  const colors = own.length ? own : WINNER_DEFAULT;
+  const still = special.winnerStill() && own.length > 0;
+  const chars = Array.from(name);
+  const n = Math.max(1, chars.length);
+  const vars = Object.fromEntries(colors.map((c, i) => [`--w${i + 1}`, c]));
+  return (
+    <span className={`font-bold ${className}`} data-notranslate style={vars as CSSProperties}>
+      {chars.map((ch, i) => {
+        if (still) {
+          const p = (i / Math.max(1, n - 1)) * (colors.length - 1);
+          const k = Math.min(Math.floor(p), colors.length - 1);
+          const next = colors[Math.min(k + 1, colors.length - 1)];
+          return (
+            <span key={i} style={{ color: `color-mix(in hsl, ${next} ${Math.round((p - k) * 100)}%, ${colors[k]})` }}>
+              {ch}
+            </span>
+          );
+        }
+        return (
+          <span key={i} className={`rb-win rb-win${colors.length}`} style={{ animationDelay: `${-frac(1 - (i / n) * 0.8) * 2.4}s` }}>
+            {ch}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export function RainbowName({ name, style = 0, className = "" }: { name: string; style?: number; className?: string }) {
+  if (style === 8) return <WinnerName name={name} className={className} />;
   const chars = Array.from(name);
   return (
     <span className={`font-bold ${className}`} data-notranslate>

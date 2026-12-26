@@ -524,6 +524,7 @@ export default function SecretPage() {
           { icon: "🗑", label: "Delete Account", hint: "For a “Delete my account” email · deleted after 7 days", tint: "#E53935", key: "delete_account", ok: f.can("delete_account") },
           { icon: "✔", label: "Verified", hint: "Give or remove the ✔ tick by MIG ID", tint: "#1D9BF0", href: "/secret/verified", ok: f.can("verified") },
           { icon: "🌈", label: "miGlife Rainbow names", hint: "Give an ID miGlife's moving rainbow name", tint: "#E91E63", href: "/secret/rainbow-names", ok: f.can("vip") },
+          { icon: "🎄", label: "Contest Winners", hint: "Winners get a name colour and badge for 30 days", tint: "#D3283A", href: "/secret/contest-winners", ok: f.can("vip") },
           { icon: "🎨", label: "Role & Style colours", hint: "ID colour of each role and Style Studio colour", tint: "#0088A8", href: "/secret/colors", ok: f.isMigwith },
           { icon: "🎁", label: "Voucher", hint: "Coins in each box · winners · how often", tint: "#DB2777", href: "/secret/voucher", ok: f.isMigwith },
           { icon: "🧑‍🏫", label: "Mentor Trail", hint: "Which Mentor got how much trail, by day", tint: "#C2410C", href: "/secret/mentor-trail", ok: f.isMigwith },

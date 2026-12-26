@@ -1995,3 +1995,17 @@ html[data-theme="dark_night"] .lobby-round-label { color: #F1F1F3; }
 html[data-theme="dark_night"] [data-wishes] { background: #1C2333; color: #E5E7EB; }
 html[data-theme="dark_night"] [data-wishes] .wish-chip { background: #2B3446; color: #E5E7EB; }
 html[data-theme="dark_night"] [data-wishes] .wish-cell { border-color: #2B3446; }
+
+/* 🎄 contest winner names (RainbowName style 8) */
+.rb-win { animation-duration: 2.4s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.rb-win1 { animation-name: rb-win1; color: var(--w1); }
+@keyframes rb-win1 { 0%, 24%, 76%, 100% { color: color-mix(in srgb, var(--w1) 92%, black); } 50% { color: color-mix(in srgb, var(--w1) 40%, white); } }
+.rb-win2 { animation-name: rb-win2; }
+@keyframes rb-win2 { 0.00%, 37.00% { color: var(--w1); } 50.00%, 87.00% { color: var(--w2); } 100% { color: var(--w1); } }
+.rb-win3 { animation-name: rb-win3; }
+@keyframes rb-win3 { 0.00%, 24.67% { color: var(--w1); } 33.33%, 58.00% { color: var(--w2); } 66.67%, 91.33% { color: var(--w3); } 100% { color: var(--w1); } }
+.rb-win4 { animation-name: rb-win4; }
+@keyframes rb-win4 { 0.00%, 18.50% { color: var(--w1); } 25.00%, 43.50% { color: var(--w2); } 50.00%, 68.50% { color: var(--w3); } 75.00%, 93.50% { color: var(--w4); } 100% { color: var(--w1); } }
+.rb-win5 { animation-name: rb-win5; }
+@keyframes rb-win5 { 0.00%, 14.80% { color: var(--w1); } 20.00%, 34.80% { color: var(--w2); } 40.00%, 54.80% { color: var(--w3); } 60.00%, 74.80% { color: var(--w4); } 80.00%, 94.80% { color: var(--w5); } 100% { color: var(--w1); } }
+@media (prefers-reduced-motion: reduce) { .rb-win { animation-play-state: paused; } }

@@ -969,6 +969,11 @@ export default function ProfilePage() {
                 {secondRole.label}
               </span>
             )}
+            {special.winner(username) && (
+              <span className="pf-chip inline-flex items-center gap-1 rounded-full bg-gradient-to-b from-white to-[#F4F7FC] px-3 py-[5px] text-[13px] font-extrabold text-[#D3283A]">
+                🎄 Contest Winner
+              </span>
+            )}
             {/* 💠 NEX: an extra title, next to the role chips */}
             {profile.nex && <NexBadge size={30} />}
             {team && (

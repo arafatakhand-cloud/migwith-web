@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "../../../lib/firebase";
-import { useFounderPerms } from "../../../lib/founder";
+import { MIGLIFE_RAINBOW_OFF, readMarks } from "../../../lib/winnerMarks";
+import { isMainFounderName, useFounderPerms } from "../../../lib/founder";
 import { RainbowName } from "../../_components/RainbowName";
 import { FounderShell, card, input } from "../_Shell";
 
@@ -37,10 +38,20 @@ export default function RainbowNamesPage() {
     }
   };
 
+  // "!…" entries are marks (winners, colours), not IDs; winners the server added are not shown
+  const marks = readMarks(names);
+  const ids = names.filter((n) => !n.startsWith("!") && !marks.auto.has(n));
+
   const submit = async () => {
     const raw = name.trim();
     const n = raw.toLowerCase();
     if (!n || busy) return;
+    // miglife's own rainbow: on again (no list entry needed — miglife has it by default)
+    if (isMainFounderName(n)) {
+      if (!marks.miglifeOff) return setMsg({ text: "miglife already has the rainbow.", error: false });
+      await save(names.filter((x) => x !== MIGLIFE_RAINBOW_OFF), "✓ miglife has the rainbow again");
+      return setName("");
+    }
     setBusy(true);
     let exists = true;
     try {
@@ -70,9 +81,17 @@ export default function RainbowNamesPage() {
         {msg && <p className={`mt-2 text-sm font-bold ${msg.error ? "text-[#D32F2F]" : "text-[#16A34A]"}`}>{msg.text}</p>}
       </div>
       <div className={`${card} mt-3`}>
-        <p className="text-xs font-black tracking-wider text-[#8A5A38]">RAINBOW IDs · {names.length}</p>
-        {names.length === 0 && <p className="mt-2 text-sm text-[#8A5A38]">Nobody yet</p>}
-        {names.map((n) => (
+        <p className="text-xs font-black tracking-wider text-[#8A5A38]">RAINBOW IDs · {ids.length + (marks.miglifeOff ? 0 : 1)}</p>
+        {ids.length === 0 && marks.miglifeOff && <p className="mt-2 text-sm text-[#8A5A38]">Nobody yet</p>}
+        {!marks.miglifeOff && (
+          <div className="flex items-center py-2.5">
+            <span className="flex-1 text-[16px]"><RainbowName name="miglife" style={0} /></span>
+            <button type="button" disabled={busy} onClick={() => save([...names, MIGLIFE_RAINBOW_OFF].sort(), "miglife's rainbow was removed (normal blue)")} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
+              Remove
+            </button>
+          </div>
+        )}
+        {ids.map((n) => (
           <div key={n} className="flex items-center border-t border-[#F6E3D3] py-2.5 first:border-0">
             <span className="flex-1 text-[16px]"><RainbowName name={n} style={0} /></span>
             <button type="button" disabled={busy} onClick={() => save(names.filter((x) => x !== n), `${n}'s rainbow was removed`)} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
