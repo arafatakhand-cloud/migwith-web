@@ -113,24 +113,60 @@ export function NightChip({ text, on, onClick, chipRef }: { text: string; on: bo
   );
 }
 
-/** Chats and Friends are one tab (like the app): the two sides. */
-export function ChatsFriendsSwitch({ on }: { on: "chats" | "friends" }) {
+const AWAY = "#FFC83D", BUSY = "#FF5470", HIDDEN = "#8A84AE", ONLINE = "#22C98A";
+/** A person's presence dot colour (grey when offline). */
+export const presenceColor = (online: boolean, presence: string) => (!online ? HIDDEN : presence === "AWAY" ? AWAY : presence === "BUSY" ? BUSY : ONLINE);
+
+/** A person: photo with a dot, name, one line under it, and something on the right. */
+export function NightPersonRow({ name, photo, dot, line, strong = false, level = 0, href, onClick, onPhoto, end }: {
+  name: string; photo?: string; dot?: string; line?: string; strong?: boolean; level?: number;
+  href?: string; onClick?: () => void; onPhoto?: () => void; end?: React.ReactNode;
+}) {
+  const body = (
+    <span className="min-w-0 flex-1 text-left">
+      <span className="flex items-center gap-[7px]">
+        <span data-notranslate className="truncate text-[16.5px] font-semibold">{name}</span>
+        {level > 0 && <span className="shrink-0 rounded-full bg-[#3D7BFF]/15 px-2 text-[11px] font-bold leading-[18px] text-[var(--nt-link)]">Lv {level}</span>}
+      </span>
+      {line && <span data-notranslate className={`block truncate text-[14px] ${strong ? "font-semibold text-[var(--nt-ink)]" : "text-[var(--nt-muted)]"}`}>{line}</span>}
+    </span>
+  );
+  const face = (
+    <span className="relative block">
+      <NightAvatar name={name} size={52} photo={photo} />
+      {dot && <span className="absolute bottom-0 right-0 h-[14px] w-[14px] rounded-full border-[2.5px] border-[var(--nt-night)]" style={{ background: dot }} />}
+    </span>
+  );
   return (
-    <div className="flex gap-2 px-4 pt-3">
-      {(
-        [["chats", "Chats", "/messages"], ["friends", "Friends", "/"]] as const
-      ).map(([k, label, href]) => (
-        <Link
-          key={k}
-          href={href}
-          data-nodark=""
-          className={`flex h-10 flex-1 items-center justify-center rounded-full border text-[14.5px] ${
-            on === k ? "border-[var(--nt-chip-on)] bg-[var(--nt-chip-on)] font-semibold text-[var(--nt-chip-text)]" : "border-[var(--nt-line)] bg-[var(--nt-surface)] font-medium text-[var(--nt-soft)]"
-          }`}
-        >
-          {label}
-        </Link>
-      ))}
+    <div className="flex items-center gap-[13px] px-5 py-[9px]">
+      {onPhoto ? (
+        <button type="button" onClick={onPhoto} aria-label={name} className="shrink-0 rounded-full">{face}</button>
+      ) : href ? (
+        <Link href={href} className="shrink-0">{face}</Link>
+      ) : (
+        face
+      )}
+      {href ? (
+        <Link href={href} className="flex min-w-0 flex-1">{body}</Link>
+      ) : (
+        <button type="button" onClick={onClick} className="flex min-w-0 flex-1">{body}</button>
+      )}
+      {end}
+    </div>
+  );
+}
+
+/** The blue-violet button, and the quiet one beside it. */
+export const NIGHT_PRIMARY = "inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-[#3D7BFF] to-[#8B5CFF] font-semibold text-white transition active:scale-95 disabled:opacity-50";
+export const NIGHT_SECONDARY = "inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--nt-line)] bg-[var(--nt-surface)] font-semibold text-[var(--nt-ink)] transition active:scale-95 disabled:opacity-50";
+
+/** An empty page: a title, a line and one or two buttons. */
+export function NightEmpty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-8 py-11 text-center">
+      <p className="nt-display text-[23px] font-bold">{title}</p>
+      <p className="mb-5 mt-1.5 text-[15px] text-[var(--nt-soft)]">{text}</p>
+      {children}
     </div>
   );
 }

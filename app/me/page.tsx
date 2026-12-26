@@ -3,7 +3,7 @@
 // 🌙 Me (the app's NightMePage): my card, my coins, and everything from the side menu.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { useFounderPerms } from "../../lib/founder";
 import { returnToMiglife, useSwitchedSession } from "../../lib/switchAccount";
@@ -13,12 +13,13 @@ import { useSession } from "../_components/AppSession";
 import { PageShell } from "../_components/PageShell";
 import { openPresencePopup } from "../_components/PresencePopup";
 import { openDailySpin } from "../_components/DailySpinPopup";
+import { StatusEditor } from "../_components/StatusEditor";
 import { InstallMenuButton } from "../_components/InstallHint";
 import { FACEBOOK_GROUP_URL, logoutNow } from "../_components/SideMenu";
 import { NightAvatar, NightCount, NightIcon, NightRound } from "../_components/night/parts";
 import type { NightIconName } from "../../lib/nightIcons";
 
-type Me = { level: number; xp: number; coins: number; photo: string; presence: string };
+type Me = { level: number; xp: number; coins: number; photo: string; presence: string; status: string };
 type Row = { label: string; icon: NightIconName; tint: string; href?: string; onClick?: () => void; badge?: number; danger?: boolean };
 
 const short = (n: number) => (n >= 1_000_000 ? `${(Math.floor(n / 10_000) / 100).toFixed(2)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
@@ -35,6 +36,12 @@ export default function MePage() {
   const switched = useSwitchedSession();
   const [me, setMe] = useState<Me | null>(null);
   const [askLogout, setAskLogout] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null); // the status editor, while open
+  const saveStatus = async () => {
+    if (!uid || draft === null) return;
+    await updateDoc(doc(db, "users", uid), { statusMessage: draft.trim().slice(0, 300), statusUpdatedAt: serverTimestamp() }).catch(() => {});
+    setDraft(null);
+  };
 
   useEffect(() => {
     if (!uid) return;
@@ -46,6 +53,7 @@ export default function MePage() {
         coins: Number(d.balance || 0),
         photo: String(d.photoUrl || d.profilePic || d.avatarUrl || d.imageUrl || "").trim(),
         presence: String(d.presenceStatus || "ONLINE").toUpperCase(),
+        status: String(d.statusMessage || "").trim(),
       });
     });
   }, [uid]);
@@ -108,6 +116,11 @@ export default function MePage() {
               <NightIcon name="chevron" size={20} />
             </Link>
           </div>
+          {/* 💬 my status line (friends see it in their list) */}
+          <button type="button" onClick={() => setDraft(me?.status || "")} className="mt-3 flex w-full items-center gap-2 rounded-2xl bg-[var(--nt-raise)] px-3.5 py-2.5 text-left">
+            <NightIcon name="smilePlus" size={17} className="text-[var(--nt-muted)]" />
+            <span data-notranslate className={`min-w-0 flex-1 truncate text-[14.5px] ${me?.status ? "font-medium" : "text-[var(--nt-muted)]"}`}>{me?.status || "What are you thinking?"}</span>
+          </button>
           <Link href="/level" className="mt-4 block">
             <span className="flex justify-between text-[13px] font-medium">
               <b className="text-[14px] font-semibold">Level {level}</b>
@@ -163,6 +176,8 @@ export default function MePage() {
         </div>
         <p className="mt-4 text-center text-[12.5px] text-[var(--nt-muted)]">miGlife Web</p>
       </div>
+
+      {draft !== null && <StatusEditor value={draft} onChange={setDraft} onCancel={() => setDraft(null)} onSave={saveStatus} />}
 
       {askLogout && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-6" onClick={() => setAskLogout(false)}>

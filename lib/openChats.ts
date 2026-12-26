@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { rememberRecentChats } from "./recentChats";
 
 // 💬 Private chats you opened, shown as tabs in the top bar like the app (2026-12-10 FIX:
 // a chat tab used to vanish as soon as you swiped to another tab). A chat tab stays until
@@ -29,6 +30,7 @@ function write(uid: string, list: string[]) {
 }
 
 export function addOpenChat(uid: string, friend: string) {
+  rememberRecentChats(uid, [friend]);
   const cur = readOpenChats(uid);
   if (cur.some((f) => f.toLowerCase() === friend.toLowerCase())) return;
   write(uid, [...cur, friend].slice(-MAX_OPEN));

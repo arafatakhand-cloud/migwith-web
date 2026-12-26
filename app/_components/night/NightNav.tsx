@@ -12,7 +12,7 @@ import { NightIcon } from "./parts";
 const TABS = [
   { key: "home", href: "/feed", icon: "home", label: "Home", paths: ["/feed"] },
   { key: "rooms", href: "/rooms", icon: "room", label: "Rooms", paths: ["/rooms"] },
-  { key: "chats", href: "/messages", icon: "chat", label: "Chats", paths: ["/messages", "/friends", "/"] },
+  { key: "chats", href: "/messages", icon: "chat", label: "Chats", paths: ["/messages", "/"] },
   { key: "me", href: "/me", icon: "me", label: "Me", paths: ["/me"] },
 ] as const;
 

@@ -34,7 +34,7 @@ import { roomLockedForMe } from "../../lib/roomLockGate";
 import { PageShell } from "../_components/PageShell";
 import { isMainFounderName } from "../../lib/founder";
 import { LUXURY_BET_ROOM, useLuxuryBetAccess } from "../_components/LuxuryBet";
-import { countryFlag, countryInfoFor } from "../../lib/countries";
+import { roomEmoji, roomTint } from "../../lib/roomEmoji";
 import { useSenderColors } from "../../lib/senderColors";
 import { NightAvatar, NightIcon, NightRound } from "../_components/night/parts";
 
@@ -77,26 +77,6 @@ function capacityForLevel(level: number): number {
 const ROOMS_FRESH_MS = 30_000;
 // ⚡ the opened headings and the order stay while the site is open
 const roomsLook: { open: Record<string, boolean>; byAZ: boolean } = { open: {}, byAZ: false };
-
-const TINTS = ["#3D7BFF", "#FFB23D", "#E8457D", "#17B890", "#9B5CFF"];
-
-/** The picture on a room's tile (the app's nightRoomEmoji). */
-function roomEmoji(room: string): string {
-  if (OFFICIAL_COUNTRY_ROOMS.includes(room)) {
-    const c = countryInfoFor(room);
-    return c ? countryFlag(c.iso) : "🌍";
-  }
-  const n = room.toLowerCase();
-  if (n.includes("cricket")) return "🏏";
-  if (n.includes("ludo")) return "🎲";
-  if (n.includes("teen patti") || n.includes("29") || n.includes("lowcard")) return "🃏";
-  if (n.includes("royale")) return "👑";
-  if (n.includes("trivia") || n.includes("quiz")) return "🧠";
-  if (n.includes("luxury")) return "🎰";
-  if (n.includes("gift")) return "🎁";
-  if (n.includes("music")) return "🎵";
-  return "💬";
-}
 
 const roomsMemory: {
   uid: string;
@@ -521,7 +501,7 @@ export function RoomsList() {
     const max = roomMax(name);
     const game = gameSet.has(name);
     const title = roomListName(name);
-    const tint = game ? TINTS[1] : TINTS[title.split("").reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
+    const tint = roomTint(title, game);
     const here = count > 0 ? people[name]?.names || [] : [];
     const fav = favorites.includes(name);
     return (
