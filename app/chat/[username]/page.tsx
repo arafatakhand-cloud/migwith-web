@@ -1069,7 +1069,7 @@ export default function PrivateChatPage() {
                     <NightIcon name="send" size={18} />
                   </button>
                 ) : (
-                  <VoiceRecorder size="night" disabled={self || blocked || blockedMe || uploading} onSend={sendVoice} onError={setError} onActive={setVoiceActive} />
+                  <VoiceRecorder disabled={self || blocked || blockedMe || uploading} onSend={sendVoice} onError={setError} onActive={setVoiceActive} />
                 )}
               </span>
             </div>
