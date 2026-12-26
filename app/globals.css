@@ -2014,12 +2014,12 @@ html[data-theme="dark_night"] [data-wishes] .wish-cell { border-color: #2B3446; 
 :root {
   --nt-night: #F5F3FB; --nt-surface: #FFFFFF; --nt-raise: #EEEAFB; --nt-line: #E4DFF4;
   --nt-ink: #17133A; --nt-soft: #4F4977; --nt-muted: #6E6794; --nt-link: #2C5FD6;
-  --nt-chip-on: #17133A; --nt-chip-text: #FFFFFF; --nt-error: #D02947;
+  --nt-chip-on: #17133A; --nt-chip-text: #FFFFFF; --nt-error: #D02947; --nt-green: #0E8F63; --nt-rose: #D02947;
 }
 html[data-theme="dark_night"] {
   --nt-night: #0F0C26; --nt-surface: #17133A; --nt-raise: #221C4E; --nt-line: #302A60;
   --nt-ink: #F5F3FF; --nt-soft: #BDB7E0; --nt-muted: #9790C4; --nt-link: #8FB1FF;
-  --nt-chip-on: #F5F3FF; --nt-chip-text: #17133A; --nt-error: #FF6B81;
+  --nt-chip-on: #F5F3FF; --nt-chip-text: #17133A; --nt-error: #FF6B81; --nt-green: #55E0A8; --nt-rose: #FF8FAE;
 }
 .nt { font-family: var(--font-nt-body), system-ui, sans-serif; color: var(--nt-ink); }
 .nt-display { font-family: var(--font-nt-display), var(--font-nt-body), system-ui, sans-serif; letter-spacing: -0.02em; }
