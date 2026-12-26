@@ -418,6 +418,61 @@ function ColorRequestCard({ a, isNew }: { a: Alert; isNew: boolean }) {
   );
 }
 
+const founderSpecialColor = httpsCallable<{ action: "approve" | "reject"; id: string }, { ok?: boolean }>(functions, "founderSpecialColor");
+
+// 🌈 VIP Subscription request (miglife only gets it): Approve / Reject here, like
+// the app. The server takes the coins on Approve and asks for the open Secret.
+function VipRequestCard({ a, isNew }: { a: Alert; isNew: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [locked, setLocked] = useState(false);
+  const [local, setLocal] = useState<string | null>(null);
+  const [live, setLive] = useState<string | null>(null);
+  useEffect(
+    () => onSnapshot(doc(db, "special_color_requests", a.requestId), (s) => setLive(s.get("status") || null), () => {}),
+    [a.requestId]
+  );
+  const result = a.resolution || (live === "approved" || live === "rejected" ? live : null) || local;
+  const act = async (approve: boolean) => {
+    setBusy(true);
+    setError("");
+    setLocked(false);
+    try {
+      await founderSpecialColor({ action: approve ? "approve" : "reject", id: a.requestId });
+      setLocal(approve ? "approved" : "rejected");
+      // (the alerts rule takes "approved" / "cancelled" only)
+      await updateDoc(doc(db, "alerts", a.id), { read: true, resolved: true, resolution: approve ? "approved" : "cancelled" }).catch(() => {});
+    } catch (e: any) {
+      const msg = String(e?.message || "");
+      const secret = msg.includes("Open miGlife secret first");
+      setLocked(secret);
+      setError(secret ? "🔒 Open miGlife secret first, then tap again." : msg || "Something went wrong. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AlertAsk
+      type={a.type}
+      who={a.fromUsername}
+      text="VIP Subscription request"
+      at={a.createdAtMs}
+      isNew={isNew}
+      sub={a.text.replace(/^🌈 VIP Subscription request: /, "")}
+      result={result === "cancelled" ? "rejected" : result}
+      yes="Approve"
+      no="Reject"
+      done="Approved"
+      busy={busy}
+      error={error}
+      linkText={locked ? "Open miGlife secret" : undefined}
+      linkHref={locked ? "/secret" : undefined}
+      onYes={() => act(true)}
+      onNo={() => act(false)}
+    />
+  );
+}
+
 // 🏪 Merchant / 💼 Mentor tag request: same Firestore writes as the app.
 function TagRequestCard({ a, isNew }: { a: Alert; isNew: boolean }) {
   const merchant = a.type === "merchant_tag_request";
@@ -691,6 +746,7 @@ export default function AlertsPage() {
     if (a.type === "blog_mate_req" && a.postId) return <MateRequest a={a} isNew={isNew} />;
     if (a.type === "birthday") return <div className="px-[18px] py-1.5"><BirthdayCard a={a} /></div>;
     if (a.type === "color_purchase_request" && a.requestId) return <ColorRequestCard a={a} isNew={isNew} />;
+    if (a.type === "special_color_request" && a.requestId) return <VipRequestCard a={a} isNew={isNew} />;
     if ((a.type === "merchant_tag_request" || a.type === "mentor_tag_request") && a.requestId) return <TagRequestCard a={a} isNew={isNew} />;
     if (a.type === "mentor_renew_request" && a.requestId)
       return (
