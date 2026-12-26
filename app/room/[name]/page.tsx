@@ -115,6 +115,7 @@ import { handleRoomCommand } from "../../../lib/roomCommands";
 import { handleWishCommand, wishLineOf } from "../../../lib/wishes";
 import { WishButton, WishCard } from "../../_components/RoomWishes";
 import { KickVoteBanner, sendKickVote } from "../../_components/KickVote";
+import { MeetingDock, MeetingStage } from "../../_components/MeetingVoice";
 import { handleExtraCommand } from "../../../lib/extraCommands";
 import { rememberRecentRoom, useRoomPrefs } from "../../../lib/roomPrefs";
 import { storageSafeSegment, uploadChatImage } from "../../../lib/imageUpload";
@@ -2645,6 +2646,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
           <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden border-[var(--nt-line)] sm:rounded-2xl sm:border ${classic ? "bg-white" : "room-chat-bg bg-[var(--nt-night)]"}`}>
             {/* The chat area: the /gift and @ name lists sit over it (never over the message box). */}
             <div className="relative flex min-h-0 flex-1 flex-col">
+            {/* 🎙 the Meeting room's live voice: who is on mic */}
+            {user && !locked && <MeetingStage room={roomName} uid={user.uid} />}
             {/* 🗳️ running Public Kick votes */}
             {user && <KickVoteBanner room={roomName} uid={user.uid} myName={profile?.username || ""} onVote={voteKick} />}
             {feelStep && feelStep.options.length > 0 ? (
@@ -3034,6 +3037,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                 <TriviaPanel state={trivia} uid={user.uid} isStaff={perms.isAppStaffHere} />
               </div>
             )}
+
+            {!locked && <MeetingDock room={roomName} />}
 
             {/* Text bar, like the app's (in the MIG Royale room it sits inside the box) */}
             {!royale && (
