@@ -75,7 +75,7 @@ export function TopBar() {
   const currentRoom = pathname.startsWith("/room/") ? decodeURIComponent(pathname.slice("/room/".length)) : null;
   // 🔦 open room tabs with something new in them glow red ⇄ green
   const glowingRooms = useGlowingRoomTabs(uid, openRooms, currentRoom);
-  useEffect(() => setRoomsGlow(glowingRooms.size > 0), [glowingRooms]);
+  useEffect(() => setRoomsGlow(glowingRooms), [glowingRooms]);
 
   // Keep the rooms you are in but not looking at fresh (the open room page does its own).
   useEffect(() => {

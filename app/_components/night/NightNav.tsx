@@ -50,7 +50,7 @@ export function NightNav() {
       <div className="flex items-center justify-between rounded-full border border-[var(--nt-line)] bg-[var(--nt-surface)] p-[7px] shadow-[0_8px_24px_#100C2A55]">
         {TABS.map((t) => {
           const on = t.key === current.key;
-          const dot = (t.key === "chats" && badges.messages + badges.requests > 0) || (t.key === "rooms" && roomsGlow) || (t.key === "me" && badges.emails > 0);
+          const dot = (t.key === "chats" && badges.messages + badges.requests > 0) || (t.key === "rooms" && roomsGlow.size > 0) || (t.key === "me" && badges.emails > 0);
           return (
             <Link
               key={t.key}

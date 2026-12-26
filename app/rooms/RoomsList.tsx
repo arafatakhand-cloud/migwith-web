@@ -10,6 +10,7 @@ import {
   getCountFromServer,
   getDocs,
   increment,
+  limit,
   query,
   serverTimestamp,
   setDoc,
@@ -33,8 +34,9 @@ import { roomLockedForMe } from "../../lib/roomLockGate";
 import { PageShell } from "../_components/PageShell";
 import { isMainFounderName } from "../../lib/founder";
 import { LUXURY_BET_ROOM, useLuxuryBetAccess } from "../_components/LuxuryBet";
-import { useIsClassic } from "../../lib/uiStyle";
-import { RefreshButton } from "../_components/RefreshButton";
+import { countryFlag, countryInfoFor } from "../../lib/countries";
+import { useSenderColors } from "../../lib/senderColors";
+import { NightAvatar, NightIcon, NightRound } from "../_components/night/parts";
 
 /** A Firestore Timestamp (or anything else) as milliseconds; 0 when missing. */
 function toMillisSafe(v: unknown): number {
@@ -73,8 +75,28 @@ function capacityForLevel(level: number): number {
 // Rooms shows it at once (no "0/50" while it counts again), and re-reads only
 // after ROOMS_FRESH_MS or a ↻.
 const ROOMS_FRESH_MS = 30_000;
-// 📂 BUG FIX (miglife: "fold a folder, change tab, come back → it opens by itself")
-const roomFolds: { classic: Record<string, boolean>; modern: Record<string, boolean> } = { classic: {}, modern: {} };
+// ⚡ the opened headings and the order stay while the site is open
+const roomsLook: { open: Record<string, boolean>; byAZ: boolean } = { open: {}, byAZ: false };
+
+const TINTS = ["#3D7BFF", "#FFB23D", "#E8457D", "#17B890", "#9B5CFF"];
+
+/** The picture on a room's tile (the app's nightRoomEmoji). */
+function roomEmoji(room: string): string {
+  if (OFFICIAL_COUNTRY_ROOMS.includes(room)) {
+    const c = countryInfoFor(room);
+    return c ? countryFlag(c.iso) : "🌍";
+  }
+  const n = room.toLowerCase();
+  if (n.includes("cricket")) return "🏏";
+  if (n.includes("ludo")) return "🎲";
+  if (n.includes("teen patti") || n.includes("29") || n.includes("lowcard")) return "🃏";
+  if (n.includes("royale")) return "👑";
+  if (n.includes("trivia") || n.includes("quiz")) return "🧠";
+  if (n.includes("luxury")) return "🎰";
+  if (n.includes("gift")) return "🎁";
+  if (n.includes("music")) return "🎵";
+  return "💬";
+}
 
 const roomsMemory: {
   uid: string;
@@ -85,9 +107,11 @@ const roomsMemory: {
   maxes: Record<string, number>;
   countKey: string;
   countAt: number;
-} = { uid: "", userRooms: [], listAt: 0, level: 0, counts: {}, maxes: {}, countKey: "", countAt: 0 };
+  people: Record<string, { at: number; names: string[] }>;
+  locked: string[];
+} = { uid: "", userRooms: [], listAt: 0, level: 0, counts: {}, maxes: {}, countKey: "", countAt: 0, people: {}, locked: [] };
 
-export function RoomsList({ embedded = false, full = false }: { embedded?: boolean; full?: boolean } = {}) {
+export function RoomsList() {
   const router = useRouter();
   const { user, username, loading } = useCurrentUser();
   // ⏰ tapping a room you were auto left from = coming back in
@@ -116,18 +140,15 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
     if (await roomLockedForMe(name, user.uid, username)) setLockedPopup(name);
     else router.push(roomHref(name));
   };
-  // 📂 folded / open is kept while the site is open (it reset to "all open" after every tab change)
-  const [classicOpen, setClassicOpen] = useState<Record<string, boolean>>(roomFolds.classic);
-  const [modernOpen, setModernOpen] = useState<Record<string, boolean>>(roomFolds.modern);
+  const [searching, setSearching] = useState(false);
+  // the headings opened with "See all", and the order of Busy right now
+  const [open, setOpen] = useState<Record<string, boolean>>(roomsLook.open);
+  const [byAZ, setByAZ] = useState(roomsLook.byAZ);
   useEffect(() => {
-    roomFolds.classic = classicOpen;
-    roomFolds.modern = modernOpen;
-  }, [classicOpen, modernOpen]);
-  // Which folders show ALL their rooms (the ⌄ button under the top 5).
-  const [showAll, setShowAll] = useState<Record<string, boolean>>({});
-  // 🔥 Hot now's ↻ moves on to the next 5 busy rooms (the rest stay under ⌄)
-  const [hotOffset, setHotOffset] = useState(0);
-  const classic = useIsClassic();
+    Object.assign(roomsLook, { open, byAZ });
+  }, [open, byAZ]);
+  const [people, setPeople] = useState(roomsMemory.people);
+  const [locked, setLocked] = useState<string[]>(roomsMemory.locked);
   const { favorites, recent, toggleFavorite } = useRoomPrefs();
 
   useEffect(() => {
@@ -194,6 +215,13 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
         })
         .catch(() => {});
     });
+    // 🔒 the locked ones show a small lock
+    getDocs(query(collection(db, "room_moderation"), where("locked", "==", true)))
+      .then((snap) => {
+        roomsMemory.locked = snap.docs.map((d) => d.id);
+        setLocked(roomsMemory.locked);
+      })
+      .catch(() => {});
     getDocs(collection(db, "rooms"))
       .then((snap) => {
         const m: Record<string, number> = {};
@@ -274,15 +302,7 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
     }
   };
 
-  if (loading || !user) {
-    return (
-      <PageShell light>
-        <p className="py-20 text-center text-sm text-[#5B6B8C]">Loading…</p>
-      </PageShell>
-    );
-  }
-
-  // Everything the lists show, filtered by the search box and the pills (the app's RoomsPage).
+  // Everything the lists show (the app's NightRoomsList).
   const q = search.trim().toLowerCase();
   const byName = new Map<string, UserRoom>(userRooms.map((r) => [r.name, r]));
   const matches = (n: string) => !q || n.toLowerCase().includes(q);
@@ -292,34 +312,90 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
   const nonGame = userRooms.filter((r) => !gameSet.has(r.name));
   const byMigwith = (r: UserRoom) => isMainFounderName(r.ownerName);
   const publicSection = Array.from(new Set([...OFFICIAL_COUNTRY_ROOMS, ...nonGame.filter(byMigwith).map((r) => r.name)]))
-    .filter((n) => matches(n) && !isBannedRoomName(n))
+    .filter((n) => !isBannedRoomName(n))
     .sort(byLive);
   const gameSection = [...gameRooms].sort(byLive);
   const privateSection = Array.from(new Set(nonGame.filter((r) => !byMigwith(r)).map((r) => r.name)))
-    .filter((n) => matches(n) && !OFFICIAL_COUNTRY_ROOMS.includes(n) && !isBannedRoomName(n))
+    .filter((n) => !OFFICIAL_COUNTRY_ROOMS.includes(n) && !isBannedRoomName(n))
     .sort(byLive);
-
-  const others = {
-    fav: { names: favorites.filter(matches), empty: "No favorite rooms yet — tap ☆ on a room." },
-    recent: { names: recent.filter(matches), empty: "No recent rooms yet." },
-    mine: { names: myRooms.map((r) => r.name).filter(matches), empty: "You haven't created any rooms yet." },
-  };
-  // ⭐ BUG FIX (miglife: Favorite rooms listed every country room with an empty ☆):
-  // public rooms (official / made by miglife) count in Favorites only when starred.
+  // ⭐ Favorite rooms = my own rooms and ★ rooms; public rooms (official / made by
+  // miglife) only when starred. The ones visited last come first.
   const publicSet = new Set(publicSection);
-  // 🕘 the rooms I visited last come first (newest on top), then the other favourites
   const seenAt = new Map(recent.map((r, i) => [r, i] as const));
   const favSection = Array.from(
-    new Set([...others.mine.names.filter((n) => !publicSet.has(n) && !OFFICIAL_COUNTRY_ROOMS.includes(n)), ...others.fav.names])
+    new Set([...myRooms.map((r) => r.name).filter((n) => !publicSet.has(n) && !OFFICIAL_COUNTRY_ROOMS.includes(n)), ...favorites])
   ).sort((a, b) => (seenAt.get(a) ?? 1e9) - (seenAt.get(b) ?? 1e9));
-  const subtitle = (name: string) => {
+  const about = (name: string) => {
+    const r = byName.get(name);
+    if (r?.description.trim()) return r.description;
     if (OFFICIAL_COUNTRY_ROOMS.includes(name)) return "Official room";
     if (gameSet.has(name)) return "Game room";
-    const owner = byName.get(name)?.ownerName;
-    return owner ? `by ${owner}` : "Chat room";
+    return r?.ownerName ? `by ${r.ownerName}` : "Chat room";
   };
   const gameCapacity = (name: string) =>
     /millionaire/i.test(name) ? 40 : name === "🃏 LowCard Official" ? 30 : name === "🎁 Gift Official" ? 500 : 50;
+  // every room with people, busiest first
+  const busy = Array.from(new Set([...favSection, ...publicSection, ...recent, ...gameSection, ...privateSection]))
+    .filter((n) => live(n) > 0)
+    .sort(byLive);
+  // 🔎 search: one flat list, live as you type
+  const results = q
+    ? Array.from(new Set([...publicSection, ...privateSection, ...gameSection, ...favorites, ...recent, ...myRooms.map((r) => r.name)]))
+        .filter(matches)
+        .sort((a, b) => {
+          const starts = (n: string) => (n.toLowerCase().startsWith(q) ? 1 : 0);
+          return starts(b) - starts(a) || live(b) - live(a) || a.localeCompare(b);
+        })
+    : [];
+
+  // a heading, its rooms: the first [first], the rest after "See all"
+  const blocks = [
+    { key: "b", title: "Busy right now", all: busy, first: 6, sort: true },
+    { key: "f", title: "Favorite rooms", all: favSection, first: 5, sort: false },
+    { key: "r", title: "Recent rooms", all: recent, first: 4, sort: false },
+    { key: "g", title: "Game rooms", all: gameSection, first: 5, sort: false },
+    { key: "c", title: "Official rooms", all: publicSection, first: 5, sort: false },
+  ].map((b) => {
+    const all = Array.from(new Set(b.all));
+    let shown = open[b.key] ? all : all.slice(0, b.first);
+    if (b.sort && byAZ) shown = [...shown].sort((x, y) => roomListName(x).localeCompare(roomListName(y)));
+    return { ...b, all, shown };
+  });
+
+  // who is inside the rooms on screen (a few names each, for the little pictures)
+  const peeked = Array.from(new Set(q ? results : blocks.flatMap((b) => b.shown))).filter((n) => live(n) > 0).slice(0, 30);
+  const peekedKey = user ? `${peeked.join("|")}|${refreshKey}` : "";
+  useEffect(() => {
+    if (!user) return;
+    peeked.forEach((name) => {
+      const had = roomsMemory.people[name];
+      if (had && Date.now() - had.at < ROOMS_FRESH_MS * 2) return;
+      roomsMemory.people = { ...roomsMemory.people, [name]: { at: Date.now(), names: had?.names || [] } };
+      getDocs(query(collection(db, "room_presence", name, "users"), where("lastSeen", ">=", Timestamp.fromMillis(Date.now() - ROOM_PRESENCE_STALE_MS)), limit(6)))
+        .then((snap) => {
+          const names = snap.docs
+            .filter((d) => String(d.get("presenceStatus") || "").toUpperCase() !== "INVISIBLE")
+            .map((d) => String(d.get("username") || "").trim())
+            .filter(Boolean)
+            .slice(0, 3);
+          roomsMemory.people = { ...roomsMemory.people, [name]: { at: Date.now(), names } };
+          setPeople(roomsMemory.people);
+        })
+        .catch(() => {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peekedKey]);
+  useSenderColors(peeked.flatMap((n) => people[n]?.names || []));
+
+  if (loading || !user) {
+    return (
+      <PageShell light hideTopBar>
+        <div data-night="" className="nt min-h-dvh">
+          <p className="py-20 text-center text-sm text-[var(--nt-muted)]">Loading…</p>
+        </div>
+      </PageShell>
+    );
+  }
 
   const tryCreate = () => {
     // Same checks as the app, before the form opens.
@@ -440,342 +516,134 @@ export function RoomsList({ embedded = false, full = false }: { embedded?: boole
     </>
   );
 
-  // 🔎 Search (like the app's search page): one flat list of matching rooms, live as
-  // you type — name, the room's welcome text, and "people/max" on the right.
-  const searchResults = q
-    ? Array.from(new Set([...publicSection, ...privateSection, ...gameSection, ...favorites, ...recent, ...myRooms.map((r) => r.name)]))
-        .filter(matches)
-        .sort((a, b) => {
-          const starts = (n: string) => (n.toLowerCase().startsWith(q) ? 1 : 0);
-          return starts(b) - starts(a) || live(b) - live(a) || a.localeCompare(b);
-        })
-    : [];
-  const searchList = q ? (
-    <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_2px_8px_rgba(0,0,0,.08)]">
-      {searchResults.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-[#6B7A99]">No rooms found.</p>
-      ) : (
-        searchResults.map((n) => (
-          <Link
-            key={n}
-            href={roomHref(n)}
-            onClick={(e) => openRoomFromList(e, n)}
-            className="flex items-center gap-3 border-b border-[#E6EBF3] px-4 py-3 last:border-0"
-          >
-            <span className="min-w-0 flex-1">
-              <span data-notranslate className="block truncate text-[15px] font-bold text-[#0B2A5B]">{n}</span>
-              <span className="block truncate text-[12px] text-[#6B7A99]">{byName.get(n)?.description || subtitle(n)}</span>
-            </span>
-            <span className="shrink-0 text-[13px] font-bold text-[#6B7A99]">{live(n)}/{roomMax(n)}</span>
-          </Link>
-        ))
-      )}
-    </div>
-  ) : null;
-
-  // 📟 CLASSIC style: search + Create + refresh, then plain ▼/► folders with
-  // "Room (4/30)" lines. Favorites, Recent and Public start open. Each folder
-  // (except Favorites) shows only its 5 busiest rooms; Search finds the rest.
-  // While searching every folder opens.
-  if (classic) {
-    // 📋 miglife's order: Favorite rooms (my own rooms + favourites) · Official
-    // rooms · Recent rooms · Game rooms · Hot now. No My Rooms / Private
-    // Rooms folders — other people's rooms show while searching.
-    const base: [string, string, string[]][] = [
-      ["fav", "Favorite rooms", favSection],
-      ["public", "Official rooms", publicSection],
-      ["recent", "Recent rooms", others.recent.names],
-      ["game", "Game rooms", gameSection.filter(matches)],
-    ];
-    const classicHot = Array.from(new Set([...base.flatMap(([, , n]) => n), ...privateSection]))
-      .filter((n) => live(n) > 0)
-      .sort(byLive);
-    const sections: [string, string, string[]][] = q
-      ? [...base, ...(privateSection.length ? [["private", "Private rooms", privateSection] as [string, string, string[]]] : [])]
-      : [...base, ...(classicHot.length ? [["hot", "Hot now", classicHot] as [string, string, string[]]] : [])];
+  const line = (name: string) => {
+    const count = live(name);
+    const max = roomMax(name);
+    const game = gameSet.has(name);
+    const title = roomListName(name);
+    const tint = game ? TINTS[1] : TINTS[title.split("").reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length];
+    const here = count > 0 ? people[name]?.names || [] : [];
+    const fav = favorites.includes(name);
     return (
-      <PageShell light>
-        <section className="mx-auto min-h-[calc(100dvh-64px)] max-w-2xl bg-white pb-6 text-[#16315F] lg:max-w-4xl">
-          <div className="flex items-center gap-1.5 border-b border-[#D5DCE6] bg-[#EFF2F6] px-2 py-[7px]">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="🔍 Search room"
-              className="h-9 min-w-0 flex-1 rounded border border-[#B9C4D2] bg-white px-2.5 text-sm text-[#16315F] outline-none placeholder:text-[#8A97A8]"
-            />
-            <button
-              type="button"
-              onClick={tryCreate}
-              className="h-9 shrink-0 rounded bg-gradient-to-b from-[#FF9D2E] to-[#F07A00] px-3 text-[13px] font-bold text-white"
-            >
-              + Create
-            </button>
-            <RefreshButton
-              onClick={() => setRefreshKey((k) => k + 1)}
-              className="h-9 w-9 shrink-0 rounded border border-[#B9C4D2] bg-white text-base font-bold text-[#4A5F7E]"
-            />
-          </div>
-          {searchList}
-          {!q && sections.map(([key, title, allRooms]) => {
-            const isOpen = !!q || (key in classicOpen ? classicOpen[key] : true);
-            const limited = !full && !q && allRooms.length > 5; // full: the /rooms page shows every room, no ⌄ cut // ⭐ Favorite rooms too: top 5, the rest under ⌄
-            const expanded = !!showAll[key];
-            const rooms = limited ? (key === "fav" ? allRooms : [...allRooms].sort(byLive)).slice(0, expanded ? undefined : 5) : allRooms;
-            return (
-              <div key={key}>
-                <button
-                  type="button"
-                  onClick={() => setClassicOpen((o) => ({ ...o, [key]: !isOpen }))}
-                  className="flex w-full items-center border-b border-[#D5DCE6] bg-gradient-to-b from-[#E9EEF4] to-[#D6DEE8] px-2.5 py-2 text-left"
-                >
-                  <span className="w-[18px] text-[11px] text-[#2F6ABD]">{isOpen ? "▼" : "►"}</span>
-                  <span className="text-sm font-bold">
-                    {title}
+      <div key={name} className="flex items-center pr-2.5">
+        <Link href={roomHref(name)} onClick={(e) => openRoomFromList(e, name)} className="flex min-w-0 flex-1 items-center py-2 pl-5">
+          <span data-nodark="" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[17px] text-[23px]" style={{ background: `linear-gradient(${tint}30, ${tint}30), var(--nt-surface)` }}>
+            {roomEmoji(name)}
+          </span>
+          <span className="ml-[13px] min-w-0 flex-1">
+            <span className="flex items-center gap-[5px]">
+              {locked.includes(name) && <NightIcon name="lock" size={14} className="text-[var(--nt-muted)]" />}
+              <span data-notranslate className="truncate text-[16px] font-semibold">{title}</span>
+              {game && (
+                <span data-nodark="" className="ml-0.5 shrink-0 rounded-full bg-gradient-to-r from-[#FFE08A] to-[#FFC23D] px-2 text-[11px] font-bold leading-[18px] text-[#5A3A00]">Game</span>
+              )}
+            </span>
+            <span className="block truncate text-[13.5px] text-[var(--nt-muted)]">{about(name)}</span>
+          </span>
+          <span className="ml-2 flex shrink-0 flex-col items-end">
+            {here.length > 0 && (
+              <span className="flex">
+                {here.map((p, i) => (
+                  <span key={p} className={`rounded-full ring-2 ring-[var(--nt-night)] ${i ? "-ml-2" : ""}`}>
+                    <NightAvatar name={p} size={24} />
                   </span>
-                </button>
-                {isOpen && (
-                  <>
-                    {rooms.length === 0 && (
-                      <p className="border-b border-[#D5DCE6] py-[7px] pl-8 text-[13px] italic text-[#8A97A8]">No rooms</p>
-                    )}
-                    {rooms.map((name) => {
-                      const users = counts[name] ?? 0;
-                      const fav = favorites.includes(name);
-                      return (
-                        <div key={name} className="relative flex items-center after:absolute after:bottom-0 after:left-8 after:right-0 after:h-px after:bg-[#D5DCE6]">
-                          <Link href={roomHref(name)} onClick={(e) => openRoomFromList(e, name)} className="flex min-w-0 flex-1 items-center py-2.5 pl-3">
-                            <span className="relative h-4 w-4 shrink-0">
-                              <span className="flex h-4 w-4 items-center justify-center rounded-[3px] bg-gradient-to-b from-[#FF9D2E] to-[#F07A00] text-[9px] font-bold text-white">
-                                #
-                              </span>
-                              {users > 0 && (
-                                <span className="absolute -bottom-0.5 -right-0.5 h-[7px] w-[7px] rounded-full border border-white bg-[#3CC24A]" />
-                              )}
-                            </span>
-                            <span data-notranslate className="ml-2 min-w-0 truncate text-[15px]">
-                              {roomListName(name)}
-                            </span>
-                            <span className={`shrink-0 whitespace-pre text-sm ${users > 0 ? "font-bold text-[#2E9B3A]" : "text-[#8A97A8]"}`}>
-                              {` (${users}/${roomMax(name)})`}
-                            </span>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => toggleFavorite(name)}
-                            aria-label={fav ? "Remove from favorites" : "Add to favorites"}
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center text-lg ${fav ? "text-[#F07A00]" : "text-[#A9B4C2]"}`}
-                          >
-                            {fav ? "★" : "☆"}
-                          </button>
-                        </div>
-                      );
-                    })}
-                    {limited && (
-                      // ▼ small button, centred: opens / closes the rest of the folder
-                      <div className="relative flex items-center justify-center py-1.5">
-                        <span className="absolute left-8 right-8 top-1/2 h-px bg-[#D5DCE6]" />
-                        <button
-                          type="button"
-                          onClick={() => setShowAll((o) => ({ ...o, [key]: !expanded }))}
-                          aria-label={expanded ? "Show fewer rooms" : "Show all rooms"}
-                          className="relative flex h-[22px] w-11 items-center justify-center rounded border border-[#B9C4D2] bg-gradient-to-b from-[#4F86C6] to-[#2F5F9E] text-[10px] text-black"
-                        >
-                          <span className={`transition-transform duration-[250ms] ${expanded ? "rotate-180" : ""}`}>▼</span>
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </section>
-        {createDialog}
-      </PageShell>
+                ))}
+              </span>
+            )}
+            <span className={`mt-[3px] text-[12.5px] font-medium ${count > 0 ? "text-[var(--nt-soft)]" : "text-[var(--nt-muted)]"}`}>
+              {max > 0 && count >= max ? `Full · ${count}` : count > 0 ? `${count} in room` : "Quiet"}
+            </span>
+          </span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => toggleFavorite(name)}
+          aria-label={fav ? "Remove from favorites" : "Add to favorites"}
+          className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full ${fav ? "text-[#FFC83D]" : "text-[var(--nt-line)]"}`}
+        >
+          <NightIcon name="star" size={18} fill={fav} />
+        </button>
+      </div>
     );
-  }
-
-  // ✨ MODERN Chat Rooms list (the app's ModernRoomsList): the same folders as
-  // Classic (Favorites, Recent, My Rooms, Game, Public, Private — 5 busiest
-  // each, Search finds the rest, and 🔥 Hot now at the bottom), each
-  // folder as a rounded card with an icon tile, a count chip and a turning
-  // arrow, and every room a row with a colour avatar, live dot and "4/30" pill.
-  // 📋 miglife's order: Favorite rooms (my own rooms + favourites) · Official
-  // rooms · Recent rooms · Game rooms · Hot now. No My Rooms / Private
-  // Rooms folders — other people's rooms show while searching.
-  const sections: [string, string, string[]][] = [
-    ["fav", "Favorite rooms", favSection],
-    ["public", "Official rooms", publicSection],
-    ["recent", "Recent rooms", others.recent.names],
-    ["game", "Game rooms", gameSection.filter(matches)],
-    ...(q && privateSection.length ? [["private", "Private rooms", privateSection] as [string, string, string[]]] : []),
-  ];
-  const LOOK: Record<string, [string, string]> = {
-    hot: ["🔥", "#FF6B3D"],
-    fav: ["⭐", "#F5A623"],
-    recent: ["🕘", "#3B7BF0"],
-    mine: ["🏠", "#22A06B"],
-    game: ["🎮", "#7B5CF0"],
-    public: ["🌍", "#1FA2B8"],
-    private: ["🔐", "#E5484D"],
   };
-  // every room with people, busiest first; ↻ turns the list by 5 so the
-  // next busy rooms come to the top (the rest stay under the ⌄ below)
-  const hotAll = Array.from(new Set([...sections.flatMap(([, , names]) => names), ...privateSection]))
-    .filter((n) => live(n) > 0)
-    .sort(byLive);
-  const hotStart = hotAll.length > 5 ? hotOffset % hotAll.length : 0;
-  const hot = [...hotAll.slice(hotStart), ...hotAll.slice(0, hotStart)];
-  // 🔥 Hot now is a normal folder like the others, at the bottom (no coloured
-  // strip on top any more); only shown while rooms have people.
-  const shownSections: [string, string, string[]][] = hot.length > 0 && !q ? [...sections, ["hot", "Hot now", hot]] : sections;
+  const link = "rounded-xl p-2 text-[14px]";
+
   return (
-    <PageShellOrFragment embedded={embedded}>
-      {/* 🍑 2026-12-09 (miglife): a plain soft peach page like the app (the butterfly picture is gone) */}
-      {!embedded && <div
-        aria-hidden
-        className="rooms-bg pointer-events-none fixed inset-0 z-0"
-        style={{ background: "linear-gradient(180deg, #FFFDFB 0%, #FFF5EE 55%, #FDE9DA 100%)" }}
-      />}
-      <section className="relative z-[1] mx-auto min-h-[calc(100dvh-64px)] max-w-2xl space-y-2.5 px-3 pb-6 pt-2.5 lg:max-w-4xl">
-        {/* search + create + refresh */}
-        <div className="flex items-center">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="🔍  Search any room"
-            className="glass-shine h-[46px] min-w-0 flex-1 rounded-full bg-white px-4 text-sm font-semibold text-[#0B2A5B] shadow-[0_2px_6px_rgba(0,0,0,.1)] outline-none placeholder:font-normal placeholder:text-[#6B7A99]"
-          />
+    <PageShell light hideTopBar>
+      <div data-night="" className="nt mx-auto min-h-dvh max-w-[520px] pb-6">
+        <div className="flex items-center gap-2.5 pb-3 pl-5 pr-4 pt-2.5">
+          <h1 className="nt-display flex-1 text-[30px] font-extrabold leading-tight">Rooms</h1>
+          <NightRound icon={searching ? "close" : "search"} label={searching ? "Close search" : "Search"} onClick={() => (setSearching((v) => !v), setSearch(""))} />
           <button
             type="button"
             onClick={tryCreate}
-            title="Create Room"
-            className="room-add-btn glass-shine ml-2 flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6FB0FF] via-[#3B7BF0] to-[#7B5CF0] text-[26px] font-light text-white shadow-[0_3px_8px_rgba(59,123,240,.45)]"
+            aria-label="Create room"
+            title="Create room"
+            data-nodark=""
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3D7BFF] to-[#8B5CFF] text-white transition active:scale-95"
           >
-            +
+            <NightIcon name="plus" size={20} />
           </button>
-          <RefreshButton
-            onClick={() => setRefreshKey((k) => k + 1)}
-            className="glass-bubble glass-shine ml-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[17px] font-bold text-[#6B7A99]"
-          />
         </div>
 
-        {searchList}
-        {!q && shownSections.map(([key, title, allRooms]) => {
-          const isOpen = !!q || (key in modernOpen ? modernOpen[key] : key === "fav" || key === "recent" || key === "public" || key === "game" || key === "hot");
-          const limited = !full && !q && allRooms.length > 5; // full: the /rooms page shows every room, no ⌄ cut // ⭐ Favorite rooms too: top 5, the rest under ⌄
-          const expanded = !!showAll[key];
-          const rooms = limited ? (key === "hot" || key === "fav" ? allRooms : [...allRooms].sort(byLive)).slice(0, expanded ? undefined : 5) : allRooms;
-          const [, accent] = LOOK[key];
-          return (
-            <div key={key} className="overflow-hidden rounded-[18px] bg-white" style={{ boxShadow: `0 3px 10px ${accent}40` }}>
-              <div className="flex items-center pr-3">
-                <button
-                  type="button"
-                  onClick={() => setModernOpen((o) => ({ ...o, [key]: !isOpen }))}
-                  className="flex min-w-0 flex-1 items-center py-2.5 pl-3 text-left"
-                >
-                  {/* 🎨 flat: no icon tile before the folder name (miglife) */}
-                  <span className="text-[15px] font-extrabold text-[#0B2A5B]">{title}</span>
-                  <span className={`ml-auto text-[22px] font-bold text-[#6B7A99] transition-transform ${isOpen ? "rotate-90" : ""}`}>›</span>
-                </button>
-                {/* 🔥 Hot now: its own ↻ — the live numbers count again and the
-                    next 5 busy rooms come to the top */}
-                {key === "hot" && (
-                  <RefreshButton
-                    onClick={() => {
-                      setHotOffset((o) => o + 5);
-                      setRefreshKey((k) => k + 1);
-                    }}
-                    className="glass-bubble glass-shine ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[15px] font-bold text-[#FF6B3D] shadow-sm"
-                  />
-                )}
-              </div>
-              {isOpen && (
-                <>
-                  {rooms.length === 0 && <p className="pb-3 pl-[54px] pt-1 text-[12.5px] text-[#6B7A99]">No rooms here yet</p>}
-                  {rooms.map((name, i) => {
-                    const users = counts[name] ?? 0;
-                    const fav = favorites.includes(name);
-                    const shown = roomListName(name);
-                    return (
-                      <div key={name} className="px-2 py-[3px]">
-                        {/* 🫧 every room is its own clear glass card, like the app */}
-                        <div
-                          // 🎨 flat room card in the theme's colours (dark: #1F2536, light: white)
-                          className="room-row mb-1 flex items-center rounded-[16px] border py-2 pl-2.5 pr-1"
-                          style={{ background: "var(--chip-surface, #FFFFFF)", borderColor: "var(--card-line, #E3E8F2)" }}
-                        >
-                          <Link href={roomHref(name)} onClick={(e) => openRoomFromList(e, name)} className="flex min-w-0 flex-1 items-center">
-                            {/* 🎨 flat: no letter tile before the room name (miglife) */}
-                            <span className="ml-1 min-w-0 flex-1">
-                              <span data-notranslate className="block truncate text-[14.5px] font-bold text-[#0B2A5B]">
-                                {shown}
-                              </span>
-                              <span className="block truncate text-[11.5px] text-[#6B7A99]">{subtitle(name)}</span>
-                            </span>
-                            <span
-                              className={`glass-shine shrink-0 rounded-full px-[9px] py-[3px] text-[11.5px] font-extrabold ${
-                                users > 0 ? "bg-[#DDF6E8] text-[#15824B]" : "bg-[#F0F3F8] text-[#6B7A99]"
-                              }`}
-                            >
-                              {users}/{roomMax(name)}
-                            </span>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => toggleFavorite(name)}
-                            aria-label={fav ? "Remove from favorites" : "Add to favorites"}
-                            className={`flex h-[38px] w-[38px] shrink-0 items-center justify-center text-[19px] ${fav ? "text-[#F5A623]" : "text-[#B4C0D0]"}`}
-                          >
-                            {fav ? "★" : "☆"}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {limited ? (
-                    // ⌄ round arrow button, centred: opens / closes the rest
-                    <div className="relative flex items-center justify-center pb-2.5 pt-1">
-                      <span
-                        className="absolute left-6 right-6 top-1/2 h-px"
-                        style={{ background: `linear-gradient(90deg, transparent, ${accent}40, transparent)` }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAll((o) => ({ ...o, [key]: !expanded }))}
-                        aria-label={expanded ? "Show fewer rooms" : "Show all rooms"}
-                        className="glass-shine relative flex h-[30px] w-[30px] items-center justify-center rounded-full text-[20px] font-black leading-none text-black"
-                        style={{ background: `linear-gradient(135deg, ${accent}D9, ${accent})`, boxShadow: `0 2px 6px ${accent}80` }}
-                      >
-                        <span className={`-mt-0.5 transition-transform duration-300 ${expanded ? "-rotate-90" : "rotate-90"}`}>›</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="h-1.5" />
+        {searching && (
+          <div className="mx-4 mb-2 flex h-12 items-center gap-2.5 rounded-full border-[1.5px] border-[#3D7BFF] bg-[var(--nt-surface)] px-4">
+            <NightIcon name="search" size={18} className="text-[var(--nt-muted)]" />
+            <input
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value.slice(0, 40))}
+              placeholder="Search any room"
+              className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-[var(--nt-ink)] outline-none placeholder:text-[var(--nt-muted)]"
+            />
+          </div>
+        )}
+
+        {q ? (
+          <>
+            {results.map(line)}
+            {results.length === 0 && <p className="px-5 py-8 text-center text-[14.5px] text-[var(--nt-muted)]">No rooms found.</p>}
+          </>
+        ) : (
+          blocks.map((b) =>
+            b.all.length === 0 && b.key !== "b" ? null : (
+              <div key={b.key}>
+                <div className="flex items-center pb-0.5 pl-5 pr-3 pt-2.5">
+                  <h2 className="nt-display flex-1 truncate text-[18px] font-bold">{b.title}</h2>
+                  {b.all.length > b.first && (
+                    <button type="button" onClick={() => setOpen((o) => ({ ...o, [b.key]: !o[b.key] }))} className={`${link} font-semibold text-[var(--nt-link)]`}>
+                      {open[b.key] ? "See less" : "See all"}
+                    </button>
                   )}
-                </>
-              )}
-            </div>
-          );
-        })}
-      </section>
+                  {b.sort && (
+                    <>
+                      <button type="button" onClick={() => setByAZ((v) => !v)} className={`${link} font-medium text-[var(--nt-soft)]`}>
+                        {byAZ ? "Sort: A to Z" : "Sort: busiest"}
+                      </button>
+                      {/* count everyone again */}
+                      <button type="button" onClick={() => ((roomsMemory.people = {}), setRefreshKey((k) => k + 1))} aria-label="Refresh" className="flex h-[34px] w-[34px] items-center justify-center rounded-full text-[var(--nt-soft)] transition active:rotate-180">
+                        <NightIcon name="refresh" size={17} />
+                      </button>
+                    </>
+                  )}
+                </div>
+                {b.all.length === 0 && <p className="px-5 py-4 text-[14.5px] text-[var(--nt-muted)]">All rooms are quiet right now.</p>}
+                {b.shown.map(line)}
+              </div>
+            )
+          )
+        )}
+      </div>
       {lockedPopup && (
-        <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/40 p-5" onClick={() => setLockedPopup("")}>
-          <div className="w-full max-w-[320px] rounded-[22px] bg-white p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FFF1E6] text-2xl">🔒</div>
-            <div className="mt-3 text-[17px] font-black text-[#0B2A5B]">Chat Room</div>
-            <div className="mt-1.5 text-[14px] text-[#4B5C78]" data-notranslate>Chat room {lockedPopup} is locked!</div>
-            <button type="button" onClick={() => setLockedPopup("")} className="mt-5 w-full rounded-[14px] bg-[#2F6BFF] py-2.5 text-[15px] font-extrabold text-white">OK</button>
+        <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/50 p-6" onClick={() => setLockedPopup("")}>
+          <div className="nt w-full max-w-xs rounded-3xl border border-[var(--nt-line)] bg-[var(--nt-surface)] p-5 text-center" onClick={(e) => e.stopPropagation()}>
+            <p className="nt-display text-[21px] font-bold">🔒 Chat Room</p>
+            <p className="mt-2 text-[15px] text-[var(--nt-soft)]" data-notranslate>Chat room {lockedPopup} is locked!</p>
+            <button type="button" data-nodark="" onClick={() => setLockedPopup("")} className="mt-4 h-[42px] w-full rounded-full bg-gradient-to-r from-[#3D7BFF] to-[#8B5CFF] text-[15px] font-semibold text-white">OK</button>
           </div>
         </div>
       )}
       {createDialog}
-    </PageShellOrFragment>
+    </PageShell>
   );
-}
-
-// Standalone: the full page shell. Inside the Lobby (embedded): just the content.
-function PageShellOrFragment({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
-  return embedded ? <>{children}</> : <PageShell light>{children}</PageShell>;
 }
