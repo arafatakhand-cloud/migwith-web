@@ -41,7 +41,7 @@ export function FounderShell({
         ) : (
           <div className="flex items-center gap-1">
             <BackButton onClick={() => (onBack ? onBack() : router.back())} className="mr-1.5" />
-            <h1 className="flex-1 text-[22px] font-extrabold">{title}</h1>
+            <h1 className="flex-1 text-[24px] font-extrabold tracking-tight">{title}</h1>
           </div>
         )}
         {!ready || !loaded ? (

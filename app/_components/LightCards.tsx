@@ -43,15 +43,14 @@ export function PageTitle({
         />
       </div>
     );
+  // 🌙 like the app's NightHead: the round back button, then the title
   return (
-    <div className="flex items-center gap-3 py-3">
+    <div className="flex items-center gap-[13px] pb-3.5 pt-2.5">
       <BackButton onClick={back} />
-      <div className="min-w-0 flex-1 text-center">
-        {/* 🎨 no icon before the page name (miglife) */}
-        <h1 className="text-xl font-black text-[#0B2A5B]">{title}</h1>
-        {subtitle && <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#2F80ED]">{subtitle}</p>}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-[26px] font-extrabold leading-tight tracking-tight">{title}</h1>
+        {subtitle && <p className="truncate text-[13px] text-[var(--nt-muted)]">{subtitle}</p>}
       </div>
-      <span className="w-10 shrink-0" />
     </div>
   );
 }

@@ -22,8 +22,9 @@ import { useEffect } from "react";
 type RGBA = [number, number, number, number];
 type Saved = { props: [string, string, string][] };
 
-const CARD = "#121212";
-const FIELD = "#1C1C1E";
+// 🌙 the Night dark colours
+const CARD = "#17133A";
+const FIELD = "#221C4E";
 // 🌙 the Feed (miglife 2026-12-02): Facebook-style, a #18191B page with #242526 cards
 const FEED_PAGE = "#18191B";
 const FEED_CARD = "#242526";
@@ -163,7 +164,7 @@ function fixOne(el: HTMLElement) {
     }
     // pale borders glow on black: make them a thin dark line
     const bc = parseColor(cs.borderTopColor);
-    if (bc && bc[3] > 0.3 && parseFloat(cs.borderTopWidth) > 0 && lum(bc) > 0.6 && hsl(bc)[1] < 0.5) set(el, "border-color", "#2A2A2A");
+    if (bc && bc[3] > 0.3 && parseFloat(cs.borderTopWidth) > 0 && lum(bc) > 0.6 && hsl(bc)[1] < 0.5) set(el, "border-color", "#302A60");
   }
   if (clipText || !hasOwnText(el)) return;
   const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent || "").join("").trim();

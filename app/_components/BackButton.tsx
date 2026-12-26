@@ -30,7 +30,7 @@ const BASE =
 
 const STYLES = {
   light:
-    "border border-[#E3E8F2] bg-white text-[#2F55C8] hover:bg-[#F6F8FC] focus-visible:ring-[#2F55C8]/40",
+    "border border-[var(--nt-line)] bg-[var(--nt-surface)] text-[var(--nt-ink)] focus-visible:ring-[#3D7BFF]/40",
   dark:
     "border border-white/45 bg-white/15 text-white shadow-[0_4px_12px_rgba(0,0,0,.18),inset_0_1px_0_rgba(255,255,255,.35)] backdrop-blur-sm hover:bg-white/25 focus-visible:ring-white/60",
 };
