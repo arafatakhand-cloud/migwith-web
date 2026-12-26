@@ -133,6 +133,8 @@ export function roomPerms(
     // Super Mods (not plain Mods) — like the app.
     canBroadcast: isAppStaffHere || (isUserRoom && (isThisRoomOwner || isSuperMod)),
     canKick: isUserRoom ? canModeratePrivate : isAppStaffHere || isPublicMod || mp("kick"),
+    // 🗳️ Public Kick (room info): everyone else starts / joins a vote instead
+    canVoteKick: !isUserRoom && room.publicKick && !isAppStaffHere && !isPublicMod && !mp("kick"),
     canBan: isUserRoom ? canModeratePrivate : isRoomAdmin || isRoomMod,
     canUnban: isUserRoom ? canModeratePrivate : isRoomAdmin,
     // Private rooms: the owner, Super Mods and Mods may mute there too.
@@ -168,6 +170,8 @@ export type ModContext = {
   postModeration: (text: string, color: "red" | "green") => void;
   /** Empties this device's view of the room (after /cc). */
   clearForMe?: () => void;
+  /** 🗳️ start / join a Public Kick vote */
+  voteKick?: (name: string) => void;
 };
 
 const clearRoomChatCall = httpsCallable(functions, "clearRoomChat");
@@ -547,6 +551,7 @@ function modHelp(ctx: ModContext): string[] {
   const p = ctx.perms;
   const lines: string[] = [];
   if (p.canKick) lines.push("/kick name", "/bump name");
+  else if (p.canVoteKick) lines.push("/kick name  (starts / joins a kick vote)");
   if (p.canBan) lines.push("/ban name" + (p.canUnban ? "   /unban name" : ""));
   if (p.canRoomWide) lines.push("/lock   /unlock   /silence   /unsilence");
   else {
@@ -575,7 +580,7 @@ export function handleModCommand(clean: string, ctx: ModContext): boolean {
   switch (cmd) {
     case "/k":
     case "/kick":
-      needName(() => kickUser(ctx, arg));
+      needName(() => (!ctx.perms.canKick && ctx.perms.canVoteKick && ctx.voteKick ? ctx.voteKick(arg) : kickUser(ctx, arg)));
       return true;
     case "/bump":
       needName(() => bumpUser(ctx, arg));
