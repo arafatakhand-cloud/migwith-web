@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { doc, onSnapshot } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
+import { LowCardBack, LowCardFace } from "./LowCardFace";
 
 // 🃏 LowCard — every step is a server-side, idempotent Cloud Function
 // (startLowCardRound / joinLowCardGame / drawOwnLowCardCard /
@@ -306,7 +307,7 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
         }}
       >
         <div
-          className="relative max-h-[205px] overflow-y-auto overflow-x-hidden rounded-2xl px-2 py-[7px]"
+          className="relative max-h-[232px] overflow-y-auto overflow-x-hidden rounded-2xl px-2 py-[7px]"
           style={{
             background:
               "radial-gradient(circle at 18% 0, rgba(255,255,255,.15), transparent 35%), radial-gradient(circle at 85% 0, rgba(255,79,180,.15), transparent 40%), repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 16px), repeating-linear-gradient(-45deg, rgba(255,255,255,.05) 0 1px, transparent 1px 16px), radial-gradient(circle, #5B34B8, #2E1B6B 60%, #14093A)",
@@ -398,8 +399,6 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
                     const v = card ? cardValue(card) : null;
                     const isLow = v !== null && lowest !== null && v === lowest && lowest !== highest;
                     const isHigh = v !== null && highest !== null && v === highest && lowest !== highest;
-                    const red = card && (card.endsWith("♥") || card.endsWith("♦"));
-                    const ink = red ? "#D32F2F" : "#1B1B1B";
                     const [a, b] = LC_AVATARS[i % LC_AVATARS.length];
                     const initials = p.username.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
                     return (
@@ -420,35 +419,11 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
                           )}
                         </span>
                         <span className="relative flex flex-col items-center">
-                          {card ? (
-                            <span
-                              className="relative mt-[5px] block h-[43px] w-[31px] rounded-[5px]"
-                              style={{
-                                background: "linear-gradient(#FFFFFF, #F3F0FA)",
-                                border: `1.5px solid ${isLow ? "#FF1744" : "#FFD54F"}`,
-                                boxShadow: isLow ? "0 0 9px #FF1744" : isHigh ? "0 0 9px #FFC107" : "0 2px 4px rgba(0,0,0,.45)",
-                                color: ink,
-                              }}
-                            >
-                              <span className="absolute left-[3px] top-px text-[10px] font-black leading-[10px]">{card.slice(0, -1)}</span>
-                              <span className="absolute inset-0 flex items-center justify-center text-[17px] leading-none">{card.slice(-1)}</span>
-                              <span className="absolute bottom-px right-[3px] rotate-180 text-[10px] font-black leading-[10px]">{card.slice(0, -1)}</span>
-                            </span>
-                          ) : (
-                            // face-down card back (striped, gold rim)
-                            <span
-                              className="mt-[5px] flex h-[43px] w-[31px] items-center justify-center rounded-[5px] p-[3px]"
-                              style={{
-                                border: "1.5px solid #FFD54F",
-                                background: "repeating-linear-gradient(-45deg, #6A3FC8 0 2.5px, #5530B0 2.5px 5px)",
-                                boxShadow: "0 2px 4px rgba(0,0,0,.45)",
-                              }}
-                            >
-                              <span className="flex h-full w-full items-center justify-center rounded-[3px] border-[0.8px] border-[#FFD54F]/60 text-xs text-[#FFD54F]">♠</span>
-                            </span>
-                          )}
+                          <span className="mt-[5px] flex">
+                            {card ? <LowCardFace card={card} w={36} h={50} isLow={isLow} isHigh={isHigh} /> : <LowCardBack w={36} h={50} />}
+                          </span>
                           {isLow && (
-                            <span className="absolute top-0 rounded-[4px] bg-[#FF1744] px-1 text-[7px] font-black leading-[9px] tracking-[0.5px] text-white">LOW</span>
+                            <span className="mt-0.5 rounded-[4px] bg-[#FF1744] px-1 text-[7px] font-black leading-[9px] tracking-[0.5px] text-white">LOW</span>
                           )}
                         </span>
                         <span

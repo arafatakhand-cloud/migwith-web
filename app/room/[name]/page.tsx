@@ -109,6 +109,7 @@ import { TN_FREE_ROOM, TN_ROOM, TwentyNineTable, twentyNineHandleCommand, useTwe
 import { CricketCelebrationHost } from "../../_components/CricketCelebration";
 import { TRIVIA_ROOM, TriviaPanel, triviaHandleCommand, useTrivia } from "../../_components/Trivia";
 import { LOWCARD_ROOM, LowCardBox, lowCardHandleCommand, useLowCard } from "../../_components/LowCard";
+import { LowCardFace } from "../../_components/LowCardFace";
 import { LUDO_FREE_ROOM, LUDO_ROOM, LudoTable, ludoHandleCommand, useLudo } from "../../_components/Ludo";
 import { NotInRoomPage } from "../../_components/NotInRoomPage";
 import { handleRoomCommand } from "../../../lib/roomCommands";
@@ -3532,15 +3533,9 @@ function giftLineColor(key: string): string {
 
 // A little playing card in a chat line ("10♥", "A♠"), like the app's.
 function InlineCard({ card }: { card: string }) {
-  const suit = card.slice(-1);
-  const red = suit === "♥" || suit === "♦";
   return (
-    <span
-      className="mx-px inline-flex h-[20px] w-[15px] flex-col items-center justify-center rounded-[4px] align-middle leading-none text-white"
-      style={{ background: red ? "#E24B4A" : "#2C2C2A" }}
-    >
-      <span className="text-[8px] font-bold">{card.slice(0, -1)}</span>
-      <span className="text-[7px]">{suit}</span>
+    <span className="mx-px inline-flex align-middle">
+      <LowCardFace card={card} w={23} h={30} />
     </span>
   );
 }
