@@ -56,9 +56,11 @@ class CloudError extends Error {
 async function send(action: string, body: unknown, fresh: boolean, signal?: AbortSignal) {
   await authRef?.authStateReady();
   const token = await authRef?.currentUser?.getIdToken(fresh);
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
   return fetch(`${API}/${action}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers,
     body: JSON.stringify(body),
     signal,
   });
@@ -194,7 +196,7 @@ export const orderBy: typeof fs.orderBy = (field, dir) => noted(fs.orderBy(field
 export const limit: typeof fs.limit = (n) => noted(fs.limit(n), { kind: "limit", n });
 export const limitToLast: typeof fs.limitToLast = (n) => noted(fs.limitToLast(n), { kind: "limitToLast", n });
 export const startAfter = ((...args: unknown[]) =>
-  noted<any>((fs.startAfter as any)(...args), { kind: "start", args, inclusive: false })) as typeof fs.startAfter;
+  noted<any>((fs.startAfter as any)(...args), { kind: "start", args, inclusive: false })) as unknown as typeof fs.startAfter;
 export const documentId: typeof fs.documentId = () => fs.documentId();
 
 function specOf(x: any): Spec | undefined {
@@ -208,7 +210,7 @@ export const query = ((base: any, ...constraints: any[]) => {
     queries.set(made, { collection: from.collection, parts: [...from.parts, ...constraints.map((c) => parts.get(c)!)] });
   }
   return made;
-}) as typeof fs.query;
+}) as unknown as typeof fs.query;
 
 /** Is this document / collection / query on the VPS? */
 function onVps(target: any): boolean {
@@ -251,21 +253,21 @@ async function vpsGet(ref: any) {
   return docSnap(ref.firestore, (await post("get", { paths: [ref.path] })).docs[0]);
 }
 
-export const getDoc = ((ref: any) => (onVps(ref) ? vpsGet(ref) : fs.getDoc(ref))) as typeof fs.getDoc;
-export const getDocFromServer = ((ref: any) => (onVps(ref) ? vpsGet(ref) : fs.getDocFromServer(ref))) as typeof fs.getDocFromServer;
+export const getDoc = ((ref: any) => (onVps(ref) ? vpsGet(ref) : fs.getDoc(ref))) as unknown as typeof fs.getDoc;
+export const getDocFromServer = ((ref: any) => (onVps(ref) ? vpsGet(ref) : fs.getDocFromServer(ref))) as unknown as typeof fs.getDocFromServer;
 
 export const getDocs = (async (q: any) => {
   if (!onVps(q)) return fs.getDocs(q);
   const res = await post("query", { query: queryJson(specOf(q)!) });
   const docs = (res.docs as WireDoc[]).map((d) => docSnap(q.firestore, d));
   return querySnap(docs, docs.map((doc, i) => ({ type: "added", doc, oldIndex: -1, newIndex: i })));
-}) as typeof fs.getDocs;
+}) as unknown as typeof fs.getDocs;
 
 export const getCountFromServer = (async (q: any) => {
   if (!onVps(q)) return fs.getCountFromServer(q);
   const res = await post("query", { query: queryJson(specOf(q)!), count: true });
   return { data: () => ({ count: res.count as number }) } as any;
-}) as typeof fs.getCountFromServer;
+}) as unknown as typeof fs.getCountFromServer;
 
 // ---------------------------------------------------------------- live
 /** One open stream; reconnects by itself until stopped or refused. */
@@ -410,7 +412,7 @@ export const onSnapshot = ((target: any, ...rest: any[]) => {
   const next = (s: any) => observer.next?.(s);
   const error = (e: Error) => (observer.error ? observer.error(e) : console.error("Uncaught error in snapshot listener:", e));
   return target.type === "document" ? listenDoc(target, next, error) : listenQuery(target, next, error);
-}) as typeof fs.onSnapshot;
+}) as unknown as typeof fs.onSnapshot;
 
 // ---------------------------------------------------------------- writing
 type Wire = { type: "set" | "update" | "delete"; path: string; data?: unknown; merge?: boolean; mergeFields?: string[]; fields?: unknown[] };
@@ -438,27 +440,27 @@ function commit(writes: Wire[]): Promise<void> {
 }
 
 export const setDoc = (async (ref: any, ...rest: any[]) =>
-  onVps(ref) ? commit([setWire(ref, rest[0], rest[1])]) : (fs.setDoc as any)(ref, ...rest)) as typeof fs.setDoc;
+  onVps(ref) ? commit([setWire(ref, rest[0], rest[1])]) : (fs.setDoc as any)(ref, ...rest)) as unknown as typeof fs.setDoc;
 
 export const updateDoc = (async (ref: any, ...args: any[]) =>
   onVps(ref) ? commit([updateWire(ref, args)]) : (fs.updateDoc as any)(ref, ...args)) as unknown as typeof fs.updateDoc;
 
 export const deleteDoc = (async (ref: any) =>
-  onVps(ref) ? commit([{ type: "delete", path: ref.path }]) : fs.deleteDoc(ref)) as typeof fs.deleteDoc;
+  onVps(ref) ? commit([{ type: "delete", path: ref.path }]) : fs.deleteDoc(ref)) as unknown as typeof fs.deleteDoc;
 
 export const addDoc = (async (coll: any, data: any) => {
   if (!onVps(coll)) return fs.addDoc(coll, data);
   const ref = fs.doc(coll); // only makes the new id, writes nothing
   await commit([setWire(ref, data)]);
   return ref;
-}) as typeof fs.addDoc;
+}) as unknown as typeof fs.addDoc;
 
 export const writeBatch = ((db: fs.Firestore) => {
   const real = fs.writeBatch(db);
   if (!vps.size) return real;
   const mine: Wire[] = [];
   let others = 0;
-  const batch = {
+  const batch: any = {
     set(ref: any, ...rest: any[]) {
       if (onVps(ref)) mine.push(setWire(ref, rest[0], rest[1]));
       else {
@@ -489,7 +491,7 @@ export const writeBatch = ((db: fs.Firestore) => {
     },
   };
   return batch as unknown as fs.WriteBatch;
-}) as typeof fs.writeBatch;
+}) as unknown as typeof fs.writeBatch;
 
 // ---------------------------------------------------------------- transactions
 class Probe {
@@ -514,7 +516,7 @@ export const runTransaction = (async (db: fs.Firestore, update: (tx: any) => Pro
   for (let attempt = 1; ; attempt++) {
     const reads: { path: string; v: string | null }[] = [];
     const writes: Wire[] = [];
-    const tx = {
+    const tx: any = {
       async get(ref: any) {
         if (writes.length) throw new CloudError("invalid-argument", "Firestore transactions require all reads to be executed before all writes.");
         const wire: WireDoc = (await post("get", { paths: [ref.path] })).docs[0];
@@ -544,4 +546,4 @@ export const runTransaction = (async (db: fs.Firestore, update: (tx: any) => Pro
       await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
     }
   }
-}) as typeof fs.runTransaction;
+}) as unknown as typeof fs.runTransaction;
