@@ -322,7 +322,7 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
           <div className="relative flex items-center">
             {state.running && state.secondsLeft > 0 && (
               <span className="mr-1.5">
-                <LcTimerRing secondsLeft={state.secondsLeft} total={30} />
+                <LcTimerRing secondsLeft={state.secondsLeft} total={state.phase === "DRAWING" ? 15 : 30} />
               </span>
             )}
             <span
