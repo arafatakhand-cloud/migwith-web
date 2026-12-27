@@ -34,7 +34,6 @@ import { roomLockedForMe } from "../../lib/roomLockGate";
 import { PageShell } from "../_components/PageShell";
 import { isMainFounderName } from "../../lib/founder";
 import { LUXURY_BET_ROOM, useLuxuryBetAccess } from "../_components/LuxuryBet";
-import { roomEmoji, roomTint } from "../../lib/roomEmoji";
 import { useSenderColors } from "../../lib/senderColors";
 import { NightAvatar, NightIcon, NightRound } from "../_components/night/parts";
 
@@ -501,16 +500,12 @@ export function RoomsList() {
     const max = roomMax(name);
     const game = gameSet.has(name);
     const title = roomListName(name);
-    const tint = roomTint(title, game);
     const here = count > 0 ? people[name]?.names || [] : [];
     const fav = favorites.includes(name);
     return (
       <div key={name} className="flex items-center pr-2.5">
         <Link href={roomHref(name)} onClick={(e) => openRoomFromList(e, name)} className="flex min-w-0 flex-1 items-center py-2 pl-5">
-          <span data-nodark="" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[17px] text-[23px]" style={{ background: `linear-gradient(${tint}30, ${tint}30), var(--nt-surface)` }}>
-            {roomEmoji(name)}
-          </span>
-          <span className="ml-[13px] min-w-0 flex-1">
+          <span className="min-w-0 flex-1">
             <span className="flex items-center gap-[5px]">
               {locked.includes(name) && <NightIcon name="lock" size={14} className="text-[var(--nt-muted)]" />}
               <span data-notranslate className="truncate text-[16px] font-semibold">{title}</span>

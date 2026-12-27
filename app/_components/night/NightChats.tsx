@@ -16,7 +16,6 @@ import { chatsSeeded, readRecentChats, rememberRecentChats, setChatsSeeded } fro
 import { useMessagesPart } from "../../../lib/chatPart";
 import { useSenderColors } from "../../../lib/senderColors";
 import { ROOM_PRESENCE_STALE_MS, roomHref, roomListName } from "../../../lib/rooms";
-import { roomEmoji, roomTint } from "../../../lib/roomEmoji";
 import { ChatsHead } from "./ChatsHead";
 import { nightAgo } from "./AskRows";
 import { NIGHT_PRIMARY, NightAvatar, NightCount, NightEmpty, NightPersonRow, presenceColor } from "./parts";
@@ -186,13 +185,9 @@ function OpenRooms({ uid }: { uid: string | undefined }) {
     <>
       {rooms.map((r) => {
         const title = roomListName(r);
-        const tint = roomTint(title, false);
         const n = counts[r] || 0;
         return (
-          <Link key={r} href={roomHref(r)} className="flex items-center gap-[13px] px-5 py-2">
-            <span data-nodark="" className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[17px] text-[23px]" style={{ background: `linear-gradient(${tint}30, ${tint}30), var(--nt-surface)` }}>
-              {roomEmoji(r)}
-            </span>
+          <Link key={r} href={roomHref(r)} className="flex items-center gap-[13px] px-5 py-2.5">
             <span className="min-w-0 flex-1">
               <span data-notranslate className="block truncate text-[16px] font-semibold">{title}</span>
               <span className="block truncate text-[13.5px] text-[var(--nt-muted)]">Open now</span>
