@@ -5,6 +5,10 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";
 import { SHOP_TEXT_COLORS, builtInRoleColor, useColorOverrides } from "../../../lib/senderColors";
+import { useSpecialColors } from "../../../lib/specialColor";
+import { saveWinnerColors } from "../../../lib/winnerMarks";
+import { WinnerNamePreview } from "../../_components/RainbowName";
+import { WinnerColorEdit } from "./_WinnerColorEdit";
 import { FounderShell, card } from "../_Shell";
 
 // 🎨 Role & Style colours (miGlife only, 2026-12-15): the ID colour of each role and of
@@ -20,7 +24,9 @@ const ROLES: [string, string, string, string][] = [
   ["elite_user", "💠", "Honor Member", "sabuj"],
   ["country_representative", "🌍", "Country Rep", "sakib"],
   ["user", "👤", "User", "oly"],
+  ["contest_winner", "🎄", "Contest Winner", "rafi"], // until edited: moving red · gold · green
 ];
+const WINNER = "contest_winner";
 const SHOP: [string, string, string][] = [
   ["king", "👑", "Emperor"],
   ["queen", "👼", "Angel"],
@@ -37,6 +43,9 @@ const HEX = /^#[0-9A-Fa-f]{6}$/;
 export default function RoleColorsPage() {
   const f = useFounderPerms();
   const ov = useColorOverrides();
+  const special = useSpecialColors();
+  const winnerColors = special.winnerColors();
+  const winnerStill = special.winnerStill();
   const [tab, setTab] = useState<"role" | "shop">("role");
   const [open, setOpen] = useState("");
   const [draft, setDraft] = useState("");
@@ -44,7 +53,11 @@ export default function RoleColorsPage() {
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
 
   const rows = tab === "role"
-    ? ROLES.map(([id, icon, name, sample]) => ({ id, icon, name, sample, color: ov.role[id] || builtInRoleColor(id), edited: !!ov.role[id] }))
+    ? ROLES.map(([id, icon, name, sample]) =>
+        id === WINNER
+          ? { id, icon, name, sample, color: winnerColors[0] || "#E22636", edited: winnerColors.length > 0 }
+          : { id, icon, name, sample, color: ov.role[id] || builtInRoleColor(id), edited: !!ov.role[id] }
+      )
     : SHOP.map(([id, icon, name]) => ({ id, icon, name, sample: "sabuj", color: ov.shop[id] || SHOP_TEXT_COLORS[id], edited: !!ov.shop[id] }));
 
   const save = async (id: string, reset: boolean) => {
@@ -56,6 +69,20 @@ export default function RoleColorsPage() {
       await setColor(reset ? { kind: tab, id, reset: true } : { kind: tab, id, hex });
       setMsg({ text: reset ? "✅ Back to the built-in colour" : `✅ Saved ${hex} — everyone sees it within a minute`, error: false });
       if (reset) setOpen("");
+    } catch (e: any) {
+      setMsg({ text: e?.message || "Could not save.", error: true });
+    }
+    setBusy(false);
+  };
+
+  // 🎄 the winners' 1–5 colours are saved in the rainbow names list (lib/winnerMarks.ts)
+  const saveWinner = async (own: string[], still: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await saveWinnerColors(own, still);
+      setMsg({ text: own.length ? `✅ Saved ${own.join(" + ")} — everyone sees it within a minute` : "✅ Back to red · gold · green", error: false });
+      if (!own.length) setOpen("");
     } catch (e: any) {
       setMsg({ text: e?.message || "Could not save.", error: true });
     }
@@ -91,16 +118,23 @@ export default function RoleColorsPage() {
                     {r.name} {r.edited && <span className="text-[10px] font-bold text-[#B45309]">· edited</span>}
                   </p>
                   <p className="text-[13px]">
-                    <b style={{ color: preview }}>{r.sample}:</b> <span className="text-[#1E2633]">hello</span>
+                    {r.id === WINNER ? <WinnerNamePreview name={`${r.sample}:`} own={winnerColors} still={winnerStill} /> : <b style={{ color: preview }}>{r.sample}:</b>}{" "}
+                    <span className="text-[#1E2633]">hello</span>
                   </p>
                 </div>
                 <span className="h-[22px] w-[22px] rounded-md" style={{ background: r.color }} />
-                <code className="rounded-md bg-[#EEF0FF] px-1.5 py-0.5 text-[11.5px]">{r.color}</code>
+                {r.id === WINNER && winnerColors.slice(1).map((c, i) => <span key={i} className="h-[22px] w-2.5 rounded-full" style={{ background: c }} />)}
+                <code className="rounded-md bg-[#EEF0FF] px-1.5 py-0.5 text-[11.5px]">
+                  {r.id !== WINNER ? r.color : winnerColors.length > 1 ? `${winnerColors.length} colours` : r.edited ? r.color.toUpperCase() : "Moving"}
+                </code>
                 <button type="button" onClick={() => (setOpen(editing ? "" : r.id), setDraft(r.color), setMsg(null))} className="text-[12px] font-extrabold text-[#1E3A8A]">
                   {editing ? "Close" : "Edit"}
                 </button>
               </div>
-              {editing && (
+              {editing && r.id === WINNER && (
+                <WinnerColorEdit swatches={SWATCHES} saved={winnerColors} savedStill={winnerStill} busy={busy} onSave={saveWinner} />
+              )}
+              {editing && r.id !== WINNER && (
                 <div className="mt-2">
                   <div className="flex flex-wrap gap-1.5">
                     {SWATCHES.map((s) => (

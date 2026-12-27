@@ -47,6 +47,27 @@ export function readMarks(names: string[]): NameMarks {
   };
 }
 
+export const WINNER_COLORS_MAX = 5;
+
+/** The winners' 1–5 colours ("#RRGGBB"); an empty list = back to red · gold · green.
+ *  Only these marks change, like the app's saveWinnerColors. */
+export async function saveWinnerColors(hex: string[], still: boolean): Promise<void> {
+  const stillMark = "!still|contest_winner";
+  const first = "!color|contest_winner|";
+  const others = "!color2|contest_winner|";
+  const all = hex.slice(0, WINNER_COLORS_MAX).map((h) => h.toLowerCase());
+  const ref = doc(db, "app_settings", "rainbow_names");
+  await runTransaction(db, async (tx) => {
+    const saved = (((await tx.get(ref)).get("names") as unknown[]) || []).filter((n): n is string => typeof n === "string");
+    const next = saved.filter((n) => !n.startsWith(first) && !n.startsWith(others) && n !== stillMark);
+    if (still && all.length) next.push(stillMark);
+    if (all.length) next.push(first + all[0]);
+    if (all.length > 1) next.push(others + all.slice(1).join(""));
+    if (next.length > NAMES_LIMIT) throw new Error(`The list is full (${NAMES_LIMIT} IDs). Remove some first.`);
+    tx.set(ref, { names: next.sort(), updatedAt: serverTimestamp() });
+  });
+}
+
 /** Add winners (30 days) / remove one. Reads the saved list first, so nothing else is lost. */
 export async function editWinners(add: string[], remove?: string): Promise<void> {
   const ref = doc(db, "app_settings", "rainbow_names");

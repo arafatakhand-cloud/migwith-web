@@ -51,9 +51,13 @@ const WINNER_DEFAULT = ["#E22636", "#E09608", "#129E52"];
 // changes over quickly; one colour = a soft light running along), or standing still.
 function WinnerName({ name, className }: { name: string; className: string }) {
   const special = useSpecialColors();
-  const own = special.winnerColors();
+  return <WinnerNamePreview name={name} className={className} own={special.winnerColors()} still={special.winnerStill()} />;
+}
+
+/** A name in the winners' style with the given colours (none = red · gold · green). */
+export function WinnerNamePreview({ name, className = "", own, still: wantStill }: { name: string; className?: string; own: string[]; still: boolean }) {
   const colors = own.length ? own : WINNER_DEFAULT;
-  const still = special.winnerStill() && own.length > 0;
+  const still = wantStill && own.length > 0;
   const chars = Array.from(name);
   const n = Math.max(1, chars.length);
   const vars = Object.fromEntries(colors.map((c, i) => [`--w${i + 1}`, c]));
