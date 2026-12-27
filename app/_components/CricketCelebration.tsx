@@ -22,9 +22,10 @@ let soundOn: boolean | null = null;
 export function cricketSoundOn(): boolean {
   if (soundOn === null) {
     try {
-      soundOn = localStorage.getItem(SOUND_KEY) !== "0";
+      // off until the person turns it on (like the app)
+      soundOn = localStorage.getItem(SOUND_KEY) === "1";
     } catch {
-      soundOn = true;
+      soundOn = false;
     }
   }
   return soundOn;

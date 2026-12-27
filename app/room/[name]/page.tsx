@@ -106,7 +106,7 @@ import {
 } from "../../_components/TeenPatti";
 import { CRICKET_ROOM, CricketBox, cricketHandleCommand, useCricket } from "../../_components/CricketGame";
 import { TN_FREE_ROOM, TN_ROOM, TwentyNineTable, twentyNineHandleCommand, useTwentyNine } from "../../_components/TwentyNine";
-import { CricketCelebrationHost } from "../../_components/CricketCelebration";
+import { CricketCelebrationHost, toggleCricketSound, useCricketSoundOn } from "../../_components/CricketCelebration";
 import { TRIVIA_ROOM, TriviaPanel, triviaHandleCommand, useTrivia } from "../../_components/Trivia";
 import { LOWCARD_ROOM, LowCardBox, lowCardHandleCommand, useLowCard } from "../../_components/LowCard";
 import { LowCardFace } from "../../_components/LowCardFace";
@@ -366,6 +366,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const [localNotes, setLocalNotes] = useState<ChatMessage[]>(initial?.localNotes ?? []);
   const [presence, setPresence] = useState<RoomUser[]>([]);
   const [muted, setMuted] = useState(false);
+  // 🎮 Game Sound (⋮ menu): LowCard / Cricket beeps and the room effects
+  const gameSoundOn = useCricketSoundOn();
   const [silenced, setSilenced] = useState(false);
   const [locked, setLocked] = useState(false);
   // 🔓 "This room is unlocked. Everyone can enter now." — shown once after an unlock while I am here (like the app)
@@ -3266,12 +3268,13 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                 ["smile", "FeelMig", () => (closeMenu(), router.push(`/feels?room=${encodeURIComponent(roomName)}`))],
                 ["music", "SoundMig", () => (closeMenu(), router.push(`/soundmig?room=${encodeURIComponent(roomName)}`))],
                 // 🔊 the label says what the tap does now: a clear state, read at every open of the menu
-                [soundsMuted() ? "mute" : "volume", soundsMuted() ? "Sounds off · tap to turn on" : "Sounds on · tap to turn off", () => {
+                [soundsMuted() ? "mute" : "volume", soundsMuted() ? "SoundMig Sound: Off" : "SoundMig Sound: On", () => {
                   const nowMuted = !soundsMuted();
                   setSoundsMuted(nowMuted);
                   closeMenu();
                   flashToast(nowMuted ? "🔇 Room sounds are off" : "🔊 Room sounds are on");
                 }],
+                [gameSoundOn ? "volume" : "mute", gameSoundOn ? "Game Sound: On" : "Game Sound: Off", () => (closeMenu(), toggleCricketSound())],
                 // on a computer the people list is always on the right → no second list in the menu
                 ...(typeof window !== "undefined" && window.innerWidth >= 1024 ? [] : [["users", "Participants", () => (closeMenu(), setPeopleOpen(true))]]),
                 ["boot", "Kick User", () => (closeMenu(), setKickOpen(true))],
