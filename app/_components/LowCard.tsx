@@ -230,6 +230,9 @@ function LcRoundButton({ label, on, fill, ink, onClick }: { label: string; on: b
 }
 
 export function LowCardBox({ state, uid }: { state: LowCardState; uid: string }) {
+  // entry fee for START: − / + steps through LOWCARD_ENTRY_OPTIONS
+  const [entry, setEntry] = useState(200);
+  const step = LOWCARD_ENTRY_OPTIONS.indexOf(entry);
   const canStart = !state.running && !state.busy;
   const joined = state.players.some((p) => p.uid === uid);
   const inTie = state.tieBreakActive && state.tieCandidates.includes(uid);
@@ -242,14 +245,37 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
   return (
     <div className="px-[7px] py-1">
       <div className="nt flex items-center gap-[10px] rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3 py-[7px]">
-        <span
-          className="flex-1 text-[13px] font-bold"
-          style={{ color: state.running && state.secondsLeft >= 1 && state.secondsLeft <= 5 ? "#DC3C3D" : "var(--nt-soft)" }}
-        >
-          {/* between games: what START costs; in a game: the time left */}
-          {!state.running ? "Entry 200" : state.secondsLeft > 0 ? `⏱️ ${state.secondsLeft}s` : ""}
-        </span>
-        <LcRoundButton label="START" on={canStart} fill="#16A34A" ink="#FFFFFF" onClick={() => state.start(200)} />
+        {/* between games: the entry fee for START (− / +); in a game: the time left */}
+        {!state.running ? (
+          <span className="flex flex-1">
+            <span className="flex items-center rounded-full bg-[var(--nt-raise)] p-[3px]">
+              {[-1, 0, 1].map((d) =>
+                d === 0 ? (
+                  <b key={d} className="w-[42px] text-center text-[13px] font-black text-[var(--nt-ink)]">{entry}</b>
+                ) : (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-label={d < 0 ? "Lower entry fee" : "Raise entry fee"}
+                    disabled={!LOWCARD_ENTRY_OPTIONS[step + d]}
+                    onClick={() => setEntry(LOWCARD_ENTRY_OPTIONS[step + d])}
+                    className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--nt-surface)] text-[17px] font-bold text-[var(--nt-ink)] disabled:opacity-30"
+                  >
+                    {d < 0 ? "−" : "+"}
+                  </button>
+                )
+              )}
+            </span>
+          </span>
+        ) : (
+          <span
+            className="flex-1 text-[13px] font-bold"
+            style={{ color: state.secondsLeft >= 1 && state.secondsLeft <= 5 ? "#DC3C3D" : "var(--nt-soft)" }}
+          >
+            {state.secondsLeft > 0 ? `⏱️ ${state.secondsLeft}s` : ""}
+          </span>
+        )}
+        <LcRoundButton label="START" on={canStart} fill="#16A34A" ink="#FFFFFF" onClick={() => state.start(entry)} />
         <LcRoundButton label="JOIN" on={canJoin} fill="#FFB300" ink="#3E2723" onClick={state.join} />
         <LcRoundButton label="DRAW" on={canDraw} fill="#EC4899" ink="#FFFFFF" onClick={state.draw} />
       </div>
