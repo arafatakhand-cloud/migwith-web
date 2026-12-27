@@ -13,7 +13,7 @@ import { db, functions } from "../../lib/firebase";
 // one of those calls through. All chat lines come from the server.
 
 export const LOWCARD_ROOM = "🃏 LowCard Official";
-export const LOWCARD_ENTRY_OPTIONS = [100, 200, 500, 1000, 2000];
+export const LOWCARD_ENTRY_OPTIONS = [200, 500, 1000, 2000];
 
 const call = (name: string) => httpsCallable(functions, name);
 const startCall = call("startLowCardRound");
@@ -195,7 +195,7 @@ export function lowCardHandleCommand(
   if (lower.startsWith("!start ")) {
     const amount = Number(lower.slice(7).trim());
     if (LOWCARD_ENTRY_OPTIONS.includes(amount)) state.start(amount);
-    else note("LowCard Bot: Custom entry options: 100, 200, 500, 1000, 2000 credits.");
+    else note("LowCard Bot: Custom entry options: 200, 500, 1000, 2000 credits.");
     return true;
   }
   if (lower === "!j" || lower === "!join") {
@@ -207,7 +207,7 @@ export function lowCardHandleCommand(
     return true;
   }
   if (lower === "!help") {
-    note("LowCard Bot: !start [100|200|500|1000|2000] · !j join · !d draw your card · lowest card each round is out");
+    note("LowCard Bot: !start [200|500|1000|2000] · !j join · !d draw your card · lowest card each round is out");
     return true;
   }
   return false;
