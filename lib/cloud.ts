@@ -242,7 +242,7 @@ function queryJson(spec: Spec) {
   for (const p of spec.parts) {
     if (p.kind === "where") q.where.push([wireField(p.field), p.op, encode(p.value)]);
     else if (p.kind === "order") q.orderBy.push([wireField(p.field), p.dir]);
-    else if (p.kind === "limit" || p.kind === "limitToLast") q[p.kind] = p.n;
+    else if ("n" in p) q[p.kind] = p.n;
     else q[p.kind] = cursor(spec, p);
   }
   return q;
