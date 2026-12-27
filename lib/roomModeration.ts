@@ -606,8 +606,9 @@ export function handleModCommand(clean: string, ctx: ModContext): boolean {
     case "/silent":
     case "/unsilence":
     case "/unsilent":
-      if (!ctx.perms.canSilence) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
-      else if (arg && arg.toLowerCase() !== "room") ctx.note(`${ctx.roomName}: Usage: ${cmd}  (or ${cmd} room)`);
+      // "/silent username" = that one person only, like /mute username
+      if (arg && arg.toLowerCase() !== "room") muteUser(ctx, arg.replace(/^@/, ""), cmd === "/silence" || cmd === "/silent");
+      else if (!ctx.perms.canSilence) ctx.note(`${ctx.roomName}: You cannot do that in this room.`);
       else setRoomFlag(ctx, "silenced", cmd === "/silence" || cmd === "/silent");
       return true;
     case "/lock":
