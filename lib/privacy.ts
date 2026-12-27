@@ -1,6 +1,6 @@
 "use client";
 
-import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, where } from "./cloud";
 import { db } from "./firebase";
 import { privateChatId } from "./privateChat";
 import { isMainFounderName } from "./founder";

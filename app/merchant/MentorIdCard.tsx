@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 
 // 💼 miGlife Partner for a mentor: a "Mentor Card" (like an ID card) with

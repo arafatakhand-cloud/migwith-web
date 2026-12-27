@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { awardUserXp } from "../../lib/xp";
-import { collection, doc, getDocs, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDocs, onSnapshot } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { GiftImg } from "./GiftImg";

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 
 // 📘 Facebook group popup (miglife, Nov 2026): after logging in (once the

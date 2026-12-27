@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { signOut } from "firebase/auth";
 import { auth, db, functions } from "./firebase";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 import { getLang } from "../../lib/i18n";
 import {

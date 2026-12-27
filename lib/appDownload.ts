@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./cloud";
 import { db } from "./firebase";
 
 // The Android app download link: the DIRECT APK from app_config/latest.apkUrl

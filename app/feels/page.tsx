@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { PageShell } from "../_components/PageShell";
 import { BackButton } from "../_components/BackButton";

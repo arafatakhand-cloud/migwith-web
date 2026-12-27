@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { EmoteEditor, type EmoteEditorHandle } from "../../_components/EmoteEditor";
 import { useRouter, useSearchParams } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
 import { useRequireLogin } from "../../../lib/useRequireLogin";
 import { useCurrentUser } from "../../../lib/useCurrentUser";

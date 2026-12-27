@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { collection, doc, getDocs, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, onSnapshot, query, where } from "./cloud";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "./firebase";
 import { isMainFounderName } from "./founder";

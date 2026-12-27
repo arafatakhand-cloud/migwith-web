@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "../../lib/cloud";
 import { auth, db, functions } from "../../lib/firebase";
 import { httpsCallable } from "firebase/functions";
 import { openDailySpin } from "./DailySpinPopup";

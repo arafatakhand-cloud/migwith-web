@@ -17,7 +17,7 @@ import {
   updateDoc,
   where,
   type DocumentSnapshot,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { isMainFounderName } from "../../lib/founder";
 import { PageShell } from "../_components/PageShell";

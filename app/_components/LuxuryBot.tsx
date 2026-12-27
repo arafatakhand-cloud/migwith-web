@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { awardUserXp } from "../../lib/xp";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { LB_KINDS, StyleShopDialog, useInventory, type ShopItem } from "./StyleShop";

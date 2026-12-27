@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { colorOverrides, useColorOverrides } from "../../lib/senderColors";
 import Link from "next/link";
-import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where, type DocumentData } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where, type DocumentData } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { useSession } from "../_components/AppSession";

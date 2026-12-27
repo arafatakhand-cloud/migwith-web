@@ -1,7 +1,7 @@
 import { getApps, getApp, initializeApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAuth } from "firebase/auth";
-import { doc, getFirestore, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, type Firestore } from "firebase/firestore";
+import { doc, getFirestore, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, startDataSwitch, type Firestore } from "./cloud";
 import { getFunctions } from "firebase/functions";
 import { getStorage } from "firebase/storage";
 
@@ -34,6 +34,8 @@ if (typeof window !== "undefined" && appCheckKey) {
 }
 
 export const auth = getAuth(app);
+// ☁️ which data already lives on miGlife's server (lib/cloud.ts); none today
+startDataSwitch(auth);
 // ⚡ 2026-12-15 (miglife: "page load হতে টাইম নেয়"): the browser keeps a copy of what it
 // read (IndexedDB), so a page opened again shows its lists AT ONCE from that copy while
 // the fresh data comes in. Shared by every open tab. A browser without IndexedDB

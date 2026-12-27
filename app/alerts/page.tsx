@@ -20,7 +20,7 @@ import {
   updateDoc,
   where,
   writeBatch,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { loadWholeGiftCatalog } from "../_components/GiftPanel";

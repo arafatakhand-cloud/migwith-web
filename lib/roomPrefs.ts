@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "./cloud";
 import { auth, db } from "./firebase";
 
 // Favourite and recently opened rooms. Kept in this browser AND (2026-11) on the

@@ -21,7 +21,7 @@ import {
   updateDoc,
   where,
   type Timestamp,
-} from "firebase/firestore";
+} from "../../../lib/cloud";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
 import { db, storage } from "../../../lib/firebase";
 import { useCurrentUser } from "../../../lib/useCurrentUser";

@@ -29,7 +29,7 @@ import {
   updateDoc,
   where,
   type Timestamp,
-} from "firebase/firestore";
+} from "../../../lib/cloud";
 import { db, functions, storage } from "../../../lib/firebase";
 import { httpsCallable } from "firebase/functions";
 import { useCurrentUser } from "../../../lib/useCurrentUser";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./cloud";
 import { db } from "./firebase";
 
 // 🎆 Cricket win fireworks ON/OFF per room (the app's CricketWinFx): set by

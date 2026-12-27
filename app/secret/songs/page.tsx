@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { collection, getDocs, limit, query, where } from "firebase/firestore";
+import { collection, getDocs, limit, query, where } from "../../../lib/cloud";
 import { db, functions } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";
 import { PROFILE_SONGS, playProfileSong, stopProfileSong, type ProfileSong } from "../../../lib/profileSongs";

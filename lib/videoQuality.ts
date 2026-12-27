@@ -1,4 +1,4 @@
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "./cloud";
 import { db } from "./firebase";
 
 // 🎞 Video quality (miglife Secret → Feed Video, app_settings/video_quality.quality),

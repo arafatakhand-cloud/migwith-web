@@ -4,7 +4,7 @@
 // (server: setNexMember). NEX is an extra title — it never replaces someone's role.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { collection, limit, onSnapshot, query, where } from "firebase/firestore";
+import { collection, limit, onSnapshot, query, where } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { NexBadge, NEX_JADE } from "../_components/NexBadge";

@@ -4,7 +4,7 @@
 // to see them or message them (the app's NightMerchantsPage).
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { collection, getDocs, limit, query, where, type DocumentData } from "firebase/firestore";
+import { collection, getDocs, limit, query, where, type DocumentData } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
 import { chatHref } from "../../../lib/privateChat";
 import { chatLockedFor, lockedChatText } from "../../../lib/privacy";

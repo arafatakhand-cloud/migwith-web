@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "firebase/auth";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 import { badgeText } from "../../lib/useBadges";
 import { detachPushForLogout } from "../../lib/push";

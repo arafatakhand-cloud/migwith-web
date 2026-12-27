@@ -6,7 +6,7 @@
 //   "!still|contest_winner"        the colours stand still along the name
 //   "!auto|id|id…"                 put there by the server for older apps
 //   "!miglife-off"                 miglife's own rainbow is off
-import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { doc, runTransaction, serverTimestamp } from "./cloud";
 import { db } from "./firebase";
 
 export const WIN_DAYS = 30;

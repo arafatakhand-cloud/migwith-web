@@ -13,7 +13,7 @@ import {
   updateDoc,
   where,
   type DocumentData,
-} from "firebase/firestore";
+} from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";
 import { isMainFounderName } from "./founder";

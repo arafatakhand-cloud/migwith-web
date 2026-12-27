@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { apiFlags, db, functions, onApiFlags } from "../../lib/firebase";
 import { listenLbFeed } from "../../lib/livePresence";

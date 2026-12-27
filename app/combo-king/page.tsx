@@ -6,7 +6,7 @@
 // Combo King = most combos started today; Biggest combos = the largest single combo.
 
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { PageShell } from "../_components/PageShell";

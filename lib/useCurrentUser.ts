@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "./cloud";
 import { auth, db } from "./firebase";
 import { migIdFromAliasEmail } from "./migAlias";
 

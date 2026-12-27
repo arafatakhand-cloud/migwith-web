@@ -3,7 +3,7 @@
 // 👥 What the friend lists show about each friend (like the app: read from users/,
 // profiles/ when that is refused), with the last copy kept so the page shows at once.
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where } from "./cloud";
 import { db } from "./firebase";
 import { isOnlineNow } from "./heartbeat";
 import { freshBeat, useLiveOnline } from "./liveOnline";

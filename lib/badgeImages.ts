@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./cloud";
 import { db } from "./firebase";
 import { BADGE_EMOJI_TO_KEY } from "./rooms";
 

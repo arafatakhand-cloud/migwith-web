@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./cloud";
 import { auth, db } from "./firebase";
 
 // 📷 Supporters Badge team pictures miglife uploaded

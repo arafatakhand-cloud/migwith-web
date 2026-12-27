@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 
 // 🎉 The newest announcement, shown once per visit after login (like the app's

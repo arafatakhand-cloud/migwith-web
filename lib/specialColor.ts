@@ -2,7 +2,7 @@
 
 import { NO_MARKS, WINNER_STYLE, readMarks, type NameMarks } from "./winnerMarks";
 import { useEffect, useSyncExternalStore } from "react";
-import { collection, doc, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, limit, onSnapshot, orderBy, query, where } from "./cloud";
 import { db } from "./firebase";
 import { isMainFounderName } from "./founder";
 import { todayKey } from "./xp";

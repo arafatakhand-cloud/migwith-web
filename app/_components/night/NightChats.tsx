@@ -4,7 +4,7 @@
 // like the app's NightChatsPage.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { collection, getCountFromServer, getDocs, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
+import { collection, getCountFromServer, getDocs, limit, orderBy, query, Timestamp, where } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
 import { useSession } from "../AppSession";
 import { useFriendRequests } from "../../../lib/friends";

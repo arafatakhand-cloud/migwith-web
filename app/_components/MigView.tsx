@@ -6,7 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { GiftBoxIcon, PostGiftBar, PostGiftSheet, PostGiversSheet } from "./FeedGift";
 import { LinkCard, MicButton, SongCorner, SongLine, VoicePlayer, firstLink, uploadVoice, usePostSong } from "./VoiceBits";
 import { useRouter } from "next/navigation";
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { useSenderColors } from "../../lib/senderColors";

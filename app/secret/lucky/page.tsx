@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { collection, getDocs, limit, query } from "firebase/firestore";
+import { collection, getDocs, limit, query } from "../../../lib/cloud";
 import { db, functions } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";
 import { FounderShell } from "../_Shell";

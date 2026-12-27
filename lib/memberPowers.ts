@@ -4,7 +4,7 @@
 // what a NEX, Country Rep, Honor Member, Mentor or Merchant may do in PUBLIC rooms.
 // firestore.rules memberPower() checks the same thing, so this only shows the buttons.
 import { useCallback, useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "./cloud";
 import { db } from "./firebase";
 
 const ROLES = ["country_representative", "elite_user", "mentor", "merchant"];

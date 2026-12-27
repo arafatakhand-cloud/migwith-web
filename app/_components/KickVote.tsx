@@ -4,7 +4,7 @@
 // The 5-votes-in-60-seconds rule is decided on the server (voteKick function); the
 // running votes are read from room_votekicks/{room}/votes.
 import { useEffect, useRef, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { serverNow } from "../../lib/serverTime";

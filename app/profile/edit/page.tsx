@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "../../../lib/cloud";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { r2Upload } from "../../../lib/r2Upload";
 import { db, storage } from "../../../lib/firebase";

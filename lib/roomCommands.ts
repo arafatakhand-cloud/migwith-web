@@ -1,6 +1,6 @@
 "use client";
 
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { auth, db, functions } from "./firebase";
 import { extraSocialMessage } from "./socialExtra";

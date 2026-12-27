@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { arrayRemove, arrayUnion, doc, getDoc, onSnapshot, updateDoc } from "firebase/firestore";
+import { arrayRemove, arrayUnion, doc, getDoc, onSnapshot, updateDoc } from "./cloud";
 import { db } from "./firebase";
 
 // 👥 Follow uses the same list as the profile page and the app: users/{uid}.following

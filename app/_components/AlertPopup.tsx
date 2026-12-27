@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 
 // 🔔 A new alert (a gift, a friend request, a game invite …) pops up at the

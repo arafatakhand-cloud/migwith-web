@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "./cloud";
 import { db } from "./firebase";
 
 // Same deterministic id the app uses for a 1:1 chat, whoever opened it first.

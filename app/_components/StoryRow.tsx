@@ -2,7 +2,7 @@
 
 import { NightAvatar, NightIcon } from "./night/parts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp, setDoc } from "../../lib/cloud";
 import { blogAgoBn, blogCall, blogError } from "../../lib/feed";
 import { db } from "../../lib/firebase";
 import { uploadChatImage } from "../../lib/imageUpload";

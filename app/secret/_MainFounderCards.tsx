@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { collection, doc, getDocs, limit, onSnapshot, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, query, setDoc, where } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";

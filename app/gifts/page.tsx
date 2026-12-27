@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { prepareIcon, uploadIcon } from "../../lib/iconUpload";
 import { db, functions } from "../../lib/firebase";

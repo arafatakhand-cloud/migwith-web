@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "./cloud";
 import { db } from "./firebase";
 import { isMainFounderName } from "./founder";
 import { presenceBadgesForDoc } from "./rooms";

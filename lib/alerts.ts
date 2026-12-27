@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "./cloud";
 import { db } from "./firebase";
 
 // Unread alerts for the 🔔 badge — same query as the app's home bell.

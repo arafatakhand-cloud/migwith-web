@@ -11,7 +11,7 @@ import {
   serverTimestamp,
   updateDoc,
   where,
-} from "firebase/firestore";
+} from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";
 

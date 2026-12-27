@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { collection, getDocs, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query, Timestamp, where } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { apiFlags, apiReady, db, functions } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";

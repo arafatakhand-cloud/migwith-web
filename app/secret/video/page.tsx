@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "../../../lib/cloud";
 import { db, functions } from "../../../lib/firebase";
 import { forgetVideoQuality, type VideoQualityKey } from "../../../lib/videoQuality";
 import { useFounderPerms } from "../../../lib/founder";

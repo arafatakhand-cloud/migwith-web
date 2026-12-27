@@ -4,7 +4,7 @@
 // phones (WebRTC); Firestore calls/{id} only carries "who calls whom" + the
 // connection notes. Server: callStart / callIce (functions), firestore.rules.
 
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from "./cloud";
 import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";

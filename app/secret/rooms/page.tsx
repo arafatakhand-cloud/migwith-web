@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, getDocs, limit, onSnapshot, query, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, query, setDoc, where } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";
 import { OFFICIAL_COUNTRY_ROOMS, OFFICIAL_GAME_ROOMS, ROOM_PRESENCE_STALE_MS } from "../../../lib/rooms";

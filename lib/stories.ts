@@ -1,6 +1,6 @@
 "use client";
 
-import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query, where } from "./cloud";
 import { db } from "./firebase";
 import { readOverlays, type StoryOverlay } from "../app/_components/StoryOverlays";
 

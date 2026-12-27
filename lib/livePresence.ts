@@ -1,6 +1,6 @@
 "use client";
 
-import { collection, limitToLast, onSnapshot, orderBy, query, Timestamp, where } from "firebase/firestore";
+import { collection, limitToLast, onSnapshot, orderBy, query, Timestamp, where } from "./cloud";
 import { API_VPS_URL, apiFlags, auth, db } from "./firebase";
 
 // =============================================================================

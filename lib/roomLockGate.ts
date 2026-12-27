@@ -2,7 +2,7 @@
 // a normal person gets a popup "Chat room X is locked!" and stays on the list.
 // Who may still enter = the same people the rules let in: app admin / staff,
 // the room's Owner, Super Mods and Mods (and miglife).
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "./cloud";
 import { db } from "./firebase";
 import { normRole, roomInfoFrom, roomPerms } from "./roomModeration";
 

@@ -15,7 +15,7 @@ import {
   serverTimestamp,
   where,
   type DocumentSnapshot,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { useSession } from "../_components/AppSession";

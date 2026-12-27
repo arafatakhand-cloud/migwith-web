@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EmailAuthProvider, reauthenticateWithCredential, signOut, updatePassword } from "firebase/auth";
-import { collection, doc, getDoc, getDocs, limit, query, updateDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, updateDoc, where } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { auth, db, functions } from "../../lib/firebase";
 import { getLang, setLang, type Lang } from "../../lib/i18n";

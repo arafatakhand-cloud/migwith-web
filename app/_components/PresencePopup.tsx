@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, updateDoc } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 import { canBeInvisible } from "../../lib/invisible";
 

@@ -4,7 +4,7 @@
 // also adds and removes. Same as the app's ContestWinnersView.
 import { useState } from "react";
 import Link from "next/link";
-import { collection, getDocs, limit, query, where } from "firebase/firestore";
+import { collection, getDocs, limit, query, where } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useFounderPerms } from "../../lib/founder";
 import { useSpecialColors } from "../../lib/specialColor";

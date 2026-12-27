@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, limit, onSnapshot, orderBy, query } from "./cloud";
 import { db } from "./firebase";
 import { listenRoomNewest, type LiveDoc } from "./livePresence";
 

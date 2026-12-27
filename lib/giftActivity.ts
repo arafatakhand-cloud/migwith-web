@@ -9,7 +9,7 @@ import {
   query,
   where,
   type QueryDocumentSnapshot,
-} from "firebase/firestore";
+} from "./cloud";
 import { db } from "./firebase";
 
 // The newest gift_activity docs someone sent or received. The ordered query

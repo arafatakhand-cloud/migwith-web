@@ -17,7 +17,7 @@ import {
   Timestamp,
   where,
   writeBatch,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useComeBackInFromLists } from "../../lib/openRooms";
 import { useCurrentUser } from "../../lib/useCurrentUser";

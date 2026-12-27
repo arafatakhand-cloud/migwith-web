@@ -20,7 +20,7 @@ import {
   updateDoc,
   where,
   type DocumentSnapshot,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { useRequireLogin } from "../../lib/useRequireLogin";

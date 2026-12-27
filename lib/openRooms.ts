@@ -10,7 +10,7 @@ import {
   setDoc,
   updateDoc,
   type DocumentReference,
-} from "firebase/firestore";
+} from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";
 import { LUXURY_BOT_REMOVED_ROOM, leaveDocId, presenceLine, presenceBadgesForDoc } from "./rooms";

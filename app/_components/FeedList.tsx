@@ -10,7 +10,7 @@ import { LinkCard, MicButton, SongCorner, SongLine, SongPlayCorner, VoicePlayer,
 import { StorySongPicker } from "./ProfileSongs";
 import { EveryoneTag, SysTag, SystemCard } from "./SystemPost";
 import { CloseFriendsSheet, InsightsSheet, MemoriesCard, SchedulePicker, ScheduledSheet, scheduleLabel, type Memory } from "./FeedExtras";
-import { collection, doc, documentId, getDoc, getDocs, limit, onSnapshot, orderBy, query, where, getCountFromServer, startAfter, setDoc, serverTimestamp, type QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, doc, documentId, getDoc, getDocs, limit, onSnapshot, orderBy, query, where, getCountFromServer, startAfter, setDoc, serverTimestamp, type QueryDocumentSnapshot } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { useSession } from "./AppSession";

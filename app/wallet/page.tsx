@@ -20,7 +20,7 @@ import {
   Timestamp,
   where,
   type DocumentData,
-} from "firebase/firestore";
+} from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { transferCapFor, useTransferLimits } from "../../lib/transferLimits";

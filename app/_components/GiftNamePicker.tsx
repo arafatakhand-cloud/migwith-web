@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 
 // /gift recipient list: as soon as "/gift" is typed, everyone in the room is

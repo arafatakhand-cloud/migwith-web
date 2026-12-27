@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { collection, documentId, getDocs, limit, query, where } from "firebase/firestore";
+import { collection, documentId, getDocs, limit, query, where } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { BackButton } from "./BackButton";
 import { ClassicTitleBar, useIsClassic } from "./Classic";

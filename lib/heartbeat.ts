@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { deleteField, doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import { deleteField, doc, onSnapshot, serverTimestamp, updateDoc } from "./cloud";
 import { db } from "./firebase";
 import { canBeInvisible } from "./invisible";
 import { leaveRoomInBackground, readOpenRooms } from "./openRooms";

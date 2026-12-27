@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";
 import { FounderShell, card } from "../_Shell";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
 import { MIGLIFE_RAINBOW_OFF, readMarks } from "../../../lib/winnerMarks";
 import { isMainFounderName, useFounderPerms } from "../../../lib/founder";

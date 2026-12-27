@@ -11,7 +11,7 @@ import {
   setDoc,
   updateDoc,
   where,
-} from "firebase/firestore";
+} from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";
 import { OFFICIAL_COUNTRY_ROOMS, isAutoRoomDescription, officialRoomDefaultDescription } from "./rooms";

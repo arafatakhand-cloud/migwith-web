@@ -24,7 +24,7 @@ import {
   updateDoc,
   where,
   type DocumentData,
-} from "firebase/firestore";
+} from "../../../lib/cloud";
 import { db, functions } from "../../../lib/firebase";
 import { useLiveOnline } from "../../../lib/liveOnline";
 import { httpsCallable } from "firebase/functions";

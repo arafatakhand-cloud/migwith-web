@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useColorOverrides } from "../../lib/senderColors";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, query, where } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../lib/firebase";
 import { useRequireLogin } from "../../lib/useRequireLogin";

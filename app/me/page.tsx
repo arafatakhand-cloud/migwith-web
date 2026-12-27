@@ -3,7 +3,7 @@
 // 🌙 Me (the app's NightMePage): my card, my coins, and everything from the side menu.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp, updateDoc } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useFounderPerms } from "../../lib/founder";
 import { returnToMiglife, useSwitchedSession } from "../../lib/switchAccount";

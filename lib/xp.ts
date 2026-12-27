@@ -1,4 +1,4 @@
-import { collection, doc, runTransaction, serverTimestamp, addDoc } from "firebase/firestore";
+import { collection, doc, runTransaction, serverTimestamp, addDoc } from "./cloud";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "./firebase";
 import { levelFromXp } from "./level";
