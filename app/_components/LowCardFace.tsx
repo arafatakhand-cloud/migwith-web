@@ -1,6 +1,6 @@
 // 🃏 LowCard cards, "Big & Clear" (like the app's LowCardCards.kt): a big rank,
-// a big suit and four colours (♠ black, ♥ red, ♦ blue, ♣ green). One look for
-// the game box and for the little cards inside the chat lines.
+// a big suit and four colours (♠ black, ♥ red, ♦ blue, ♣ green). Used for the
+// little cards inside the chat lines.
 
 // the suits are drawn (not typed), so no phone turns ♥ into an emoji
 const SHAPES: Record<string, string> = {
@@ -52,28 +52,3 @@ export function LowCardFace({ card, w, h, isLow, isHigh }: { card: string; w: nu
 }
 
 /** A card that has not been drawn yet: red, a gold frame and a gold diamond. */
-export function LowCardBack({ w, h }: { w: number; h: number }) {
-  return (
-    <span
-      className="inline-block shrink-0 p-[2px]"
-      style={{
-        width: w,
-        height: h,
-        borderRadius: w * 0.16,
-        border: "2px solid #FFFFFF",
-        background: "linear-gradient(150deg, #D8232F, #8E0B18)",
-        boxShadow: "0 1px 3px rgba(0,0,0,.45)",
-      }}
-    >
-      <span
-        className="flex h-full w-full items-center justify-center rounded-[3px] border border-[#FFD54F]"
-        style={{
-          background:
-            "repeating-linear-gradient(45deg, rgba(255,255,255,.15) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, rgba(255,255,255,.15) 0 1px, transparent 1px 6px)",
-        }}
-      >
-        <Suit suit="♦" size={w * 0.36} color="#FFD54F" />
-      </span>
-    </span>
-  );
-}
