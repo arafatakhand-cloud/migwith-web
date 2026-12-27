@@ -43,6 +43,7 @@ import { useProfileAchievements } from "../../_components/Achievements";
 import { badgeForLevel, roleBadgesFor } from "../../../lib/rooms";
 import { useBadgeImages } from "../../../lib/badgeImages";
 import { RainbowName } from "../../_components/RainbowName";
+import { MyNameColours } from "../../_components/MyNameColours";
 import { useSpecialColors } from "../../../lib/specialColor";
 import { useSenderColors } from "../../../lib/senderColors";
 import { countryFlag, countryInfoFor } from "../../../lib/countries";
@@ -702,6 +703,9 @@ export default function ProfilePage() {
 
         <div className="relative px-[18px]">
           {look === null && <ThreeNumbers items={[[friends, "Friends"], [giftCount, "Gifts received"], [followers, "Followers"]]} />}
+
+          {/* 🎨 when my name colours end (own profile only) */}
+          {isOwn && user && <MyNameColours uid={user.uid} username={username} />}
 
           {/* the one clear next step, then the smaller things to do */}
           <div className="mt-4 flex items-center gap-2.5">

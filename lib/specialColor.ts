@@ -165,6 +165,8 @@ export function useSpecialColors() {
     /** 🎄 contest winners (lib/winnerMarks.ts) */
     winner: (name?: string | null) => winnerNow(h, name),
     winners: () => h.marks.winners,
+    /** when a name's VIP rainbow ends (0 = none) */
+    vipUntil: (name?: string | null) => h.until.get(key(name)) || 0,
     winnerColors: () => h.marks.colors,
     winnerStill: () => h.marks.still,
     styleOf: (name?: string | null) => specialColorStyle(h, name),

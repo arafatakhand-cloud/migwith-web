@@ -1625,6 +1625,9 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
         ...shown.map((m) => (m.sender ? m.sender : m.text.slice(0, Math.max(0, m.text.indexOf(":")))).trim()),
         // the people in the room too (their 🌍 Country Representative badge in the list)
         ...presence.map((p) => p.username),
+        // 🍀 the Lucky User too, even when not in the room: their gender decides
+        // the card's colour (orange for male, pink for female)
+        ...shown.map((m) => (m.text.startsWith("🍀 Lucky Bot:") ? /Congratulations (.+?)! You are/i.exec(m.text)?.[1]?.trim() || "" : "")),
       ],
       [shown, presence]
     ),
