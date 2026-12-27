@@ -68,6 +68,11 @@ export function onApiFlags(cb: () => void): () => void {
     apiFlagSubs.delete(cb);
   };
 }
+/** Resolves once the switches above are known (for calls that only the server has). */
+let apiFlagsLoaded: () => void = () => {};
+export const apiReady = new Promise<void>((resolve) => {
+  apiFlagsLoaded = resolve;
+});
 if (typeof window !== "undefined") {
   onSnapshot(
     doc(db, "app_settings", "api"),
@@ -82,8 +87,9 @@ if (typeof window !== "undefined") {
       apiFlags.lbOnVps = s.get("lbOnVps") === true;
       (functions as unknown as { customDomain: string | null }).customDomain = apiFlags.useVps ? API_VPS_URL : null;
       apiFlagSubs.forEach((f) => f());
+      apiFlagsLoaded();
     },
-    () => {}
+    () => apiFlagsLoaded()
   );
 }
 

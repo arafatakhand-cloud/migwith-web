@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { collection, getDocs, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "../../lib/firebase";
+import { apiFlags, apiReady, db, functions } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { PageShell } from "../_components/PageShell";
 import { NightAvatar, NightChip, NightEmpty, NightIcon, NightRound, NIGHT_SECONDARY } from "../_components/night/parts";
@@ -62,6 +62,33 @@ const getLeaderboard = httpsCallable<
   { players: { uid: string; username: string; wins: number; position: number }[]; mySpend: number }
 >(functions, "getLeaderboard");
 
+// Gift boards added up by miGlife's server (no need to read every gift here)
+const getGiftLeaderboard = httpsCallable<
+  { field: "sent" | "received"; fromMs: number; toMs: number; me: string },
+  { rows: { name: string; value: number }[]; myPlace: number; myValue: number }
+>(functions, "getGiftLeaderboard");
+
+// The same numbers counted from gift_activity itself: only when the server can't answer.
+async function countGifts(field: "sent" | "received", period: string, me: string) {
+  // "Yesterday" ends at today's midnight; the other periods run up to now.
+  const range = [where("createdAt", ">=", periodStart(period))];
+  if (period === "Yesterday") range.push(where("createdAt", "<", periodStart("Today")));
+  const snap = await getDocs(query(collection(db, "gift_activity"), ...range));
+  const counts = new Map<string, number>();
+  snap.docs.forEach((d) => {
+    const name = String(d.get(field === "received" ? "toUsername" : "fromUsername") || "").trim();
+    if (name) counts.set(name, (counts.get(name) || 0) + Math.max(1, Number(d.get("count") || 1))); // 🔥 a combo counts ×N
+  });
+  const all = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  const my = all.findIndex(([name]) => !!me && name.toLowerCase() === me.toLowerCase());
+  return {
+    rows: all.slice(0, 20).map(([name, value]) => ({ name, value })),
+    // my own place counts even below the 20 shown (like the app)
+    myPlace: my + 1,
+    myValue: my >= 0 ? all[my][1] : 0,
+  };
+}
+
 function photoOf(d: { get: (k: string) => unknown }): string {
   for (const k of ["photoUrl", "profilePic", "avatarUrl", "imageUrl"]) {
     const v = String(d.get(k) || "").trim();
@@ -103,24 +130,23 @@ async function load(r: Ranking, period: string, me: string): Promise<Board> {
   }
 
   if (r.gifts) {
-    // "Yesterday" ends at today's midnight; the other periods run up to now.
-    const range = [where("createdAt", ">=", periodStart(period))];
-    if (period === "Yesterday") range.push(where("createdAt", "<", periodStart("Today")));
-    const snap = await getDocs(query(collection(db, "gift_activity"), ...range));
-    const counts = new Map<string, number>();
-    snap.docs.forEach((d) => {
-      const name = String(d.get(r.gifts === "received" ? "toUsername" : "fromUsername") || "").trim();
-      if (name) counts.set(name, (counts.get(name) || 0) + Math.max(1, Number(d.get("count") || 1))); // 🔥 a combo counts ×N
-    });
-    const all = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-    const top = all.slice(0, 20);
-    // my own place counts even below the 20 shown (like the app)
-    const my = all.findIndex(([name]) => !!me && name.toLowerCase() === me.toLowerCase());
-    const topPhoto = top[0] ? await photoByUsername(top[0][0]).catch(() => "") : "";
+    await apiReady;
+    const served = apiFlags.useVps
+      ? await getGiftLeaderboard({
+          field: r.gifts,
+          fromMs: periodStart(period).toMillis(),
+          toMs: period === "Yesterday" ? periodStart("Today").toMillis() : 0,
+          me,
+        })
+          .then((x) => x.data)
+          .catch(() => null)
+      : null;
+    const board = served || (await countGifts(r.gifts, period, me));
+    const topPhoto = board.rows[0] ? await photoByUsername(board.rows[0].name).catch(() => "") : "";
     return {
-      rows: top.map(([name, n], i) => ({ name, position: i + 1, photoUrl: i === 0 ? topPhoto : "", value: n })),
-      myPlace: my + 1,
-      myValue: my >= 0 ? all[my][1] : 0,
+      rows: board.rows.map((p, i) => ({ name: p.name, position: i + 1, photoUrl: i === 0 ? topPhoto : "", value: p.value })),
+      myPlace: board.myPlace,
+      myValue: board.myValue,
       mySpend: null,
     };
   }
