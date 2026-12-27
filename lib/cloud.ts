@@ -29,16 +29,25 @@ if (typeof window !== "undefined") {
 export function startDataSwitch(auth: Auth) {
   authRef = auth;
   if (typeof window === "undefined") return;
-  auth.onAuthStateChanged(async () => {
+  const check = async () => {
     try {
       const list: string[] = (await post("config", {})).vps;
-      vps = new Set(list);
+      if (list.length === vps.size && list.every((k) => vps.has(k))) return;
       window.localStorage.setItem(STORE, JSON.stringify(list));
+      // what is on screen still listens to the old place, so the page loads again
+      // (this happens only when miGlife moves data)
+      window.location.reload();
     } catch {
-      /* no answer: keep what we knew */
+      /* no answer (or no storage): keep what we knew */
     }
-  });
+  };
+  // asked at start, when someone logs in or out, and every few minutes
+  auth.onAuthStateChanged(check);
+  window.setInterval(check, 3 * 60 * 1000);
 }
+
+/** Is this collection key switched? ("*" = everything has moved) */
+const moved = (key: string) => vps.has("*") || vps.has(key);
 
 /** "users/abc/coin_transactions" → "users/coin_transactions" */
 const keyOf = (path: string) => path.split("/").filter((_, i) => i % 2 === 0).join("/");
@@ -216,7 +225,7 @@ export const query = ((base: any, ...constraints: any[]) => {
 function onVps(target: any): boolean {
   if (!vps.size) return false;
   const path: string | undefined = target?.type === "document" ? target.path : specOf(target)?.collection;
-  return path !== undefined && vps.has(keyOf(path));
+  return path !== undefined && moved(keyOf(path));
 }
 
 const wireField = (f: Field) => (typeof f === "string" ? f : f.isEqual(fs.documentId()) ? "__name__" : String(f));
@@ -511,7 +520,7 @@ export const runTransaction = (async (db: fs.Firestore, update: (tx: any) => Pro
     if (!(e instanceof Probe)) throw e;
     key = e.key;
   }
-  if (key === null || !vps.has(key)) return fs.runTransaction(db, update, options);
+  if (key === null || !moved(key)) return fs.runTransaction(db, update, options);
 
   for (let attempt = 1; ; attempt++) {
     const reads: { path: string; v: string | null }[] = [];
