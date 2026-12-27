@@ -213,8 +213,8 @@ export function lowCardHandleCommand(
   return false;
 }
 
-// 🃏 LowCard box (simple, like the app): shown only while a game is on — the time
-// left and two round buttons. A game is started by typing !start.
+// 🃏 LowCard box (simple, like the app): the time left and three round buttons —
+// START, JOIN, DRAW. Only the one that can be used now is coloured.
 function LcRoundButton({ label, on, fill, ink, onClick }: { label: string; on: boolean; fill: string; ink: string; onClick: () => void }) {
   return (
     <button
@@ -230,11 +230,12 @@ function LcRoundButton({ label, on, fill, ink, onClick }: { label: string; on: b
 }
 
 export function LowCardBox({ state, uid }: { state: LowCardState; uid: string }) {
-  if (!state.running) return null;
+  const canStart = !state.running && !state.busy;
   const joined = state.players.some((p) => p.uid === uid);
   const inTie = state.tieBreakActive && state.tieCandidates.includes(uid);
-  const canJoin = state.phase === "JOINING" && !joined && !state.busy;
+  const canJoin = state.running && state.phase === "JOINING" && !joined && !state.busy;
   const canDraw =
+    state.running &&
     state.phase === "DRAWING" &&
     (state.tieBreakActive ? inTie && !state.tieDrawn.includes(uid) : joined && !state.cards[uid]);
 
@@ -243,10 +244,12 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
       <div className="nt flex items-center gap-[10px] rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3 py-[7px]">
         <span
           className="flex-1 text-[13px] font-bold"
-          style={{ color: state.secondsLeft >= 1 && state.secondsLeft <= 5 ? "#DC3C3D" : "var(--nt-soft)" }}
+          style={{ color: state.running && state.secondsLeft >= 1 && state.secondsLeft <= 5 ? "#DC3C3D" : "var(--nt-soft)" }}
         >
-          {state.secondsLeft > 0 ? `⏱️ ${state.secondsLeft}s` : ""}
+          {/* between games: what START costs; in a game: the time left */}
+          {!state.running ? "Entry 200" : state.secondsLeft > 0 ? `⏱️ ${state.secondsLeft}s` : ""}
         </span>
+        <LcRoundButton label="START" on={canStart} fill="#16A34A" ink="#FFFFFF" onClick={() => state.start(200)} />
         <LcRoundButton label="JOIN" on={canJoin} fill="#FFB300" ink="#3E2723" onClick={state.join} />
         <LcRoundButton label="DRAW" on={canDraw} fill="#EC4899" ink="#FFFFFF" onClick={state.draw} />
       </div>
