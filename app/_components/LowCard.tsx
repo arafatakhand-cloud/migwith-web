@@ -13,7 +13,13 @@ import { db, functions } from "../../lib/firebase";
 // one of those calls through. All chat lines come from the server.
 
 export const LOWCARD_ROOM = "🃏 LowCard Official";
-export const LOWCARD_ENTRY_OPTIONS = [200, 500, 1000, 2000];
+// The − / + steps; any amount from MIN up can also be typed (MAX = 100 crore, keeps the sums safe).
+export const LOWCARD_ENTRY_OPTIONS = [200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000];
+export const LOWCARD_MIN_ENTRY = 200;
+export const LOWCARD_MAX_ENTRY = 1_000_000_000;
+const entryOk = (n: number) => Number.isInteger(n) && n >= LOWCARD_MIN_ENTRY && n <= LOWCARD_MAX_ENTRY;
+const shortEntry = (n: number) =>
+  n >= 1_000_000 && n % 1_000_000 === 0 ? `${n / 1_000_000}M` : n >= 10000 && n % 1000 === 0 ? `${n / 1000}k` : String(n);
 
 const call = (name: string) => httpsCallable(functions, name);
 const startCall = call("startLowCardRound");
@@ -194,8 +200,8 @@ export function lowCardHandleCommand(
   }
   if (lower.startsWith("!start ")) {
     const amount = Number(lower.slice(7).trim());
-    if (LOWCARD_ENTRY_OPTIONS.includes(amount)) state.start(amount);
-    else note("LowCard Bot: Custom entry options: 200, 500, 1000, 2000 credits.");
+    if (entryOk(amount)) state.start(amount);
+    else note("LowCard Bot: Entry must be at least 200 coins.");
     return true;
   }
   if (lower === "!j" || lower === "!join") {
@@ -207,7 +213,7 @@ export function lowCardHandleCommand(
     return true;
   }
   if (lower === "!help") {
-    note("LowCard Bot: !start [200|500|1000|2000] · !j join · !d draw your card · lowest card each round is out");
+    note("LowCard Bot: !start [200 or more] · !j join · !d draw your card · lowest card each round is out");
     return true;
   }
   return false;
@@ -229,11 +235,27 @@ function LcRoundButton({ label, on, fill, ink, onClick }: { label: string; on: b
   );
 }
 
+function LcStepKey({ label, name, to, onPick }: { label: string; name: string; to: number | undefined; onPick: (v: number) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      disabled={to === undefined}
+      onClick={() => to !== undefined && onPick(to)}
+      className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--nt-surface)] text-[17px] font-bold text-[var(--nt-ink)] disabled:opacity-30"
+    >
+      {label}
+    </button>
+  );
+}
+
 export function LowCardBox({ state, uid }: { state: LowCardState; uid: string }) {
-  // entry fee for START: − / + steps through LOWCARD_ENTRY_OPTIONS
+  // entry fee for START: − / + steps through LOWCARD_ENTRY_OPTIONS, a tap on the number types any amount
   const [entry, setEntry] = useState(200);
-  const step = LOWCARD_ENTRY_OPTIONS.indexOf(entry);
-  const canStart = !state.running && !state.busy;
+  const [typing, setTyping] = useState<string | null>(null);
+  const lower = [...LOWCARD_ENTRY_OPTIONS].reverse().find((v) => v < entry);
+  const higher = LOWCARD_ENTRY_OPTIONS.find((v) => v > entry);
+  const canStart = !state.running && !state.busy && typing === null;
   const joined = state.players.some((p) => p.uid === uid);
   const inTie = state.tieBreakActive && state.tieCandidates.includes(uid);
   const canJoin = state.running && state.phase === "JOINING" && !joined && !state.busy;
@@ -245,40 +267,58 @@ export function LowCardBox({ state, uid }: { state: LowCardState; uid: string })
   return (
     <div className="px-[7px] py-1">
       <div className="nt flex items-center gap-[10px] rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3 py-[7px]">
-        {/* between games: the entry fee for START (− / +); in a game: the time left */}
+        {/* between games: the entry fee for START; in a game: the time left */}
         {!state.running ? (
           <span className="flex flex-1">
             <span className="flex items-center rounded-full bg-[var(--nt-raise)] p-[3px]">
-              {[-1, 0, 1].map((d) =>
-                d === 0 ? (
-                  <b key={d} className="w-[42px] text-center text-[13px] font-black text-[var(--nt-ink)]">{entry}</b>
-                ) : (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-label={d < 0 ? "Lower entry fee" : "Raise entry fee"}
-                    disabled={!LOWCARD_ENTRY_OPTIONS[step + d]}
-                    onClick={() => setEntry(LOWCARD_ENTRY_OPTIONS[step + d])}
-                    className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--nt-surface)] text-[17px] font-bold text-[var(--nt-ink)] disabled:opacity-30"
-                  >
-                    {d < 0 ? "−" : "+"}
-                  </button>
-                )
-              )}
+              <LcStepKey label="−" name="Lower entry fee" to={lower} onPick={setEntry} />
+              <button type="button" onClick={() => setTyping(String(entry))} aria-label="Type the entry fee" className="min-w-[46px] px-1 py-1.5 text-center text-[13px] font-black text-[var(--nt-ink)]">
+                {shortEntry(entry)}
+              </button>
+              <LcStepKey label="+" name="Raise entry fee" to={higher} onPick={setEntry} />
             </span>
           </span>
         ) : (
           <span
-            className="flex-1 text-[13px] font-bold"
+            className="flex-1 whitespace-nowrap text-[13px] font-bold"
             style={{ color: state.secondsLeft >= 1 && state.secondsLeft <= 5 ? "#DC3C3D" : "var(--nt-soft)" }}
           >
-            {state.secondsLeft > 0 ? `⏱️ ${state.secondsLeft}s` : ""}
+            {/* while joining is open the entry fee is shown: a tap on JOIN pays it */}
+            {state.secondsLeft > 0 ? `⏱️ ${state.secondsLeft}s${state.phase === "JOINING" ? ` · ${shortEntry(state.entryCost)}` : ""}` : ""}
           </span>
         )}
         <LcRoundButton label="START" on={canStart} fill="#16A34A" ink="#FFFFFF" onClick={() => state.start(entry)} />
         <LcRoundButton label="JOIN" on={canJoin} fill="#FFB300" ink="#3E2723" onClick={state.join} />
         <LcRoundButton label="DRAW" on={canDraw} fill="#EC4899" ink="#FFFFFF" onClick={state.draw} />
       </div>
+      {!state.running && typing !== null && (
+        <form
+          className="nt mt-1 flex items-center gap-2 rounded-[18px] border border-[var(--nt-line)] bg-[var(--nt-surface)] px-3 py-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!entryOk(Number(typing))) return;
+            setEntry(Number(typing));
+            setTyping(null);
+          }}
+        >
+          <input
+            autoFocus
+            inputMode="numeric"
+            aria-label="Entry fee"
+            placeholder="200 or more"
+            value={typing}
+            onChange={(e) => setTyping(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            className="min-w-0 flex-1 rounded-full border bg-[var(--nt-raise)] px-3 py-1.5 text-[13px] font-bold text-[var(--nt-ink)] outline-none"
+            style={{ borderColor: entryOk(Number(typing)) ? "var(--nt-line)" : "#DC3C3D" }}
+          />
+          <button type="submit" disabled={!entryOk(Number(typing))} className="rounded-full bg-[#16A34A] px-4 py-1.5 text-[12px] font-black text-white disabled:opacity-40">
+            OK
+          </button>
+          <button type="button" onClick={() => setTyping(null)} className="px-2 text-[12px] font-bold text-[var(--nt-soft)]">
+            Cancel
+          </button>
+        </form>
+      )}
     </div>
   );
 }
