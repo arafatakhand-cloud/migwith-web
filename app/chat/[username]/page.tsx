@@ -459,7 +459,7 @@ export default function PrivateChatPage() {
       const safeExt = ext.replace(/[^a-z0-9]/g, "").slice(0, 8);
       const objectName = `${crypto.randomUUID()}_${storageSafeSegment(stem)}${safeExt ? `.${safeExt}` : ""}`;
       // ☁️ R2 first; a type R2 does not take goes to Firebase Storage
-      let url = await r2Upload("private_file", file);
+      let url = await r2Upload("private_file", file, file.type || "application/octet-stream");
       if (!url) {
         const r = storageRef(storage, `private_files/${storageSafeSegment(chatId)}/${objectName}`);
         await uploadBytes(r, file, { contentType: file.type || "application/octet-stream" });
