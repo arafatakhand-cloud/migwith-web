@@ -5,7 +5,7 @@ import { doc, onSnapshot } from "../../lib/cloud";
 import { httpsCallable } from "firebase/functions";
 import { apiFlags, db, functions, onApiFlags } from "../../lib/firebase";
 import { listenLbFeed } from "../../lib/livePresence";
-import { LbStyleDialog, lbBoxStyle, lbSkinNow, lbIsGlass, lbTileFace, lbChipFace, lbValueColor, lbHasShine } from "./LuxuryBot";
+import { LbAmountPicker, LbMiniRow, LbStyleDialog, lbBoxStyle, lbSkinNow, lbIsGlass, lbTileFace, lbChipFace, lbValueColor, lbHasShine } from "./LuxuryBot";
 import { LB_KINDS, useInventory } from "./StyleShop";
 import { useRememberedAmount } from "../../lib/amountMemory";
 import { awardUserXp } from "../../lib/xp";
@@ -629,9 +629,15 @@ export function LuxuryBetTable({
         >
           {state.secondsLeft}
         </span>
+        {skin.id === "mini" ? (
+          <span className="flex min-w-0 flex-1 justify-center">
+            <LbAmountPicker amount={amount} onPick={setAmount} skin={skin} />
+          </span>
+        ) : (
         <span className="min-w-0 flex-1 truncate text-[13px] font-bold" style={{ color: skin.accentText }}>
           {title}
         </span>
+        )}
         {open && (state.lastBet || Object.values(state.myBets).some((v) => Number(v) > 0)) && (
           <>
             <button
@@ -678,7 +684,20 @@ export function LuxuryBetTable({
         </button>
       </div>
 
-      {!collapsed && (
+      {!collapsed && skin.id === "mini" && (
+        <LbMiniRow
+          items={LUXURY_BET_CHARACTERS.map((c) => {
+            const [emoji, ...rest] = c.split(" ");
+            const total = Number(state.myBets[c] || 0);
+            return { key: c, emoji, name: rest.join(" "), art: ART[rest.join(" ")], total, label: totalLabel(total) };
+          })}
+          open={open}
+          armed={armed}
+          skin={skin}
+          onTap={tap}
+        />
+      )}
+      {!collapsed && skin.id !== "mini" && (
         <>
           <div
             className="mt-1 h-[2px] rounded-sm"

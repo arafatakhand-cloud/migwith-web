@@ -147,6 +147,8 @@ export type LbSkin = ShopItem & {
 };
 
 export const LB_SKINS: LbSkin[] = [
+  // 🌙 A SHORT box — one row of round pictures, the amount behind "Bet 500 ▾" (its own layout, not only colours)
+  { id: "mini", name: "Short Night", emoji: "🌙", price: 150000, bgTop: "#1F1B38", bgBottom: "#17142B", chip: "#2F2A55", accent: "#FFD75E", accent2: "#FFE9A3", accentText: "#FFD75E", cream: "#FFF6DC", tileTop: "#33305A", tileBottom: "#2A2750", tileBase: "#141126", tileBorder: "#4A4478" },
   // 🫧 Clear Glass (shown FIRST in the shop) — a see-through box (the chat shows behind it), bright white rims, dark-blue writing
   { id: "glass", name: "Clear Glass", emoji: "🫧", price: 150000, bgTop: "rgba(255,255,255,.34)", bgBottom: "rgba(255,255,255,.1)", chip: "rgba(255,255,255,.22)", accent: "#3B82F6", accent2: "#A5D8FF", accentText: "#1E3A6E", cream: "#0B2A5B", tileTop: "rgba(255,255,255,.4)", tileBottom: "rgba(255,255,255,.14)", tileBase: "rgba(255,255,255,.1)", tileBorder: "rgba(255,255,255,.92)" },
   // 🫧 Four more glass boxes (demos A–D): 3D rim, pastel per character, raised white, gradient ring
@@ -287,7 +289,84 @@ export function lbSkinNow(id: string | undefined): LbSkin {
   return LB_SKINS.find((k) => k.id === id) || LB_SKINS.find((k) => k.id === "royal")!;
 }
 
+/** 🌙 Short box: "Bet 500 ▾" — choose the amount. */
+export function LbAmountPicker({ amount, onPick, skin }: { amount: number; onPick: (n: number) => void; skin: LbSkin }) {
+  return (
+    <select
+      aria-label="Bet amount"
+      value={amount}
+      onChange={(e) => onPick(Number(e.target.value))}
+      className="cursor-pointer rounded-full border-0 px-3 py-0.5 text-[12px] font-extrabold"
+      style={{ background: skin.accent, color: "#2A1E00" }}
+    >
+      {CHIPS.map((c) => (
+        <option key={c} value={c}>
+          Bet {c >= 1000 ? `${c / 1000}k` : c}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** 🌙 Short box: one row of round pictures with my bet under each (two taps = bet). */
+export function LbMiniRow({
+  items, open, armed, skin, onTap,
+}: {
+  items: { key: string; name: string; emoji: string; art?: string; total: number; label: string }[];
+  open: boolean;
+  armed: string;
+  skin: LbSkin;
+  onTap: (key: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-6 gap-1.5 py-1.5">
+      {items.map((it) => (
+        <button
+          key={it.key}
+          type="button"
+          title={it.name}
+          disabled={!open}
+          onClick={() => onTap(it.key)}
+          className="lb-press relative flex select-none touch-manipulation justify-center"
+        >
+          <span
+            className="flex aspect-square w-full max-w-[48px] items-end justify-center overflow-hidden rounded-full"
+            style={{
+              background: skin.chip,
+              border: `${armed === it.key || it.total > 0 ? 2 : 1}px solid ${armed === it.key ? "#fff" : it.total > 0 ? skin.accent : "transparent"}`,
+            }}
+          >
+            {it.art ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={it.art} alt={it.name} draggable={false} className={`h-[92%] w-full object-contain object-bottom ${open ? "" : "opacity-45 grayscale"}`} />
+            ) : (
+              <span className={`self-center text-[22px] ${open ? "" : "opacity-50"}`}>{it.emoji}</span>
+            )}
+          </span>
+          {it.total > 0 && (
+            <span className="absolute bottom-0 rounded-full px-1.5 text-[10px] font-extrabold leading-[13px]" style={{ background: skin.accent, color: "#2A1E00" }}>
+              {it.label}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LbSkinPreview({ skin }: { skin: LbSkin }) {
+  // 🌙 Short Night: its preview shows the one-row shape
+  if (skin.id === "mini") {
+    return (
+      <div className="flex h-[58px] items-center justify-around rounded-xl px-1" style={{ background: skin.bgTop, border: `1.2px solid ${skin.tileBorder}` }}>
+        {["🧕", "🤵", "💃", "🧙"].map((e, i) => (
+          <span key={e} className="flex h-7 w-7 items-center justify-center rounded-full text-[13px]" style={{ background: skin.chip, border: `1.5px solid ${i === 0 ? skin.accent : "transparent"}` }}>
+            {e}
+          </span>
+        ))}
+      </div>
+    );
+  }
   return (
     <div
       className="rounded-xl p-1.5"
@@ -444,9 +523,15 @@ export function LuxuryBetBox({ state, uid, note }: { state: LuxuryState; uid: st
               {state.phase === "BETTING" ? (state.secondsLeft > 0 ? `${state.secondsLeft}s` : "🎲") : "🎲"}
             </span>
           )}
+          {skin.id === "mini" && state.running ? (
+            <span className="flex min-w-0 flex-1 justify-center">
+              <LbAmountPicker amount={amount} onPick={setAmount} skin={skin} />
+            </span>
+          ) : (
           <span className="min-w-0 flex-1 truncate text-[10px] font-bold" style={{ color: skin.accentText }}>
             {inFlight > 0 ? "⏳ Sending bet…" : state.running && state.phase !== "BETTING" ? "🎲 Result…" : "👻 Luxury Bot · tap 2x to bid"}
           </span>
+          )}
           {canBet && lastBet && (
             <>
               <button
@@ -503,6 +588,18 @@ export function LuxuryBetBox({ state, uid, note }: { state: LuxuryState; uid: st
             >
               {state.starting ? "Starting…" : "▶\uFE0E Start Luxury Bot"}
             </button>
+          ) : skin.id === "mini" ? (
+            <LbMiniRow
+              items={LUXURY_CHARACTERS.map((c) => {
+                const sp = c.indexOf(" ");
+                const total = shownTotal(c);
+                return { key: c, emoji: c.slice(0, sp), name: c.slice(sp + 1), total, label: betTotalLabel(total) };
+              })}
+              open={canBet}
+              armed={armed}
+              skin={skin}
+              onTap={tap}
+            />
           ) : (
             <>
               <div className="mt-1 grid grid-cols-6 gap-1.5">
