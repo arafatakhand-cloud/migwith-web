@@ -4,7 +4,7 @@
 // thumbnail card and plays inside the room in a popup.
 
 const ROOM_URL_RE =
-  /\b((?:https?:\/\/|www\.)[^\s<>"]+|(?:[a-z0-9-]+\.)+(?:com|net|org|app|io|me|bd|in|pk|co|tv|gg|xyz|info|link|ly|be|uk|us|dev|site|online|store|shop)(?:\/[^\s<>"]*)?)/gi;
+  /\b((?:https?:\/\/|www\.)[^\s<>"]+|(?:[a-z0-9-]+\.)+(?:com|net|org|app|io|me|bd|in|pk|co|tv|gg|xyz|info|link|ly|be|uk|us|dev|site|online|store|shop)(?![a-z0-9_-])(?:\/[^\s<>"]*)?)/gi;
 
 export type RoomLink = { start: number; end: number; url: string };
 
