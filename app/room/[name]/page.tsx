@@ -184,6 +184,7 @@ import { useBlockSets } from "../../../lib/blocks";
 import { flashToast } from "../../../lib/flashToast";
 import { onRoomSoundLine, previewSound, setSoundsMuted, soundsMuted } from "../../../lib/soundMig";
 import { ComboCard, ComboShow, LegendComboBanner } from "../../_components/SuperCombo";
+import { ComboThanksPill, comboThanksOf } from "../../_components/ComboThanks";
 import { GiftCardVoucher } from "../../_components/GiftCardVoucher";
 
 // 🔒 Same words as the app's toasts for a locked room / a level too low.
@@ -4210,6 +4211,10 @@ function MessageRow({
       </p>
     );
   }
+
+  // 🙏 the thank-you after a combo
+  const thanks = m.type === "chat" ? comboThanksOf(m.text) : null;
+  if (thanks) return <ComboThanksPill t={thanks} onMention={onMention} />;
 
   // 🔥 Super Combo card (reactions work like a gift line)
   if (m.type === "combo" && m.combo) {
