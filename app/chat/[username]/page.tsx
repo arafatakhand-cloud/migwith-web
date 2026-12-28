@@ -23,6 +23,7 @@ import {
   type Timestamp,
 } from "../../../lib/cloud";
 import { getDownloadURL, ref as storageRef, uploadBytes } from "firebase/storage";
+import { r2Upload } from "../../../lib/r2Upload";
 import { db, storage } from "../../../lib/firebase";
 import { useCurrentUser } from "../../../lib/useCurrentUser";
 import { useLiveOnline } from "../../../lib/liveOnline";
@@ -457,9 +458,13 @@ export default function PrivateChatPage() {
       const stem = file.name.includes(".") ? file.name.slice(0, file.name.lastIndexOf(".")) : file.name;
       const safeExt = ext.replace(/[^a-z0-9]/g, "").slice(0, 8);
       const objectName = `${crypto.randomUUID()}_${storageSafeSegment(stem)}${safeExt ? `.${safeExt}` : ""}`;
-      const r = storageRef(storage, `private_files/${storageSafeSegment(chatId)}/${objectName}`);
-      await uploadBytes(r, file, { contentType: file.type || "application/octet-stream" });
-      const url = await getDownloadURL(r);
+      // ☁️ R2 first; a type R2 does not take goes to Firebase Storage
+      let url = await r2Upload("private_file", file);
+      if (!url) {
+        const r = storageRef(storage, `private_files/${storageSafeSegment(chatId)}/${objectName}`);
+        await uploadBytes(r, file, { contentType: file.type || "application/octet-stream" });
+        url = await getDownloadURL(r);
+      }
       await addDoc(collection(db, "private_messages"), {
         ...base(),
         text: `📎 ${file.name}`,
@@ -485,9 +490,12 @@ export default function PrivateChatPage() {
     if (lockedOut) throw new Error(lockedChatText(friend));
     const type = audio.type || "audio/webm";
     const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-    const r = storageRef(storage, `private_files/${storageSafeSegment(chatId)}/voice_${crypto.randomUUID()}.${ext}`);
-    await uploadBytes(r, audio, { contentType: type });
-    const url = await getDownloadURL(r);
+    let url = await r2Upload("private_audio", audio, type);
+    if (!url) {
+      const r = storageRef(storage, `private_files/${storageSafeSegment(chatId)}/voice_${crypto.randomUUID()}.${ext}`);
+      await uploadBytes(r, audio, { contentType: type });
+      url = await getDownloadURL(r);
+    }
     stickToBottom.current = true;
     await addDoc(collection(db, "private_messages"), {
       ...base(),

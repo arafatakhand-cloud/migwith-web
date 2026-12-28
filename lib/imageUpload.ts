@@ -49,7 +49,7 @@ export async function uploadChatImage(folder: string, file: File, opts?: { maxSi
     throw new Error(`That photo is ${sizeLabel(body.size)}. The limit is 10 MB — please send a smaller one.`);
   }
   const contentType = body.type && body.type.startsWith("image/") ? body.type : "image/jpeg";
-  // ☁️ R2 first for room / Feed / story photos (private chats stay on Firebase)
+  // ☁️ R2 first (room, Feed, story and private chat photos)
   const r2k = r2KindForFolder(folder);
   if (r2k) {
     const url = await r2Upload(r2k.kind, body, contentType, r2k.extra);
