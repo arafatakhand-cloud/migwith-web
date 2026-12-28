@@ -2,10 +2,10 @@
 
 // 🖥 VPS Status (miGlife only) — the same as the app's VpsStatusTool: straight from the VPS
 // (GET /admin/status), 🔁 Restart (POST /admin/restart) and 🔌 VPS power through DigitalOcean
-// (founderVpsPower on FIREBASE itself, so it works when the VPS doesn't answer).
+// (app/api/vps-power on Vercel, so it works when the VPS doesn't answer).
 import { useCallback, useEffect, useState } from "react";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import app, { API_VPS_URL, auth } from "../../../lib/firebase";
+import { API_VPS_URL, auth } from "../../../lib/firebase";
+import VpsPower from "../../_components/VpsPower";
 import { useFounderPerms } from "../../../lib/founder";
 import { FounderShell, card } from "../_Shell";
 
@@ -89,7 +89,7 @@ export default function VpsStatusPage() {
         ) : (
           <Body j={state.j} took={state.took || 0} />
         )}
-        {state && <PowerCard />}
+        {state && <VpsPower />}
       </div>
     </FounderShell>
   );
@@ -289,79 +289,6 @@ function RestartCard({ j, now }: { j: any; now: number }) {
       <p className="mt-1.5 text-[11.5px] leading-4" style={{ color: SUB }}>
         Tap twice to confirm. Phones reconnect by themselves in ~10–20 s. Coins are safe — a round or bet in the middle is finished or refunded as usual. At most once every 2 minutes. miglife gets an alert each time.
       </p>
-    </Box>
-  );
-}
-
-// 🔌 founderVpsPower on FIREBASE itself (never through the VPS). Tap twice; once per 10 minutes.
-function PowerCard() {
-  const [info, setInfo] = useState<any>(null);
-  const [problem, setProblem] = useState("");
-  const [done, setDone] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState("");
-
-  const call = useCallback(async (action: string) => {
-    setBusy(true);
-    try {
-      // a full URL gives a separate client that never follows the site's "use VPS" switch
-      const direct = getFunctions(app, `https://asia-south1-${app.options.projectId}.cloudfunctions.net`);
-      const { data } = await httpsCallable<{ action: string }, any>(direct, "founderVpsPower")({ action });
-      setInfo(data);
-      setProblem("");
-      if (data?.sent) setDone(`✅ ${data.sent === "reboot" ? "Reboot" : data.sent === "power_cycle" ? "Power cycle" : "Power on"} sent to DigitalOcean — back in ~1–2 min.`);
-    } catch (e: any) {
-      setProblem(e?.message || "Something went wrong.");
-    } finally {
-      setBusy(false);
-      setArmed("");
-    }
-  }, []);
-  useEffect(() => {
-    void call("status");
-  }, [call]);
-
-  const status = String(info?.status || "");
-  const mem = Number(info?.memoryMb || 0);
-  const lastAt = Number(info?.last?.at || 0);
-  return (
-    <Box title="🔌 VPS power (DigitalOcean)">
-      {!info ? (
-        <>
-          <p className="text-[12.5px] font-bold" style={{ color: problem ? WARN : SUB }}>{problem || "Loading…"}</p>
-          {problem && (
-            <button type="button" disabled={busy} onClick={() => (setProblem(""), call("status"))} className="py-1 text-[12.5px] font-bold text-[#174EA6]">↻ Try again</button>
-          )}
-        </>
-      ) : (
-        <>
-          <Row k="Machine" v={`${info.name} · ${info.vcpus} vCPU · ${mem >= 1024 ? `${Math.floor(mem / 1024)} GB` : `${mem} MB`}`} />
-          <Row k="Power" v={status === "active" ? "🟢 on" : status === "off" ? "🔴 off" : `🟡 ${status}`} color={status === "active" ? GOOD : status === "off" ? BAD : WARN} />
-          <Row k="Last" v={lastAt ? `${ago(lastAt, Date.now())} · ${info.last?.action}` : "never"} />
-          <div className="mt-1.5 space-y-1.5">
-            {(
-              [["reboot", status === "off" ? "🔌 Power on VPS" : "🔄 Reboot VPS", false], ["power_cycle", "⚡ Power cycle (hard)", true]] as const
-            )
-              .filter(([, , hard]) => !(hard && status === "off"))
-              .map(([key, label, hard]) => (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => (armed === key ? call(key) : (setArmed(key), setDone(""), setProblem("")))}
-                  className={`w-full rounded-xl py-2.5 text-[13.5px] font-extrabold ${armed === key ? "bg-[#D93025] text-white" : hard ? "bg-[#3B0A0A] text-white" : "bg-[#E8EEF9] text-[#174EA6]"}`}
-                >
-                  {busy && armed === key ? "…" : armed === key ? `⚠ Tap again: ${hard ? "power cycle" : status === "off" ? "power on" : "reboot"} the VPS` : label}
-                </button>
-              ))}
-          </div>
-          {done && <p className="mt-1.5 rounded-lg bg-[#E8F7EE] p-2 text-[12.5px] font-bold" style={{ color: GOOD }}>{done}</p>}
-          {problem && <p className="mt-1.5 rounded-lg bg-[#FFE9E7] p-2 text-[12.5px] font-bold" style={{ color: BAD }}>{problem}</p>}
-          <p className="mt-1.5 text-[11.5px] leading-4" style={{ color: SUB }}>
-            Works even when the VPS doesn&apos;t answer at all — it goes through Firebase → DigitalOcean. Try 🔁 Restart first. Reboot = clean restart (~1–2 min). Power cycle = like pulling the plug, only if reboot doesn&apos;t help. Tap twice · at most once per 10 min · miglife gets an alert.
-          </p>
-        </>
-      )}
     </Box>
   );
 }

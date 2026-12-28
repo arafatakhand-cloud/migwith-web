@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { doc, onSnapshot } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
@@ -13,6 +14,7 @@ const SEEN_KEY = "migwith.siteRefreshSeen";
 
 export function SiteControlGate() {
   const { username, loading } = useCurrentUser();
+  const pathname = usePathname();
   const [ctl, setCtl] = useState<{ refreshAt: number; maintenance: boolean; maintenanceText: string } | null>(null);
 
   useEffect(
@@ -50,7 +52,8 @@ export function SiteControlGate() {
     }
   }, [ctl]);
 
-  if (!ctl?.maintenance || loading || username === "miglife") return null;
+  // the restart page must stay usable whatever the site says
+  if (!ctl?.maintenance || loading || username === "miglife" || pathname === "/vps-power") return null;
   return (
     <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#F4F7FC] px-6 text-center">
       <div className="text-5xl">🛠️</div>
