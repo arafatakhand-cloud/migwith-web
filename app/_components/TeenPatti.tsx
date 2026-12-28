@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { gameInvitedMe, setTpHideGameMessages, setViewedTable } from "../../lib/gameTables";
 import { StyleShopDialog, useInventory, type Inventory, type ShopItem } from "./StyleShop";

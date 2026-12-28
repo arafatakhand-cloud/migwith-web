@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 
 // 🏆 miglife secret › Daily Game Rewards: every night at 12:00 (Bangladesh)

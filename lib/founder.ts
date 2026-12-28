@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 import { useSession } from "../app/_components/AppSession";
 

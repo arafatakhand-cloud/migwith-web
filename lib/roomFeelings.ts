@@ -1,4 +1,4 @@
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 
 // 💭 /feel [name] feeling [-m message] → "<<vip [50] feels 😢 Sad with miglife [44]!>> — "message""

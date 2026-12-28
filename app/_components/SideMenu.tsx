@@ -5,7 +5,7 @@ import { InstallMenuButton } from "./InstallHint";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "firebase/auth";
+import { signOut } from "../../lib/auth";
 import { doc, onSnapshot } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 import { badgeText } from "../../lib/useBadges";

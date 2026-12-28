@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { collection, doc, getDocs, onSnapshot, query, where } from "./cloud";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "./auth";
 import { auth, db } from "./firebase";
 import { isMainFounderName } from "./founder";
 import { activeSupporterTeam, type SupporterTeam } from "./supporterTeams";

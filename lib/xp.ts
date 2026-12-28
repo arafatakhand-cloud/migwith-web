@@ -1,5 +1,5 @@
 import { collection, doc, runTransaction, serverTimestamp, addDoc } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 import { levelFromXp } from "./level";
 import { badgeForLevel, badgeNameForLevel } from "./rooms";

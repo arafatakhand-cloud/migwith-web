@@ -11,7 +11,7 @@ import {
   setDoc,
   updateDoc,
 } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { prepareIcon, uploadIcon } from "../../lib/iconUpload";
 import { db, functions } from "../../lib/firebase";
 import { useSession } from "../_components/AppSession";

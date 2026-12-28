@@ -21,7 +21,7 @@ import {
   where,
   type DocumentData,
 } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { transferCapFor, useTransferLimits } from "../../lib/transferLimits";
 import { useCurrentUser } from "../../lib/useCurrentUser";

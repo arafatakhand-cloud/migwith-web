@@ -1,6 +1,6 @@
 import { getApps, getApp, initializeApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
-import { getAuth } from "firebase/auth";
+import { getAuth } from "./auth";
 import { doc, getFirestore, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, startDataSwitch, type Firestore } from "./cloud";
 import { getFunctions } from "firebase/functions";
 import { getStorage } from "firebase/storage";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { onAuthStateChanged, type User } from "./auth";
 import { doc, getDoc } from "./cloud";
 import { auth, db } from "./firebase";
 import { migIdFromAliasEmail } from "./migAlias";

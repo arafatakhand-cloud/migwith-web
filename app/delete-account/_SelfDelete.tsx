@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { signOut } from "firebase/auth";
+import { signOut } from "../../lib/auth";
 import { doc, getDoc } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 import { useSession } from "../_components/AppSession";

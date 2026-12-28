@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { collection, doc, getDocs, query, serverTimestamp, setDoc, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import type { RoomInfo } from "../../lib/roomModeration";
 import { findAppStaffNames, PRIVATE_ROOM_NO_STAFF_MOD } from "../../lib/roomModeration";

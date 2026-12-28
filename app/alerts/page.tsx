@@ -21,7 +21,7 @@ import {
   where,
   writeBatch,
 } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { loadWholeGiftCatalog } from "../_components/GiftPanel";
 import { useCurrentUser } from "../../lib/useCurrentUser";

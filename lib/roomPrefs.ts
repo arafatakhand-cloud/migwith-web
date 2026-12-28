@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "./auth";
 import { doc, getDoc, serverTimestamp, setDoc } from "./cloud";
 import { auth, db } from "./firebase";
 

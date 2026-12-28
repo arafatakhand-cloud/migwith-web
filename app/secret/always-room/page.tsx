@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../../lib/functions";
 import { collection, getDocs, limit, query } from "../../../lib/cloud";
 import { db, functions } from "../../../lib/firebase";
 import { useFounderPerms } from "../../../lib/founder";

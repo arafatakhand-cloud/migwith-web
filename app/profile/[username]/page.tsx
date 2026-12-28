@@ -27,7 +27,7 @@ import {
 } from "../../../lib/cloud";
 import { db, functions } from "../../../lib/firebase";
 import { useLiveOnline } from "../../../lib/liveOnline";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../../lib/functions";
 import { useCurrentUser } from "../../../lib/useCurrentUser";
 import { chatHref } from "../../../lib/privateChat";
 import { useFriendRequests } from "../../../lib/friends";

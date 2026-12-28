@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, query, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { MiniCard } from "./Cards";
 import RoyaleGuide from "./RoyaleGuide";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 
 // 🎚 TRANSFER LIMITS — set by miGlife (miGlife secret → Transfer Limits), the

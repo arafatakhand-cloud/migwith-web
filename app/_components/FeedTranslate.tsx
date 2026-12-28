@@ -5,7 +5,7 @@
 // translator only worked in desktop Chrome (miglife: "no translate button").
 // Into this phone's language; a Mig already in it → English (English → Bangla).
 // Tap again to see the original.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { functions } from "../../lib/firebase";
 import { hideRoomTranslation, languageName, setRoomTranslation, useRoomTranslation } from "../../lib/roomTranslate";
 

@@ -8,7 +8,7 @@ import {
   browserLocalPersistence,
   setPersistence,
   signInWithEmailAndPassword,
-} from "firebase/auth";
+} from "../../lib/auth";
 import { doc, updateDoc } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
 import { AndroidDownload } from "../_components/AndroidDownload";

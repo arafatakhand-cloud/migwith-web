@@ -1,7 +1,7 @@
 "use client";
 
-import { onAuthStateChanged } from "firebase/auth";
-import { httpsCallable } from "firebase/functions";
+import { onAuthStateChanged } from "../../lib/auth";
+import { httpsCallable } from "../../lib/functions";
 import { useEffect, useState } from "react";
 import { auth, functions } from "../../lib/firebase";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, updateDoc, where } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { auth, db, functions } from "./firebase";
 import { extraSocialMessage } from "./socialExtra";
 import { unfriendViaServer } from "./friends";

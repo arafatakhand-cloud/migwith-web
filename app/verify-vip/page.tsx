@@ -6,7 +6,7 @@
 // Everything goes through the callable "verifyVipRequest".
 
 import { useCallback, useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { functions } from "../../lib/firebase";
 import { useRequireLogin } from "../../lib/useRequireLogin";
 import { PageShell } from "../_components/PageShell";

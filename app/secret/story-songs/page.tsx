@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../../lib/functions";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { r2Upload } from "../../../lib/r2Upload";
 import { functions, storage } from "../../../lib/firebase";

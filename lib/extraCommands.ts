@@ -12,7 +12,7 @@ import {
   updateDoc,
   where,
 } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 import { OFFICIAL_COUNTRY_ROOMS, isAutoRoomDescription, officialRoomDefaultDescription } from "./rooms";
 // 🔒 /block uses the private block list (user_blocks/{uid}) — same as profile + Settings.

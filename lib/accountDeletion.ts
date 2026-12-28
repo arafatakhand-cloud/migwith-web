@@ -1,6 +1,6 @@
 "use client";
 
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 
 // 🗑 Account deletion: Settings → Delete account (app and web), or by email

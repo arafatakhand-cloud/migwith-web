@@ -1,6 +1,6 @@
 "use client";
 
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 
 // ☁️ Cloudflare R2 uploads (photos, songs, voice, videos) — seeing / hearing them

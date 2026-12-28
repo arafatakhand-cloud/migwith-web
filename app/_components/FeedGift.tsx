@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { doc, onSnapshot } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { awardUserXp } from "../../lib/xp";
 import { blogCall, blogError, blogShort, type BlogPost } from "../../lib/feed";

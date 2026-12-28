@@ -1,6 +1,6 @@
 "use client";
 
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 
 // 🏷💰 Tag with coins — the web version of the app's maTagWithCoins (TagWithCoins.kt).

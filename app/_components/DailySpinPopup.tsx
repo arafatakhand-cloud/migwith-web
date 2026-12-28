@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { functions } from "../../lib/firebase";
 
 // 🎡 Daily Free Spin (miglife: "like the video", in clear glass): one free spin a day — a new one opens at 12 midnight (Bangladesh time).

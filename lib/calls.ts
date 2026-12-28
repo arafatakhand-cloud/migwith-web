@@ -6,7 +6,7 @@
 
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where } from "./cloud";
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 
 export type CallStatus = "ringing" | "accepted" | "declined" | "cancelled" | "missed" | "ended" | "busy";

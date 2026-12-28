@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { httpsCallable } from "firebase/functions";
-import { signOut } from "firebase/auth";
+import { httpsCallable } from "./functions";
+import { signOut } from "./auth";
 import { auth, functions } from "./firebase";
 
 // 🌐 Same as the app's IP Monitor: every open / sign-in reports this browser's

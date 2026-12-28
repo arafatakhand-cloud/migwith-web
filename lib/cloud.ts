@@ -6,7 +6,7 @@
 // (The same layer as the Android app's cloud package.)
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as fs from "firebase/firestore";
-import type { Auth } from "firebase/auth";
+import type { Auth } from "./auth";
 
 export { collection, doc, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, Timestamp } from "firebase/firestore";
 export type { DocumentData, DocumentReference, DocumentSnapshot, Firestore, QueryDocumentSnapshot } from "firebase/firestore";
@@ -19,9 +19,9 @@ let vps = new Set<string>();
 let authRef: Auth | null = null;
 if (typeof window !== "undefined") {
   try {
-    vps = new Set<string>(JSON.parse(window.localStorage.getItem(STORE) || "[]"));
+    vps = new Set<string>(JSON.parse(window.localStorage.getItem(STORE) || '["*"]')); // everything has moved
   } catch {
-    /* no storage: everything is Firestore until the server answers */
+    vps = new Set(["*"]);
   }
 }
 

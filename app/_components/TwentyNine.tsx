@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { isOnlineNow } from "../../lib/heartbeat";
 import { setViewedTable } from "../../lib/gameTables";

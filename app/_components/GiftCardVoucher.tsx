@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { auth, db, functions } from "../../lib/firebase";
 
 // 🎁 GIFT CARD voucher (miglife 2026-12-12, light design): the voucher drop line is a card

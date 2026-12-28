@@ -1,7 +1,7 @@
 "use client";
 
 import { G3BadgeFor, G3Letter, G3Pic } from "../../_components/G3Badge";
-import type { User } from "firebase/auth";
+import type { User } from "../../../lib/auth";
 import type { EmoteEditorHandle } from "../../_components/EmoteEditor";
 import { createPortal } from "react-dom";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -31,7 +31,7 @@ import {
   type Timestamp,
 } from "../../../lib/cloud";
 import { db, functions, storage } from "../../../lib/firebase";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../../lib/functions";
 import { useCurrentUser } from "../../../lib/useCurrentUser";
 import {
   PRESENCE_HEARTBEAT_MS,

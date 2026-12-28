@@ -2,7 +2,7 @@
 
 import { StaffMfaTargetDialog } from "../../_components/StaffMfa";
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../../lib/functions";
 import { functions } from "../../../lib/firebase";
 import { FOUNDER_PERMS, FOUNDER_PERM_GROUPS, useFounderPerms } from "../../../lib/founder";
 import { FounderShell, card, input } from "../_Shell";

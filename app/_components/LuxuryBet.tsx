@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { doc, onSnapshot } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { apiFlags, db, functions, onApiFlags } from "../../lib/firebase";
 import { listenLbFeed } from "../../lib/livePresence";
 import { LbAmountPicker, LbMiniRow, LbStyleDialog, lbBoxStyle, lbSkinNow, lbIsGlass, lbTileFace, lbChipFace, lbValueColor, lbHasShine } from "./LuxuryBot";

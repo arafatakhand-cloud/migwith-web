@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { functions } from "../../lib/firebase";
 import { passwordProblem } from "../../lib/password";
 import { NightLogo, NightRound, NIGHT_PRIMARY, NIGHT_SECONDARY } from "../_components/night/parts";

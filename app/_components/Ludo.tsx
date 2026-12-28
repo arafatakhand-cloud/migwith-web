@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { collection, doc, getDocs, onSnapshot, query, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { gameInvitedMe, setGameHideMessages, setViewedTable } from "../../lib/gameTables";
 import { BotFace } from "./BotFace";

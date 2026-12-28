@@ -12,7 +12,7 @@ import {
   updateDoc,
   where,
 } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 
 // Friend requests in the same flat friend_requests shape as the app's

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { signOut } from "firebase/auth";
+import { signOut } from "../../lib/auth";
 import { auth } from "../../lib/firebase";
 import { useSession } from "./AppSession";
 import { leaveAllOpenRooms } from "../../lib/openRooms";

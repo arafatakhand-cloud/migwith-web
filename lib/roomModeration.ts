@@ -14,7 +14,7 @@ import {
   where,
   type DocumentData,
 } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 import { isMainFounderName } from "./founder";
 

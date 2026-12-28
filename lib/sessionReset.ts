@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { doc, onSnapshot } from "./cloud";
-import { httpsCallable } from "firebase/functions";
-import { signOut } from "firebase/auth";
+import { httpsCallable } from "./functions";
+import { signOut } from "./auth";
 import { auth, db, functions } from "./firebase";
 
 // 🔐 2026-12-15 (miglife: "password change করলে automatic logout"): after a password change

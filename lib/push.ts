@@ -1,7 +1,7 @@
 "use client";
 
 import { deleteToken, getMessaging, getToken, isSupported } from "firebase/messaging";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import app, { functions } from "./firebase";
 
 // Web push. The browser's token is saved by the registerWebPushToken Cloud

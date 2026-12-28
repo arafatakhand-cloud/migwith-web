@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../../lib/functions";
 import { uploadIcon } from "../../../lib/iconUpload";
 import { functions } from "../../../lib/firebase";
 

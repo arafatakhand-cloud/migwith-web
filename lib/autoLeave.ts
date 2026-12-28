@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "./auth";
 import { auth } from "./firebase";
 import { autoLeaveOpenRooms, forgetOpenRooms } from "./openRooms";
 

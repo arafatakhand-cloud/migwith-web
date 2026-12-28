@@ -1,7 +1,7 @@
 // 🎉 Smart Wishes on the web — the same as the app's RoomWishes.kt.
 // The SERVER (roomWish) writes the line and checks the room, mute / silence and the
 // once-a-day (roast: once-an-hour) rule. The phone / browser only asks.
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 import { WISH_ITEMS } from "./wishItems";
 

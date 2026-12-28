@@ -6,7 +6,7 @@
 // One voice connection for the whole tab: it stays while the room tab is open,
 // also on other pages, and ends when the tab is closed or on logout.
 import { useSyncExternalStore } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "./auth";
 import { API_VPS_URL, auth } from "./firebase";
 import { isAutoLeft, onAutoLeft, readOpenRooms } from "./openRooms";
 

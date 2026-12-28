@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { collection, onSnapshot } from "./cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { db, functions } from "./firebase";
 
 // 🎨 Sticker Store (miglife: "like the video"). Packs live in sticker_packs/;

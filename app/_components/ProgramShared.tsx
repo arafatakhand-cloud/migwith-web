@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { collection, doc, getDocs, onSnapshot, query, Timestamp, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { BackButton } from "./BackButton";
 import { RefreshButton } from "./RefreshButton";

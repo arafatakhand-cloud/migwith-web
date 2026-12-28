@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { collection, getDocs, limit, query, where } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 import { blogAgoBn, blogCall, blogError, blogShort, toBlogPost, type BlogPost } from "../../lib/feed";
 import { ViewersSheet } from "./ViewersSheet";

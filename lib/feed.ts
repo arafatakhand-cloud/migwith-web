@@ -1,6 +1,6 @@
 "use client";
 
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "./functions";
 import { functions } from "./firebase";
 
 // 📝 Blog: every user may write. Posts live in blog_posts/{id}; the server

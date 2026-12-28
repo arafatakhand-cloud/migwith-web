@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { collection, deleteField, doc, getDocs, setDoc, Timestamp } from "../../lib/cloud";
-import { httpsCallable } from "firebase/functions";
+import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
 
 // 🎁 Gift Contest settings (miglife 2026-12-16, design 1: white + pink). Same as the

@@ -1,8 +1,8 @@
 "use client";
 
 import { getApps, initializeApp } from "firebase/app";
-import { getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { httpsCallable } from "firebase/functions";
+import { getAuth, inMemoryPersistence, setPersistence, signInWithCustomToken, signInWithEmailAndPassword, signOut } from "./auth";
+import { httpsCallable } from "./functions";
 import { useEffect, useState } from "react";
 import app, { auth, functions } from "./firebase";
 import { migAliasEmail } from "./migAlias";
