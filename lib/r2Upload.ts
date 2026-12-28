@@ -11,12 +11,13 @@ import { functions } from "./firebase";
 // takes) — the caller then uploads to Firebase Storage exactly as before.
 // kind: feed_video, feed_image, story_image, song, song_library, room_image,
 //       room_audio, profile_picture, cover_picture, private_image, private_audio,
-//       private_file
+//       private_file, gift_image, badge_image, level_badge_image, supporter_badge
 
 export type R2Kind =
   | "feed_video" | "feed_image" | "story_image" | "song" | "song_library"
   | "room_image" | "room_audio" | "room_video" | "profile_picture" | "cover_picture" | "story_video"
-  | "private_image" | "private_audio" | "private_file";
+  | "private_image" | "private_audio" | "private_file"
+  | "gift_image" | "badge_image" | "level_badge_image" | "supporter_badge";
 
 const r2UploadUrl = httpsCallable<Record<string, unknown>, { r2?: boolean; uploadUrl?: string; publicUrl?: string }>(
   functions,

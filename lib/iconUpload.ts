@@ -2,6 +2,7 @@
 
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { storage } from "./firebase";
+import { r2Upload, type R2Kind } from "./r2Upload";
 
 // 🎁🏅 Gift / badge pictures (miglife: "uploaded pictures come out crooked, or
 // sometimes don't show"). Every picture is now made the same way before it is
@@ -41,13 +42,27 @@ export async function prepareIcon(file: File): Promise<Blob> {
   return blob;
 }
 
+const ICON_KINDS: Record<string, R2Kind> = {
+  gift_images: "gift_image",
+  badge_images: "badge_image",
+  level_badge_images: "level_badge_image",
+  supporter_badges: "supporter_badge",
+};
+
 /** Uploads a gift / badge picture to `path` and returns a fresh link to it. */
 export async function uploadIcon(path: string, file: File): Promise<string> {
   const gif = file.type === "image/gif";
   const body: Blob = gif ? file : await prepareIcon(file);
   if (body.size > MAX_ICON_BYTES) throw new Error("That picture is too big (over 5 MB). Please choose a smaller one.");
+  const type = gif ? "image/gif" : "image/png";
+  // ☁️ R2 first (a new name every time); Firebase Storage if the server has no R2 for it
+  const kind = ICON_KINDS[path.split("/")[0]];
+  if (kind) {
+    const out = await r2Upload(kind, body, type);
+    if (out) return out;
+  }
   const r = ref(storage, path);
-  await uploadBytes(r, body, { contentType: gif ? "image/gif" : "image/png", cacheControl: "public, max-age=31536000" });
+  await uploadBytes(r, body, { contentType: type, cacheControl: "public, max-age=31536000" });
   const url = await getDownloadURL(r);
   return `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}`;
 }
