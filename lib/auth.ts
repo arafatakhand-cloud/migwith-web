@@ -7,7 +7,7 @@
 import * as fb from "firebase/auth";
 import type { FirebaseApp } from "firebase/app";
 
-export { inMemoryPersistence } from "firebase/auth";
+export { browserLocalPersistence, inMemoryPersistence } from "firebase/auth";
 
 const API = "https://api.miglife.app/auth";
 const STORE = "migwith.login";
