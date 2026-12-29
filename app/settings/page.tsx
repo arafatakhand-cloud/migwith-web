@@ -3,6 +3,7 @@
 import { StaffMfaDialog, staffMfaRowWanted } from "../_components/StaffMfa";
 import { requestSessionsReset } from "../../lib/sessionReset";
 import { emojiSoundsOn, setEmojiSounds } from "../_components/AnimatedEmoji";
+import { setSoundsMuted, soundsMuted } from "../../lib/soundMig";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -869,9 +870,13 @@ function StoryAutoGroup() {
 function EmojiSoundsGroup() {
   const [on, setOn] = useState(true);
   useEffect(() => setOn(emojiSoundsOn()), []);
+  // 🔊 SoundMig: the short sounds others play in rooms (it was in the room's ⋮ menu)
+  const [soundMigOn, setSoundMigOn] = useState(true);
+  useEffect(() => setSoundMigOn(!soundsMuted()), []);
   return (
     <Group title="Sounds">
       <Row icon="volume" tint="#F59E0B" title="Emoji sounds" subtitle="A short sound for emoji messages in private chat" value={on ? "On" : "Off"} onClick={() => (setEmojiSounds(!on), setOn(!on))} />
+      <Row icon="volume" tint="#059669" title="SoundMig sounds" subtitle="Hear the sounds others play in rooms" value={soundMigOn ? "On" : "Off"} onClick={() => (setSoundsMuted(soundMigOn), setSoundMigOn(!soundMigOn))} />
     </Group>
   );
 }
