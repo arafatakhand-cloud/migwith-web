@@ -2509,3 +2509,85 @@ main[data-shell]:not(:has([data-night])) {
 
 /* 👑 miGlife's Aurora look: slow light over the name */
 @keyframes miglife-flow { from { background-position: 0% 0; } to { background-position: 266.67% 0; } }
+
+/* 👑 miGlife's look in a room and in lists (app/_components/MiglifeRoom.tsx),
+   like the app's MiglifeLook.kt / MiglifeFlat.kt. */
+html[data-theme="dark_night"] { --mg-crown: #FFC83D; --mg-star: #CDBBFF; }
+.mg-name {
+  background-image: linear-gradient(90deg, var(--mg-l));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 800;
+}
+html[data-theme="dark_night"] .mg-name { background-image: linear-gradient(90deg, var(--mg-d)); }
+.mg-name.mg-flow { background-size: 5.1em 100%; animation: mg-flow 6s linear infinite; }
+@keyframes mg-flow { to { background-position-x: 5.1em; } }
+@media (prefers-reduced-motion: reduce) { .mg-name.mg-flow { animation: none; } }
+.mg-big { color: #5B4BE8; }
+html[data-theme="dark_night"] .mg-big { color: #A99BFF; }
+.mg-eclipse-name { color: #17133A; }
+html[data-theme="dark_night"] .mg-eclipse-name { color: #FFFFFF; }
+.mg-card {
+  margin: 3px 0;
+  border: 1.4px solid transparent;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--mg-c)) padding-box, linear-gradient(135deg, var(--mg-e)) border-box;
+  color: var(--mg-ink);
+  box-shadow: 0 4px 12px var(--mg-glow);
+}
+html[data-theme="dark_night"] .mg-card {
+  background: linear-gradient(135deg, var(--mg-cd)) padding-box, linear-gradient(135deg, var(--mg-e)) border-box;
+  color: var(--mg-inkd);
+}
+.mg-card a { color: inherit; text-decoration: underline; }
+.mg-coin { min-height: 66px; padding: 5px 10px 5px 62px; }
+.mg-coin-img { position: absolute; left: 11px; top: min(11px, calc(50% - 23px)); width: 46px; height: 46px; }
+.mg-black { border-width: 1px; border-radius: 13px; padding: 3px 7px; }
+.mg-eclipse { position: relative; padding: 2px 4px 2px 24px; }
+.mg-eclipse::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #07060F;
+  box-shadow: 0 0 0 1.3px #E0A23C, 2px -2px 6px #FFE2AE;
+}
+.mg-card.mg-sign,
+html[data-theme="dark_night"] .mg-card.mg-sign {
+  position: relative;
+  min-width: 210px;
+  padding: 5px 10px 48px;
+  border: 0;
+  border-radius: 4px 18px 18px 18px;
+  background: #F6F0E2;
+  color: #1C1838;
+  box-shadow: 0 4px 10px rgba(28, 24, 56, 0.35);
+}
+.mg-sign::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: 5px;
+  width: 84px;
+  height: 46px;
+  background: #23308F;
+  -webkit-mask: url(/miglife/mg_sign.webp) center / contain no-repeat;
+  mask: url(/miglife/mg_sign.webp) center / contain no-repeat;
+}
+.mg-strip {
+  margin: 3px 0;
+  padding: 2px 6px 2px 9px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, var(--mg-s));
+  box-shadow: inset 3px 0 0 var(--mg-bar);
+}
+.mg-strip-box { box-shadow: 0 0 0 1px var(--mg-bar) inset; }
+.mg-strip-ink { color: var(--mg-ink); }
+html[data-theme="dark_night"] .mg-strip { background: linear-gradient(90deg, var(--mg-sd)); }
+html[data-theme="dark_night"] .mg-strip-ink { color: var(--mg-inkd); }
+/* the long-press menu opens inside the line: it keeps its own colours */
+.mg-card .nt { color: var(--nt-ink); font-weight: 400; }

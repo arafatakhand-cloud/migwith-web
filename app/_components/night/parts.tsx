@@ -2,6 +2,9 @@
 
 // 🌙 Night design (the app's NightTheme.kt): the small pieces every new page uses.
 // Colours are CSS variables (globals.css --nt-*), so Light / Dark change at once.
+import { isMainFounderName } from "../../../lib/founder";
+import { MiglifeListName } from "../MiglifeRoom";
+import { useMiglifeLook } from "./miglifeLooks";
 import Link from "next/link";
 import { NIGHT_ICONS, type NightIconName } from "../../../lib/nightIcons";
 import { cachedPhotoOf } from "../../../lib/senderColors";
@@ -118,14 +121,23 @@ const AWAY = "#FFC83D", BUSY = "#FF5470", HIDDEN = "#8A84AE", ONLINE = "#22C98A"
 export const presenceColor = (online: boolean, presence: string) => (!online ? HIDDEN : presence === "AWAY" ? AWAY : presence === "BUSY" ? BUSY : ONLINE);
 
 /** A person: photo with a dot, name, one line under it, and something on the right. */
-export function NightPersonRow({ name, photo, dot, line, strong = false, level = 0, href, onClick, onPhoto, end }: {
+export function NightPersonRow({ name, photo, dot, line, strong = false, level = 0, href, onClick, onPhoto, end, plain = false }: {
   name: string; photo?: string; dot?: string; line?: string; strong?: boolean; level?: number;
   href?: string; onClick?: () => void; onPhoto?: () => void; end?: React.ReactNode;
+  /** true = never miGlife's look (the app's chats list has none) */
+  plain?: boolean;
 }) {
+  // 👑 miGlife's row wears the chosen ring look, like the app's NightPersonRow
+  const look = useMiglifeLook(!plain && isMainFounderName(name));
+  const mg = look?.kind === "ring" ? look : null;
   const body = (
     <span className="min-w-0 flex-1 text-left">
       <span className="flex items-center gap-[7px]">
-        <span data-notranslate className="truncate text-[16.5px] font-semibold">{name}</span>
+        {mg ? (
+          <MiglifeListName look={mg} px={16.5} />
+        ) : (
+          <span data-notranslate className="truncate text-[16.5px] font-semibold">{name}</span>
+        )}
         {level > 0 && <span className="shrink-0 rounded-full bg-[#3D7BFF]/15 px-2 text-[11px] font-bold leading-[18px] text-[var(--nt-link)]">Lv {level}</span>}
       </span>
       {line && <span data-notranslate className={`block truncate text-[14px] ${strong ? "font-semibold text-[var(--nt-ink)]" : "text-[var(--nt-muted)]"}`}>{line}</span>}
@@ -133,7 +145,15 @@ export function NightPersonRow({ name, photo, dot, line, strong = false, level =
   );
   const face = (
     <span className="relative block">
-      <NightAvatar name={name} size={52} photo={photo} />
+      {mg?.ring ? (
+        <span data-nodark="" className="flex h-[52px] w-[52px] items-center justify-center rounded-full" style={{ background: `conic-gradient(from 90deg, ${mg.ring.join(", ")})` }}>
+          <span className="flex rounded-full bg-[var(--nt-night)] p-[1.5px]">
+            <NightAvatar name={name} size={44} photo={photo} />
+          </span>
+        </span>
+      ) : (
+        <NightAvatar name={name} size={52} photo={photo} />
+      )}
       {dot && <span className="absolute bottom-0 right-0 h-[14px] w-[14px] rounded-full border-[2.5px] border-[var(--nt-night)]" style={{ background: dot }} />}
     </span>
   );

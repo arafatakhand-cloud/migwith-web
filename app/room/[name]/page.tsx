@@ -174,6 +174,8 @@ import {
 } from "../../../lib/chatBots";
 import { RoomFireworksHost, RoomHeartsHost } from "../../_components/RoomEffects";
 import { EntryEffectHost, claimOwnEntryFx, requestOwnEntryFx } from "../../_components/EntryEffects";
+import { MiglifeCoin, MiglifeEntered, MiglifeName, miglifeBreaks, miglifeIsCard, miglifeLine } from "../../_components/MiglifeRoom";
+import { useMiglifeLook, type MgLook } from "../../_components/night/miglifeLooks";
 import { useIsClassic } from "../../../lib/uiStyle";
 import { CommandListPage } from "../../_components/CommandList";
 import { WhoisPopup, type WhoisInfo } from "../../_components/WhoisPopup";
@@ -347,6 +349,8 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
   const router = useRouter();
   const founder = useFounderPerms();
   const specialColors = useSpecialColors();
+  // 👑 miGlife's look (app Secret → miGlife look), asked once for the whole room
+  const mgLook = useMiglifeLook(true);
   // 🔗 a link tapped in the room chat (normal link → "leaving miglife" check,
   // YouTube → plays here in a popup).
   const [pendingLink, setPendingLink] = useState<string | null>(null);
@@ -2850,6 +2854,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                   mineRight={!classic}
                   roomName={roomName}
                   myName={myName}
+                  mgLook={mgLook}
                   gameRoom={gameRoom}
                   colorOf={colorOf}
                   roomRoleColor={roomRoleColor}
@@ -3956,10 +3961,13 @@ function MessageRow({
   myUid,
   onReact,
   onShowReactors,
+  mgLook,
   mentionsMe = false,
   onQuoteJump,
   myName = "",
 }: {
+  /** 👑 miGlife's chosen look; null = off */
+  mgLook?: MgLook | null;
   /** 🔥 my own name (Super Combo: Join / Say thanks) */
   myName?: string;
   /** ↩ 2026-12-03: tap a reply's quote → the chat scrolls to the original line, which glows */
@@ -4095,6 +4103,14 @@ function MessageRow({
   // "Bangladesh: imran [25] has entered." — on the left, room name in orange, the rest black.
   if (m.type === "room_entry" || m.type === "room_leave") {
     const colon = m.text.indexOf(": ");
+    // 👑 miGlife's ring looks: a strip instead of the "has entered" line
+    if (mgLook?.kind === "ring" && m.type === "room_entry" && / has entered\.$/.test(m.text) && isMainFounderName(m.text.slice(colon > 0 ? colon + 2 : 0).trim().split(" ")[0]))
+      return (
+        <div className="px-1">
+          <MiglifeEntered look={mgLook} px={13} />
+          {stamp}
+        </div>
+      );
     let body = brandMiglife(colon > 0 ? m.text.slice(colon + 2) : m.text);
     // 🚫 a Mentor (💼) is never a Merchant — older lines lose the 🛒 next to 💼
     if (body.includes("💼")) body = body.replace(/ ?🛒/g, "");
@@ -4333,11 +4349,17 @@ function MessageRow({
   const isRoomLine =
     senderName.toLowerCase() === roomName.toLowerCase() &&
     !((m.type === "chat" || m.type === "image" || m.type === "voice" || m.type === "video" || m.type === "sticker") && !!m.senderUid && m.senderUid !== "system");
+  // 👑 miGlife's own words wear the look (MiglifeRoom.tsx), like the app
+  const mg = mgLook && m.type === "chat" && !isRoomLine && isMainFounderName(senderName) && (mine || (!!m.senderUid && m.senderUid !== "system")) ? mgLook : null;
+  const mgBox = mg ? miglifeLine(mg) : null;
+  const mgCard = !!mg && miglifeIsCard(mg);
+  const mgBreaks = !!mg && miglifeBreaks(mg);
+  const stampAtEnd = ownWraps || mgBreaks;
   // 👤 C "Avatar Rows" (miglife 2026-12-10, like the app): other people's lines get a letter
   // circle in their colour, the name on top and the words under it (Classic keeps "name: text")
   const avatarRow = !classic && !rightSide && !mine && !isRoomLine && !!senderName && !/bot$/i.test(senderName) && m.type !== "gift";
   // my own line shows my name too (miglife / VIP / 🎂 birthday colour)
-  const ownNameShown = rightSide && !isRoomLine && !!senderName && special.has(senderName);
+  const ownNameShown = rightSide && !isRoomLine && !!senderName && (special.has(senderName) || !!mg);
   // Swipe right on someone else's message (not bots, not in game rooms) to reply to it.
   // the text to translate: without a "↩ quote" line in front
   const plainBody = body.startsWith("↩ ") && body.includes("\n") ? body.slice(body.indexOf("\n") + 1) : body;
@@ -4438,15 +4460,17 @@ function MessageRow({
             mentionsMe ? "rounded-md border-l-[3px] border-[#FF8A00] px-1.5 py-0.5" : ""
           } ${
             // 🎨 flat text: no bubble, no 3D / 6D layers
-            !isRoomLine && m.type !== "sticker" && m.type !== "gift" ? "px-1 py-0.5" : ""
-          } ${avatarRow ? "!pl-9" : ""}`}
+            !isRoomLine && m.type !== "sticker" && m.type !== "gift" && !mgBox?.className ? "px-1 py-0.5" : ""
+          } ${avatarRow ? "!pl-9" : ""} ${mgBox?.className || ""}`}
           style={{
-            fontSize: fontPx,
+            fontSize: mg?.kind === "big" ? fontPx * 1.5 : fontPx,
+            ...(mg?.kind === "big" ? { fontWeight: 600 } : {}),
+            ...mgBox?.style,
             ...(mentionsMe ? { background: "rgba(255, 138, 0, 0.14)" } : {}),
             WebkitTouchCallout: canReact ? "none" : undefined,
             // a wrapped own text line: only as wide as its longest line
             width:
-              rightSide && ownWraps && ownTight.key === ownKey && !quote && !translation && !ytLink && m.type !== "image" && m.type !== "voice"
+              !mg && rightSide && ownWraps && ownTight.key === ownKey && !quote && !translation && !ytLink && m.type !== "image" && m.type !== "voice"
                 ? ownTight.w
                 : undefined,
           }}
@@ -4516,7 +4540,7 @@ function MessageRow({
               and the Classic style, which shows your own name ("legend: hi"). */}
           {/* own line WITH the name (miglife / VIP / birthday colour): the time
               sits on the left of the name — "8:50 PM pro: hi" */}
-          {rightSide && !ownWraps && ownNameShown && m.type !== "image" && m.type !== "voice" && stampFront}
+          {rightSide && !stampAtEnd && ownNameShown && m.type !== "image" && m.type !== "voice" && stampFront}
           {avatarRow && (
             <span
               aria-hidden
@@ -4526,7 +4550,17 @@ function MessageRow({
               {(senderName.match(/[\p{L}\p{N}]/u)?.[0] || "?").toUpperCase()}
             </span>
           )}
-          {(!rightSide && (!mine || classic) || (!isRoomLine && special.has(senderName))) && senderName && (
+          {mg ? (
+            <>
+              <MiglifeCoin look={mg} />
+              {mg.kind !== "sign" && (
+                <span className={`cursor-pointer ${mgBreaks ? "block w-fit" : "mr-1"}`} onClick={m.local ? undefined : () => onMention(senderName)}>
+                  <MiglifeName look={mg} px={fontPx} />
+                  {!mgBreaks && ":"}
+                </span>
+              )}
+            </>
+          ) : (!rightSide && (!mine || classic) || (!isRoomLine && special.has(senderName))) && senderName && (
             <span
               className={`${avatarRow ? "block text-[0.86em]" : "mr-1"} font-bold ${isRoomLine || m.local ? "" : "cursor-pointer"} ${isRoomLine ? "" : "chat-name"} ${!isRoomLine && roomRoleColor(senderName, m.createdAtMs).toUpperCase() === "#F39C12" ? "admin-edge" : ""}`}
               style={isRoomLine ? { color: ROOM_ORANGE } : ({ "--name-dark": roomRoleColor(senderName, m.createdAtMs), "--name-light": inkOnWhite(roomRoleColor(senderName, m.createdAtMs)) } as React.CSSProperties)}
@@ -4594,14 +4628,14 @@ function MessageRow({
             </>
           ) : (
             <>
-              {rightSide && !ownWraps && !ownNameShown && stampFront}
+              {rightSide && !stampAtEnd && !ownNameShown && stampFront}
               <span
                 ref={rightSide ? ownBodyRef : undefined}
                 // dir="auto": an Arabic / Urdu message reads right-to-left on its own,
                 // without moving the name before it or the time after it
                 dir="auto"
                 className="whitespace-pre-wrap break-words"
-                style={{ color: rightSide && !isRoomLine ? "#000000" : INK }}
+                style={{ color: mgCard ? "inherit" : rightSide && !isRoomLine ? "#000000" : INK }}
                 onClick={(e) => {
                   // Missed the exact letters? A tap anywhere on a message that
                   // holds ONE link still opens it (like the app).
@@ -4615,12 +4649,12 @@ function MessageRow({
                   <Fragment key={k}>{withEmotes(seg, fontPx, (t, k2) => withHouseMark(t, `${k}${k2}`, (x, k3) => withMentions(x, k3)))}</Fragment>
                 ))}
               </span>
-              {(!rightSide || ownWraps) && stamp}
+              {(!rightSide || stampAtEnd) && stamp}
               {/* 🌐 translation under the message (tap to hide) */}
               {translation && (
                 <span
                   className="mt-0.5 block cursor-pointer text-left italic"
-                  style={{ fontSize: Math.max(11, fontPx - 1), color: translation.kind === "failed" ? "#D9534F" : translation.kind === "done" ? "#2F5FA8" : "#6B7788" }}
+                  style={{ fontSize: Math.max(11, fontPx - 1), color: mgCard ? "inherit" : translation.kind === "failed" ? "#D9534F" : translation.kind === "done" ? "#2F5FA8" : "#6B7788" }}
                   onClick={() => translation.kind !== "loading" && translation.kind !== "downloading" && hideRoomTranslation(m.id)}
                 >
                   {translation.kind === "loading"

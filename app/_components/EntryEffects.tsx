@@ -8,6 +8,7 @@ import { serverNow } from "../../lib/serverTime";
 import { brandMiglife } from "../../lib/brand";
 import { useIsClassic } from "../../lib/uiStyle";
 import { isMainFounderName } from "../../lib/founder";
+import { MiglifeArrival, miglifeArrival } from "./MiglifeRoom";
 import { ShopItemEditDialog, shopHidden, shopName, shopPrev, shopPrice, useShopOverrides } from "./ShopEdit";
 import { FxCanvas, clamp01, dot, hashStr, heartPath, rgba, rng, useNewLineEvents, usePlayQueue } from "./RoomEffects";
 
@@ -88,6 +89,11 @@ const lookupCache = new Map<string, { at: number; active: string; expiresAt: num
 async function entryFxFor(name: string, fresh = false): Promise<EntryFx | null> {
   const key = name.trim().toLowerCase();
   if (!key) return null;
+  // 👑 miGlife's own arrival (MiglifeRoom.tsx) comes before a bought effect, like the app
+  if (isMainFounderName(key)) {
+    const look = await miglifeArrival();
+    if (look) return { id: `miglife:${look}`, name: "miGlife", emoji: "👑", category: "", price: 0, banner: ["#000000", "#000000"], ink: "#FFFFFF", accent: "#FFFFFF", subtitle: "" };
+  }
   const now = Date.now();
   let v = lookupCache.get(key);
   // 30 s (was 2 min): someone who just bought / switched an effect shows it on their next entry
@@ -271,6 +277,7 @@ const DURATION = 3.4;
 
 /** The effect + the "✦ GRAND ENTRY ✦" banner with the name (fills its parent). */
 export function EntryFxShow({ fx, name, seed }: { fx: EntryFx; name: string; seed: number }) {
+  if (fx.id.startsWith("miglife:")) return <MiglifeArrival id={fx.id.slice(8)} />;
   if (fx.id === "hacker") return <HackerBreachShow name={name} />;
   const lateIn = fx.id === "carpet" ? 0.7 : fx.id === "galaxy" ? 0.5 : 0.15;
   const ringAt = 0.55 + (fx.id === "carpet" ? 0.55 : fx.id === "galaxy" ? 0.35 : 0);

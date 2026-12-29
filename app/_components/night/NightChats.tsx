@@ -136,6 +136,7 @@ export function NightChats() {
             const f = info(n);
             return (
               <NightPersonRow
+                plain
                 key={n.toLowerCase()}
                 name={n}
                 photo={f?.photo}
