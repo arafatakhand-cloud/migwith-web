@@ -68,6 +68,17 @@ export async function saveWinnerColors(hex: string[], still: boolean): Promise<v
   });
 }
 
+/** Changes the SAVED list (never the one on screen), so nothing else in it is lost. */
+export async function editNameList(change: (saved: string[]) => string[]): Promise<void> {
+  const ref = doc(db, "app_settings", "rainbow_names");
+  await runTransaction(db, async (tx) => {
+    const saved = (((await tx.get(ref)).get("names") as unknown[]) || []).filter((n): n is string => typeof n === "string");
+    const next = change(saved);
+    if (next.length > NAMES_LIMIT) throw new Error(`The list is full (${NAMES_LIMIT} IDs). Remove some first.`);
+    tx.set(ref, { names: next.sort(), updatedAt: serverTimestamp() });
+  });
+}
+
 /** Add winners (30 days) / remove one. Reads the saved list first, so nothing else is lost. */
 export async function editWinners(add: string[], remove?: string): Promise<void> {
   const ref = doc(db, "app_settings", "rainbow_names");

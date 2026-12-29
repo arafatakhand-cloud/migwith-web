@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where } from "../../../lib/cloud";
+import { collection, doc, getDocs, limit, onSnapshot, query, where } from "../../../lib/cloud";
 import { db } from "../../../lib/firebase";
-import { MIGLIFE_RAINBOW_OFF, readMarks } from "../../../lib/winnerMarks";
+import { editNameList, MIGLIFE_RAINBOW_OFF, readMarks } from "../../../lib/winnerMarks";
 import { isMainFounderName, useFounderPerms } from "../../../lib/founder";
 import { RainbowName } from "../../_components/RainbowName";
 import { FounderShell, card, input } from "../_Shell";
@@ -26,10 +26,10 @@ export default function RainbowNamesPage() {
     return onSnapshot(REF, (s) => setNames(((s.get("names") as unknown[]) || []).map((n) => String(n).toLowerCase()).filter(Boolean).sort()), () => {});
   }, [allowed]);
 
-  const save = async (next: string[], done: string) => {
+  const save = async (change: (saved: string[]) => string[], done: string) => {
     setBusy(true);
     try {
-      await setDoc(REF, { names: next, updatedAt: serverTimestamp() });
+      await editNameList(change);
       setMsg({ text: done, error: false });
     } catch (e) {
       setMsg({ text: (e as Error)?.message || "Could not save.", error: true });
@@ -49,7 +49,7 @@ export default function RainbowNamesPage() {
     // miglife's own rainbow: on again (no list entry needed — miglife has it by default)
     if (isMainFounderName(n)) {
       if (!marks.miglifeOff) return setMsg({ text: "miglife already has the rainbow.", error: false });
-      await save(names.filter((x) => x !== MIGLIFE_RAINBOW_OFF), "✓ miglife has the rainbow again");
+      await save((all) => all.filter((x) => x !== MIGLIFE_RAINBOW_OFF), "✓ miglife has the rainbow again");
       return setName("");
     }
     setBusy(true);
@@ -64,7 +64,7 @@ export default function RainbowNamesPage() {
     setBusy(false);
     if (!exists) return setMsg({ text: `No ID called "${raw}".`, error: true });
     if (names.includes(n)) return setMsg({ text: `${n} already has the rainbow.`, error: false });
-    await save([...names, n].sort(), `✓ ${n} now has the miGlife rainbow`);
+    await save((all) => [...all.filter((x) => x.toLowerCase() !== n), n], `✓ ${n} now has the miGlife rainbow`);
     setName("");
   };
 
@@ -86,7 +86,7 @@ export default function RainbowNamesPage() {
         {!marks.miglifeOff && (
           <div className="flex items-center py-2.5">
             <span className="flex-1 text-[16px]"><RainbowName name="miglife" style={0} /></span>
-            <button type="button" disabled={busy} onClick={() => save([...names, MIGLIFE_RAINBOW_OFF].sort(), "miglife's rainbow was removed (normal blue)")} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
+            <button type="button" disabled={busy} onClick={() => save((all) => [...all.filter((x) => x !== MIGLIFE_RAINBOW_OFF), MIGLIFE_RAINBOW_OFF], "miglife's rainbow was removed (normal blue)")} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
               Remove
             </button>
           </div>
@@ -94,7 +94,7 @@ export default function RainbowNamesPage() {
         {ids.map((n) => (
           <div key={n} className="flex items-center border-t border-[#F6E3D3] py-2.5 first:border-0">
             <span className="flex-1 text-[16px]"><RainbowName name={n} style={0} /></span>
-            <button type="button" disabled={busy} onClick={() => save(names.filter((x) => x !== n), `${n}'s rainbow was removed`)} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
+            <button type="button" disabled={busy} onClick={() => save((all) => all.filter((x) => x.toLowerCase() !== n), `${n}'s rainbow was removed`)} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
               Remove
             </button>
           </div>

@@ -336,7 +336,9 @@ function live(body: unknown, onEvent: (event: any, first: boolean) => void, onEr
           }
         } else if (res.status === 401) {
           fresh = true;
-        } else if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+        } else if (res.status === 400 || res.status === 403) {
+          // only "not allowed" or "bad request" ends it: anything else (a 404 while
+          // the server restarts, a busy 429) is tried again
           const error = await failure(res);
           if (!stopped) {
             stopped = true;

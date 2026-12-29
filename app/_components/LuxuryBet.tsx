@@ -66,7 +66,27 @@ const CODES: Record<string, string> = {
 const CHIPS = [500, 1000, 2000, 5000, 10000, 12000];
 
 const startCall = httpsCallable(functions, "startLuxuryBet");
-const betCall = httpsCallable<unknown, { bets?: Record<string, number> }>(functions, "placeLuxuryBet");
+const betCall = httpsCallable<unknown, { bets?: Record<string, number>; placed?: number }>(functions, "placeLuxuryBet");
+// The most taps one request may carry (the server's LB_MAX_TAPS).
+const LB_MAX_TAPS = 40;
+type Tap = [string, number]; // character, amount
+// the request for some taps: an older server reads only character and amount (the first tap)
+function betRequest(taps: Tap[], roundNumber: number) {
+  const bids = new Map<string, { character: string; amount: number; count: number }>();
+  for (const [character, amount] of taps) {
+    const k = `${character}|${amount}`;
+    const had = bids.get(k);
+    if (had) had.count += 1;
+    else bids.set(k, { character, amount, count: 1 });
+  }
+  return {
+    character: taps[0][0],
+    amount: taps[0][1],
+    ...(taps.length > 1 ? { bids: [...bids.values()] } : {}),
+    roundNumber,
+    operationId: crypto.randomUUID().replace(/-/g, ""),
+  };
+}
 const tickCall = httpsCallable(functions, "tickLuxuryBet");
 
 function totalLabel(total: number): string {
@@ -129,9 +149,10 @@ export function useLuxuryBet(
   const [inFlight, setInFlight] = useState(0);
   // the same count, read at once (a fast second tap must not wait for a re-render)
   const inFlightRef = useRef(0);
-  const waitingTaps = useRef(0);
-  // 🧹 bumped on a real error (no coins …): every tap still waiting is dropped (like the app)
-  const tapGen = useRef(0);
+  const tapQueue = useRef<Tap[]>([]); // taps waiting for the next request
+  const tapPumping = useRef(false);
+  // false once the server answers like an older one (one tap per request)
+  const serverTakesBids = useRef(true);
   // ⚙️ the phone waits 30 ms more than the server's time between bids; cap 0 = no limit
   const rules = useRef({ gap: 850, cap: 0 });
   const [lastBet, setLastBet] = useState<{ character: string; amount: number } | null>(null);
@@ -142,7 +163,7 @@ export function useLuxuryBet(
   const [doubling, setDoubling] = useState(false);
   const doublingRef = useRef(false);
   const doubleDoneAt = useRef(0);
-  const betLatest = useRef<((character: string, amount: number, typedTries?: number, queued?: boolean) => void) | null>(null);
+  const betLatest = useRef<((character: string, amount: number, typedTries?: number) => void) | null>(null);
   const endsAtRef = useRef(0);
   endsAtRef.current = phaseEndsAt;
   const noteRef = useRef(note);
@@ -264,10 +285,73 @@ export function useLuxuryBet(
       .finally(() => setStarting(false));
   };
 
-  const bet = (character: string, amount: number, typedTries = 0, queued = false) => {
-    // 🐞 2026-12-17 (miglife: "taps pile up and keep falling in later"): a waiting tap leaves
-    // the count of waiting taps the moment its turn comes, so there are never more than 3.
-    if (queued) waitingTaps.current = Math.max(0, waitingTaps.current - 1);
+  // one request for these taps: code 1 = placed · 0 = "Betting too fast" (nothing charged,
+  // can be sent again) · -1 = failed (said once). placed = how many taps the server took.
+  const sendBets = async (taps: Tap[]): Promise<{ code: 1 | 0 | -1; placed: number }> => {
+    inFlightRef.current += 1;
+    lastBetSentAt.current = Date.now();
+    setInFlight((n) => n + 1);
+    try {
+      const { data } = await betCall(betRequest(taps, roundRef.current));
+      if (data?.bets) setMyBets(data.bets);
+      const count = Number(data?.placed);
+      if (!(count >= 1) && taps.length > 1) serverTakesBids.current = false;
+      const placed = Math.min(taps.length, count >= 1 ? count : 1);
+      setLastBet({ character: taps[placed - 1][0], amount: taps[placed - 1][1] });
+      // 🎰 No "You placed …" line any more: it showed in a different box for a
+      // moment until the server's own bet line ("<name> placed …") came.
+      // ⭐ +3 XP for a successful bet (15 s cooldown), like the app's LuxuryBetGame.kt
+      awardUserXp(uid, 3, "luxury_bot_bet", 15_000);
+      return { code: 1, placed };
+    } catch (e: any) {
+      // "Betting too fast" is never shown: nothing was charged for that tap.
+      if (String(e?.code || "").includes("resource-exhausted")) return { code: 0, placed: 0 };
+      noteRef.current(`${LB_BOT}: ${e?.message || "Bet failed."}`);
+      return { code: -1, placed: 0 };
+    } finally {
+      inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+      setInFlight((n) => Math.max(0, n - 1));
+    }
+  };
+
+  const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+  const roundOpen = () => serverNow() < endsAtRef.current;
+
+  // ⚡ 2026-12-29 (miglife: "bids pile up and drop in later"): the taps that waited go
+  // TOGETHER in the next request, so none of them queues behind another (like the app).
+  const pumpTaps = async () => {
+    if (tapPumping.current) return;
+    tapPumping.current = true;
+    const queue = tapQueue.current;
+    try {
+      while (queue.length) {
+        const wait = rules.current.gap - (Date.now() - lastBetSentAt.current);
+        if (wait > 0) await sleep(wait);
+        if (!roundOpen()) break;
+        const batch = queue.splice(0, serverTakesBids.current ? LB_MAX_TAPS : 1);
+        let result = await sendBets(batch);
+        for (let tries = 0; result.code === 0 && tries < 3 && roundOpen(); tries++) {
+          await sleep(250);
+          result = await sendBets(batch);
+        }
+        // a real error (no coins, closed …) was said once: the taps still waiting are dropped
+        if (result.code === -1) break;
+        if (result.code === 1 && result.placed < batch.length) {
+          // an older server took only the first one: the rest wait their turn again
+          if (!serverTakesBids.current) queue.unshift(...batch.slice(result.placed));
+          else {
+            noteRef.current(`${LB_BOT}: Only ${result.placed} of ${batch.length} bids placed (coins or round limit).`);
+            break;
+          }
+        }
+      }
+    } finally {
+      queue.length = 0;
+      tapPumping.current = false;
+    }
+  };
+
+  const bet = (character: string, amount: number, typedTries = 0) => {
     // 🙈 2026-12-08 (like the app, miglife: "hide Betting is closed / Max 500,000"): a TAP
     // on a tile never writes these lines any more — it simply does nothing. Only a typed
     // "!b" command still gets the reason.
@@ -280,9 +364,10 @@ export function useLuxuryBet(
       noteRef.current(`${LB_BOT}: Bet amount must be 100-12000 coins.`);
       return;
     }
-    // ⚡ 2026-12-08: ONE double-tap = ONE bid of EXACTLY the chosen amount, at most
-    // 500,000 a round: a bid that would go over it is not placed (a typed one says so once).
-    const already = Object.values(myBets).reduce((a, b) => a + (Number(b) || 0), 0);
+    // a bid that would go over the round's limit is not placed (a typed one says so once)
+    const already =
+      Object.values(myBets).reduce((a, b) => a + (Number(b) || 0), 0) +
+      tapQueue.current.reduce((a, [, v]) => a + v, 0);
     const cap = rules.current.cap;
     if (cap > 0 && already + amount > cap) {
       if (typed && limitTold.current !== round) {
@@ -296,65 +381,20 @@ export function useLuxuryBet(
       }
       return;
     }
-    // One bid a second (the server takes one per 1 s per player): a tap made while a bid
-    // is on its way, or within 1.05 s of the last, is skipped — never kept waiting, so the
-    // tile only shows coins that are really placed.
-    // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
-    // ⚡ 2026-12-11 (players: "the bet button feels soft"): a tap made in the wait used to be
-    // dropped — felt, never placed. Now it waits its turn too (up to 3 waiting taps), and the
-    // wait follows the server (⚙️ Bid rules in miGlife secret: 0.70 – 0.85 s, +30 ms).
-    const t = Date.now();
-    if (inFlightRef.current > 0 || doublingRef.current || t - lastBetSentAt.current < rules.current.gap) {
-      const wait = Math.max(250, rules.current.gap + 50 - (t - lastBetSentAt.current));
-      if (typedTries > 0) {
-        setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), wait);
-      } else if (!typed) {
-        // a TAP: at most 3 waiting (like the app) — more taps meanwhile are ignored; a tap
-        // that waited ~10 s without its turn is dropped; a real error drops them all (tapGen)
-        if (!queued && (doublingRef.current || waitingTaps.current >= 3)) return;
-        if (typedTries <= -12) return;
-        waitingTaps.current += 1;
-        const gen = tapGen.current;
-        setTimeout(() => {
-          if (gen !== tapGen.current) {
-            waitingTaps.current = Math.max(0, waitingTaps.current - 1);
-            return;
-          }
-          betLatest.current?.(character, amount, typedTries - 1, true);
-        }, wait);
+    if (typed) {
+      // A TYPED "!b f 12000" is never dropped: it waits its turn and is sent then.
+      const since = Date.now() - lastBetSentAt.current;
+      if (inFlightRef.current > 0 || doublingRef.current || tapPumping.current || since < rules.current.gap) {
+        setTimeout(() => betLatest.current?.(character, amount, typedTries - 1), Math.max(250, rules.current.gap + 50 - since));
+        return;
       }
+      void sendBets([[character, amount]]);
       return;
     }
-    inFlightRef.current += 1;
-    lastBetSentAt.current = t;
-    setInFlight((n) => n + 1);
-    betCall({
-      character,
-      amount,
-      roundNumber: round,
-      operationId: crypto.randomUUID().replace(/-/g, ""),
-    })
-      .then(({ data }) => {
-        if (data?.bets) setMyBets(data.bets);
-        setLastBet({ character, amount });
-        // 🎰 No "You placed …" line any more: it showed in a different box for a
-        // moment until the server's own bet line ("<name> placed …") came.
-        // ⭐ +3 XP for a successful bet (15 s cooldown), like the app's LuxuryBetGame.kt
-        awardUserXp(uid, 3, "luxury_bot_bet", 15_000);
-      })
-      .catch((e: any) => {
-        // "Betting too fast" is never shown: nothing was charged for that tap.
-        if (String(e?.code || "").includes("resource-exhausted")) return;
-        // a real error (no coins, betting closed …): the taps still waiting are dropped,
-        // so "Insufficient coins" is said once, not again for every waiting tap
-        tapGen.current += 1;
-        waitingTaps.current = 0;
-        noteRef.current(`${LB_BOT}: ${e?.message || "Bet failed."}`);
-      })
-      .finally(() => {
-        inFlightRef.current = Math.max(0, inFlightRef.current - 1);
-        setInFlight((n) => Math.max(0, n - 1));
-      });
+    // a TAP: every one is kept and goes with the next request
+    if (doublingRef.current || tapQueue.current.length >= LB_MAX_TAPS) return;
+    tapQueue.current.push([character, amount]);
+    void pumpTaps();
   };
 
   betLatest.current = bet;
@@ -393,46 +433,48 @@ export function useLuxuryBet(
     doublingRef.current = true;
     setDoubling(true);
     setInFlight((n) => n + 1);
-    const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
     const before: Record<string, number> = Object.fromEntries(mine.map(([c, v]) => [c, Number(v)]));
     let after: Record<string, number> = { ...before };
     (async () => {
       let stopped = false;
       try {
-        for (const [character, amount] of queue) {
-          if (serverNow() >= endsAtRef.current) { stopped = true; break; } // the round closed
-          // one bid per ~1.2 s; "Betting too fast" (nothing charged) → wait and send the SAME bid again,
-          // so a 2x never stops halfway (it used to: 40k → 52k instead of 80k)
-          let sent = false;
-          for (let attempt = 0; attempt < 4 && !sent; attempt++) {
+        // taps still being sent go first, so two sends never overlap
+        while (tapPumping.current) await sleep(100);
+        let left: Tap[] = queue;
+        while (left.length) {
+          if (!roundOpen()) { stopped = true; break; } // the round closed
+          // everything left goes in one request; "Betting too fast" (nothing charged) → wait and
+          // send the SAME again, so a 2x never stops halfway
+          const batch = left.slice(0, serverTakesBids.current ? LB_MAX_TAPS : 1);
+          let taken = 0;
+          for (let attempt = 0; attempt < 4 && !taken; attempt++) {
             const wait = (attempt === 0 ? rules.current.gap + 20 : rules.current.gap + 400) - (Date.now() - lastBetSentAt.current);
             if (wait > 0) await sleep(wait);
-            if (serverNow() >= endsAtRef.current) break;
+            if (!roundOpen()) break;
             lastBetSentAt.current = Date.now();
             try {
-              const { data } = await betCall({
-                character,
-                amount,
-                roundNumber: round,
-                operationId: crypto.randomUUID().replace(/-/g, ""),
-              });
+              const { data } = await betCall(betRequest(batch, roundRef.current));
               if (data?.bets) {
                 setMyBets(data.bets);
                 after = { ...after, ...Object.fromEntries(Object.entries(data.bets).map(([c, v]) => [c, Number(v)])) };
               }
-              setLastBet({ character, amount });
-              sent = true;
+              const count = Number(data?.placed);
+              if (!(count >= 1) && batch.length > 1) serverTakesBids.current = false;
+              taken = Math.min(batch.length, count >= 1 ? count : 1);
+              setLastBet({ character: batch[taken - 1][0], amount: batch[taken - 1][1] });
             } catch (e: any) {
               if (!String(e?.code || "").includes("resource-exhausted")) throw e;
             }
           }
-          if (!sent) { stopped = true; break; }
+          // nothing, or fewer than asked from a new server (no more coins / the round limit)
+          if (!taken || (taken < batch.length && serverTakesBids.current)) { stopped = true; break; }
+          left = left.slice(taken);
         }
         awardUserXp(uid, 3, "luxury_bot_bet", 15_000);
         const label = (c: string) => c.charAt(0).toUpperCase() + c.slice(1);
         const fmt = (n: number) => n.toLocaleString("en-US");
         const parts = Object.keys(before).map((c) => `${label(c)} ${fmt(before[c])} → ${fmt(after[c] ?? before[c])}`);
-        noteRef.current(`${LB_BOT}: ${stopped ? "2x stopped (time up)" : "✓ 2x done"}: ${parts.join(" · ")}`);
+        noteRef.current(`${LB_BOT}: ${stopped ? "2x stopped" : "✓ 2x done"}: ${parts.join(" · ")}`);
       } catch (e: any) {
         noteRef.current(`${LB_BOT}: ${e?.message || "Bet failed."}`);
       } finally {
