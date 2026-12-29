@@ -642,7 +642,8 @@ export function LuxuryBetTable({
     const t = Date.now();
     const prev = lastTap.current;
     if (armTimer.current) clearTimeout(armTimer.current);
-    if (prev.character === key && t - prev.at <= 600) {
+    // (under 60 ms is one touch reported twice, not a second tap)
+    if (prev.character === key && t - prev.at >= 60 && t - prev.at <= 600) {
       lastTap.current = { character: "", at: 0 };
       setArmed("");
       act();
