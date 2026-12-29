@@ -38,6 +38,8 @@ import type { PickedSticker } from "../../../lib/stickers";
 import { GiftPanel, loadGiftCatalog, type Gift } from "../../_components/GiftPanel";
 import { previousPath } from "../../../lib/navHistory";
 import { addOpenChat, removeOpenChat } from "../../../lib/openChats";
+import { chatClearedAt, deleteChat, setChatClearedAt } from "../../../lib/chatDelete";
+import { DeleteChatAsk } from "../../_components/night/DeleteChat";
 import { ReactionShakeEmoji } from "../../_components/ReactionShakeEmoji";
 import { chatPx, useChatTextSize } from "../../../lib/chatTextSize";
 import { GiftImg } from "../../_components/GiftImg";
@@ -96,8 +98,6 @@ function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const clearKey = (chatId: string) => `migwith.chatCleared.${chatId}`;
-
 export default function PrivateChatPage() {
   const params = useParams<{ username: string }>();
   const friend = decodeURIComponent(params.username).trim();
@@ -144,6 +144,7 @@ export default function PrivateChatPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
   const [clearedAt, setClearedAt] = useState(0);
+  const [askDelete, setAskDelete] = useState(false);
   const [viewImage, setViewImage] = useState<string | null>(null);
   // 🚫 I blocked this person (users/{me}.blockedUsers): their messages are hidden and I can't write to them.
   const [blockedList, setBlockedList] = useState<string[]>([]);
@@ -173,11 +174,7 @@ export default function PrivateChatPage() {
   // "Clear Chat" only hides older messages on this device, like the app.
   useEffect(() => {
     if (!chatId) return;
-    try {
-      setClearedAt(Number(localStorage.getItem(clearKey(chatId)) || 0));
-    } catch {
-      setClearedAt(0);
-    }
+    setClearedAt(chatClearedAt(chatId));
   }, [chatId]);
 
   // The NEWEST 300 messages (needs chatId + createdAt index; until it exists
@@ -534,11 +531,7 @@ export default function PrivateChatPage() {
     if (!window.confirm(`Clear chat?\n\nThis clears the chat on this device only. ${friend} will still have it.`)) return;
     const latest = messages.reduce((a, m) => Math.max(a, m.createdAtMs), 0);
     setClearedAt(latest);
-    try {
-      localStorage.setItem(clearKey(chatId), String(latest));
-    } catch {
-      // storage blocked
-    }
+    setChatClearedAt(chatId, latest);
   };
 
   // ← / Close Chat: really go back to where the chat was opened from, so the
@@ -602,6 +595,7 @@ export default function PrivateChatPage() {
     ["wallet", "Send Credit", () => router.push(`/wallet?to=${encodeURIComponent(friend)}`)],
     ["user", "View Profile", () => router.push(`/profile/${encodeURIComponent(friend)}`)],
     ["eraser", "Clear Chat", clearChat],
+    ["trash", "Delete Chat", () => setAskDelete(true), true],
     ["ban", blocked ? `Unblock ${friend}` : `Block ${friend}`, () => setBlock(!blocked)],
     ["flag", `Report ${friend}`, () => openReport({ kind: "user", targetUsername: friend })],
     ["logout", "Close Chat", closeChat, true],
@@ -1123,6 +1117,19 @@ export default function PrivateChatPage() {
           // The server writes the gift line into the chat (sendGift), like the app.
           onSent={() => {
             stickToBottom.current = true;
+          }}
+        />
+      )}
+      {askDelete && (
+        <DeleteChatAsk
+          friend={friend}
+          onNo={() => setAskDelete(false)}
+          onYes={() => {
+            const latest = messages.reduce((a, m) => Math.max(a, m.createdAtMs), 0);
+            if (user) deleteChat(user.uid, username, friend, latest);
+            setClearedAt((c) => Math.max(c, latest));
+            setAskDelete(false);
+            leaveChat();
           }}
         />
       )}

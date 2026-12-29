@@ -9,7 +9,7 @@
 import { doc, runTransaction, serverTimestamp } from "./cloud";
 import { db } from "./firebase";
 
-export const WIN_DAYS = 30;
+export const WIN_DAYS = 15;
 export const DAY_MS = 86_400_000;
 export const WINNER_STYLE = 8;
 export const MIGLIFE_RAINBOW_OFF = "!miglife-off";

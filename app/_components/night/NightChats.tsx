@@ -14,6 +14,9 @@ import { useOpenChats } from "../../../lib/openChats";
 import { useOpenRooms } from "../../../lib/openRooms";
 import { chatsSeeded, readRecentChats, rememberRecentChats, setChatsSeeded } from "../../../lib/recentChats";
 import { useMessagesPart } from "../../../lib/chatPart";
+import { chatClearedAt, deleteChat } from "../../../lib/chatDelete";
+import { useHold } from "../../../lib/useHold";
+import { DeleteChatAsk, DeleteChatSheet } from "./DeleteChat";
 import { useSenderColors } from "../../../lib/senderColors";
 import { ROOM_PRESENCE_STALE_MS, roomHref, roomListName } from "../../../lib/rooms";
 import { ChatsHead } from "./ChatsHead";
@@ -24,14 +27,16 @@ type Line = { text: string; at: number; mine: boolean };
 // the last line of each chat (lower-case name), kept while the site is open
 const lines: Record<string, Line> = {};
 
-async function lastLine(me: string, friend: string): Promise<Line | null> {
+async function lastLine(me: string, friend: string, after = 0): Promise<Line | null> {
   const snap = await getDocs(query(collection(db, "private_messages"), where("chatId", "==", privateChatId(me, friend)), orderBy("createdAt", "desc"), limit(1))).catch(() => null);
   const d = snap?.docs[0];
   if (!d) return null;
+  const at = d.get("createdAt")?.toMillis?.() ?? 0;
+  if (after > 0 && at <= after) return null; // cleared on this browser
   const words = String(d.get("text") || d.get("message") || "").replace(/\s+/g, " ").trim();
   return {
     text: words || (d.get("imageUrl") ? "📷 Photo" : "New message"),
-    at: d.get("createdAt")?.toMillis?.() ?? 0,
+    at,
     mine: String(d.get("fromUsername") || "").toLowerCase() === me.toLowerCase(),
   };
 }
@@ -48,6 +53,10 @@ export function NightChats() {
   const [find, setFind] = useState("");
   const [, setTick] = useState(0);
   const redraw = () => setTick((t) => t + 1);
+  // press and hold a chat → "Delete chat" → asked once more
+  const [held, setHeld] = useState("");
+  const [deleting, setDeleting] = useState("");
+  const hold = useHold(setHeld);
 
   const seenName = new Set<string>();
   const names = [...unread.map((u) => u.from), ...openChats, ...(uid ? readRecentChats(uid) : [])].filter(
@@ -62,9 +71,12 @@ export function NightChats() {
     names
       .filter((n) => !unread.some((u) => u.from.toLowerCase() === n.toLowerCase()))
       .forEach((n) => {
-        lastLine(username, n).then((l) => {
-          if (!l || gone) return;
-          lines[n.toLowerCase()] = l;
+        const cleared = chatClearedAt(privateChatId(username, n));
+        lastLine(username, n, cleared).then((l) => {
+          if (gone) return;
+          if (l) lines[n.toLowerCase()] = l;
+          else if (cleared > 0 && (lines[n.toLowerCase()]?.at ?? 0) <= cleared) delete lines[n.toLowerCase()];
+          else return;
           redraw();
         });
       });
@@ -81,7 +93,7 @@ export function NightChats() {
     setChatsSeeded(uid);
     Promise.all(
       fr.friends.slice(0, 40).map(async (f) => {
-        const l = await lastLine(username, f);
+        const l = await lastLine(username, f, chatClearedAt(privateChatId(username, f)));
         if (l) lines[f.toLowerCase()] = l;
         return l ? { f, at: l.at } : null;
       })
@@ -135,9 +147,9 @@ export function NightChats() {
             const line = lineOf(n);
             const f = info(n);
             return (
+              <div key={n.toLowerCase()} {...(rows.includes(n) ? hold(n) : {})}>
               <NightPersonRow
                 plain
-                key={n.toLowerCase()}
                 name={n}
                 photo={f?.photo}
                 dot={f?.online ? presenceColor(true, f.presence) : undefined}
@@ -153,6 +165,7 @@ export function NightChats() {
                   </span>
                 }
               />
+              </div>
             );
           })}
           {q && shown.length === 0 && <p className="px-5 py-10 text-center text-[14.5px] text-[var(--nt-muted)]">No chat found.</p>}
@@ -162,6 +175,26 @@ export function NightChats() {
             </NightEmpty>
           )}
         </>
+      )}
+
+      {held && <DeleteChatSheet friend={held} onClose={() => setHeld("")} onDelete={() => { setDeleting(held); setHeld(""); }} />}
+      {deleting && (
+        <DeleteChatAsk
+          friend={deleting}
+          onNo={() => setDeleting("")}
+          onYes={() => {
+            const key = deleting.toLowerCase();
+            if (uid) {
+              // the newest message of this chat, so only what is there now gets hidden
+              lastLine(username, deleting).then((l) => {
+                deleteChat(uid, username, deleting, l?.at ?? lines[key]?.at ?? 0);
+                delete lines[key];
+                redraw();
+              });
+            }
+            setDeleting("");
+          }}
+        />
       )}
     </div>
   );

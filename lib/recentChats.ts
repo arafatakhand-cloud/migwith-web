@@ -22,6 +22,14 @@ export function rememberRecentChats(uid: string, names: string[]) {
   }
 }
 
+export function forgetRecentChat(uid: string, name: string) {
+  try {
+    localStorage.setItem(key(uid), JSON.stringify(readRecentChats(uid).filter((n) => n.toLowerCase() !== name.toLowerCase())));
+  } catch {
+    // storage blocked
+  }
+}
+
 /** The first time on this browser: the friends I already talked to are looked up once. */
 export function chatsSeeded(uid: string): boolean {
   try {
