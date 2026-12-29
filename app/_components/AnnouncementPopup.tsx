@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { collection, getDocs, limit, orderBy, query } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
+import { POPUP_ORDER, usePopupTurn } from "../../lib/popupTurn";
 
 // 🎉 The newest announcement, shown once per visit after login (like the app's
 // popup when it opens). Closes only through Dismiss / View. Same look as the
@@ -17,6 +18,7 @@ const EMOJI_START = /^[^\p{L}\p{N}\s"'(—–-]/u;
 export function AnnouncementPopup({ username, onDone }: { username: string; onDone: () => void }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
+  const myTurn = usePopupTurn(message != null, POPUP_ORDER.announcement);
 
   useEffect(() => {
     if (!username) return;
@@ -44,7 +46,7 @@ export function AnnouncementPopup({ username, onDone }: { username: string; onDo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username]);
 
-  if (message == null || typeof document === "undefined") return null;
+  if (message == null || !myTurn || typeof document === "undefined") return null;
   const close = () => {
     setMessage(null);
     onDone();

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { httpsCallable } from "../../lib/functions";
 import { functions } from "../../lib/firebase";
+import { POPUP_ORDER, usePopupTurn } from "../../lib/popupTurn";
 import { todayKey } from "../../lib/xp";
 
 // 🎂 Birthdays (same as the app): once a day, when the Lobby opens —
@@ -39,17 +40,19 @@ function Confetti() {
   );
 }
 
+const shownKey = (username: string) => `migwith.bday.${username.toLowerCase()}.${todayKey()}`;
+
 export function BirthdayPopup({ username }: { username: string }) {
   const [step, setStep] = useState<"none" | "mine" | "others">("none");
   const [people, setPeople] = useState<string[]>([]);
   const [sent, setSent] = useState<Record<string, "busy" | "done">>({});
   const [toast, setToast] = useState("");
+  const myTurn = usePopupTurn(step !== "none", POPUP_ORDER.birthday);
 
   useEffect(() => {
     if (!username) return;
-    const key = `migwith.bday.${username.toLowerCase()}.${todayKey()}`;
     try {
-      if (localStorage.getItem(key)) return;
+      if (localStorage.getItem(shownKey(username))) return;
     } catch {
       // storage blocked — still show it
     }
@@ -63,15 +66,20 @@ export function BirthdayPopup({ username }: { username: string }) {
         if (!data?.me && list.length === 0) return;
         setPeople(list);
         setStep(data?.me ? "mine" : "others");
-        try {
-          localStorage.setItem(key, "1");
-        } catch {}
       })
       .catch(() => {}); // not deployed yet / offline: try again next time
     return () => {
       alive = false;
     };
   }, [username]);
+
+  // remembered once it is really on screen (it may have to wait its turn)
+  useEffect(() => {
+    if (!myTurn) return;
+    try {
+      localStorage.setItem(shownKey(username), "1");
+    } catch {}
+  }, [myTurn, username]);
 
   const wish = async (name: string) => {
     if (sent[name]) return;
@@ -91,7 +99,7 @@ export function BirthdayPopup({ username }: { username: string }) {
     setTimeout(() => setToast(""), 2200);
   };
 
-  if (step === "none" || typeof document === "undefined") return null;
+  if (step === "none" || !myTurn || typeof document === "undefined") return null;
   const close = () => setStep(step === "mine" && people.length ? "others" : "none");
 
   return createPortal(

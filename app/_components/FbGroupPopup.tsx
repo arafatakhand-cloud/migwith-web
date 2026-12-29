@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "../../lib/auth";
 import { doc, getDoc } from "../../lib/cloud";
 import { auth, db } from "../../lib/firebase";
+import { POPUP_ORDER, usePopupTurn } from "../../lib/popupTurn";
 
 // 📘 Facebook group popup (miglife, Nov 2026): after logging in (once the
 // welcome animation has gone) a card asks to join the miGlife Facebook group.
@@ -29,6 +30,7 @@ export function requestFbGroupPopup() {
 export function FbGroupPopup() {
   const [url, setUrl] = useState("");
   const [never, setNever] = useState(false);
+  const myTurn = usePopupTurn(!!url, POPUP_ORDER.fbGroup);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,7 +72,7 @@ export function FbGroupPopup() {
     };
   }, []);
 
-  if (!url) return null;
+  if (!url || !myTurn) return null;
   const close = () => {
     if (never) {
       try {
