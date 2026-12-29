@@ -637,21 +637,28 @@ export function LuxuryBetTable({
   }
 
   const open = state.secondsLeft > 0;
-  const tap = (character: string) => {
+  // one tap only lights it up: the second tap (within 0.6 s) does it
+  const twice = (key: string, act: () => void) => {
     const t = Date.now();
     const prev = lastTap.current;
     if (armTimer.current) clearTimeout(armTimer.current);
-    if (prev.character === character && t - prev.at <= 600) {
+    if (prev.character === key && t - prev.at <= 600) {
       lastTap.current = { character: "", at: 0 };
       setArmed("");
-      setPopped((p) => ({ c: character, n: p.n + 1 }));
-      state.bet(character, amount);
+      act();
     } else {
-      lastTap.current = { character, at: t };
-      setArmed(character);
+      lastTap.current = { character: key, at: t };
+      setArmed(key);
       armTimer.current = setTimeout(() => setArmed(""), 600);
     }
   };
+  const tap = (character: string) =>
+    twice(character, () => {
+      setPopped((p) => ({ c: character, n: p.n + 1 }));
+      state.bet(character, amount);
+    });
+  // ↻ repeats the last bet, with two taps like the tiles
+  const again = () => twice("again", () => state.lastBet && state.bet(state.lastBet.character, state.lastBet.amount));
   const title = state.inFlight > 0 ? "⏳ Sending bet…" : state.phase === "SETTLING" ? "Calculating result…" : "Luxury Bet · double-tap to bid";
   const circle = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold";
 
@@ -684,12 +691,12 @@ export function LuxuryBetTable({
           <>
             <button
               type="button"
-              title="Repeat last bet"
-              onClick={() => state.lastBet && state.bet(state.lastBet.character, state.lastBet.amount)}
+              title="Repeat last bet (double-tap)"
+              onClick={again}
               disabled={!state.lastBet}
               // (miglife: a bigger ↻, easier to tap during a round)
-              className={`${circle} !h-8 !w-8 text-[20px] font-black`}
-              style={{ background: skin.chip, borderColor: skin.accent, color: skin.accent }}
+              className={`${circle} !h-8 !w-8 touch-manipulation select-none text-[20px] font-black`}
+              style={{ background: skin.chip, borderColor: armed === "again" ? "#fff" : skin.accent, color: skin.accent }}
             >
               ↻
             </button>
