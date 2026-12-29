@@ -143,7 +143,7 @@ const MANAGEMENT: Category[] = [
   { id: "elite_user", icon: <HonorIcon />, title: "Honor Members", subtitle: "Honor members", color: "#1565D8", roles: ["elite_user", "elite"] },
 ];
 const COMMUNITY: Category[] = [
-  // 🎄 2026-12-25 (miglife): winners of the last 30 days (ContestWinners.tsx)
+  // 🎄 2026-12-25 (miglife): winners of the last 15 days (ContestWinners.tsx)
   { id: "contest", icon: "🎄", title: "Contest Winners", subtitle: "Winners of the last 15 days", color: "#D3283A", roles: [] },
   { id: "mentor", icon: "💼", title: "Mentor", subtitle: "Mentors", color: "#E12A2A", roles: ["mentor"] },
   { id: "merchant", icon: "🏪", title: "Merchant", subtitle: "Verified merchants", color: "#7B1FB8", roles: ["merchant"] },

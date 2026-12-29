@@ -1,6 +1,6 @@
 // 🎄 Contest winners (miglife) — the same as the app's ContestWinners.kt. Everything is kept
 // as marks inside app_settings/rainbow_names.names, so the rules need no change:
-//   "!xmas|<until ms>|<id>"        a winner (30 days)
+//   "!xmas|<until ms>|<id>"        a winner (15 days)
 //   "!color|contest_winner|#hex"   the winners' colour
 //   "!color2|contest_winner|#hex#hex…"  their other colours, up to 4
 //   "!still|contest_winner"        the colours stand still along the name
@@ -79,7 +79,7 @@ export async function editNameList(change: (saved: string[]) => string[]): Promi
   });
 }
 
-/** Add winners (30 days) / remove one. Reads the saved list first, so nothing else is lost. */
+/** Add winners (15 days) / remove one. Reads the saved list first, so nothing else is lost. */
 export async function editWinners(add: string[], remove?: string): Promise<void> {
   const ref = doc(db, "app_settings", "rainbow_names");
   await runTransaction(db, async (tx) => {
