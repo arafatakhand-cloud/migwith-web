@@ -184,7 +184,7 @@ import { BalanceCard, RoundResultCard, SimpleDialog, WarningDialog, type Balance
 import { GiftImg } from "../../_components/GiftImg";
 import { useBlockSets } from "../../../lib/blocks";
 import { flashToast } from "../../../lib/flashToast";
-import { onRoomSoundLine, previewSound, setSoundsMuted, soundsMuted } from "../../../lib/soundMig";
+import { onRoomSoundLine, previewSound, soundsMuted } from "../../../lib/soundMig";
 import { ComboCard, ComboShow, LegendComboBanner } from "../../_components/SuperCombo";
 import { ComboThanksPill, comboThanksOf } from "../../_components/ComboThanks";
 import { GiftCardVoucher } from "../../_components/GiftCardVoucher";
@@ -3271,13 +3271,6 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
                 ["wallet", "Check Balance", () => (closeMenu(), checkBalance())],
                 ["smile", "FeelMig", () => (closeMenu(), router.push(`/feels?room=${encodeURIComponent(roomName)}`))],
                 ["music", "SoundMig", () => (closeMenu(), router.push(`/soundmig?room=${encodeURIComponent(roomName)}`))],
-                // 🔊 the label says what the tap does now: a clear state, read at every open of the menu
-                [soundsMuted() ? "mute" : "volume", soundsMuted() ? "Sounds off · tap to turn on" : "Sounds on · tap to turn off", () => {
-                  const nowMuted = !soundsMuted();
-                  setSoundsMuted(nowMuted);
-                  closeMenu();
-                  flashToast(nowMuted ? "🔇 Room sounds are off" : "🔊 Room sounds are on");
-                }],
                 // on a computer the people list is always on the right → no second list in the menu
                 ...(typeof window !== "undefined" && window.innerWidth >= 1024 ? [] : [["users", "Participants", () => (closeMenu(), setPeopleOpen(true))]]),
                 ["boot", "Kick User", () => (closeMenu(), setKickOpen(true))],
@@ -4158,7 +4151,7 @@ function MessageRow({
     return (
       <button
         type="button"
-        onClick={() => (soundsMuted() ? flashToast("🔇 Sounds are off — turn them on in the ⋮ menu") : previewSound(m.soundUrl || ""))}
+        onClick={() => (soundsMuted() ? flashToast("🔇 Sounds are off — turn them on in Settings › Sounds") : previewSound(m.soundUrl || ""))}
         className="my-0.5 flex w-full items-center gap-2.5 rounded-2xl border border-[#9EE0C0] bg-gradient-to-r from-[#E3F8EE] to-[#F2FCF7] px-3 py-2 text-left"
       >
         <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-[#0E9F6E] text-[14px]">🔊</span>
