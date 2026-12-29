@@ -1296,7 +1296,8 @@ export function LuxuryBetTabs({ open, canBet, canAudit, onTab }: { open: string;
 
 // 🎬 The Sequence tab (2026-12-17, miglife): the running sequence, 🔁 Auto Chain (several
 // sequences one after another), and the 7 sequences with Single / Double / Triple −/+
-// (the server keeps each one's payout; no 1×, a round never over 6×). Same as the app.
+// (the server keeps each one's payout; no 1×, a round never over 6×). Same list as the app.
+// 23 Fair Random draws every round on its own (no turn, so its counts are only chances).
 const SEQS = [
   { n: 1, name: "Royal Gift", diff: "Easy", rtp: 125, win: 43, color: "#16A34A" },
   { n: 2, name: "Lucky Court", diff: "Medium Easy", rtp: 110, win: 33, color: "#65A30D" },
@@ -1305,6 +1306,22 @@ const SEQS = [
   { n: 5, name: "Night Guard", diff: "Medium Hard", rtp: 79, win: 26, color: "#EA580C" },
   { n: 6, name: "Iron Crown", diff: "Hard", rtp: 68, win: 21, color: "#DC2626" },
   { n: 7, name: "Dragon Wall", diff: "Very Hard", rtp: 62, win: 18, color: "#991B1B" },
+  { n: 8, name: "Hundred Mix", diff: "Medium · 100 rounds", rtp: 84, win: 28, color: "#4C1D95" },
+  { n: 9, name: "Hundred Mix B", diff: "Medium · 100 rounds", rtp: 84, win: 28, color: "#5B21B6" },
+  { n: 10, name: "Hundred Mix C", diff: "Medium · 100 rounds", rtp: 84, win: 28, color: "#6D28D9" },
+  { n: 11, name: "Hundred Mix D", diff: "Medium · 100 rounds", rtp: 84, win: 28, color: "#7C3AED" },
+  { n: 12, name: "Aula Jhaula", diff: "Mixed · 100 rounds", rtp: 85, win: 27, color: "#DB2777" },
+  { n: 13, name: "Gayeb", diff: "Mixed · 👻 gaps · 100 rounds", rtp: 82, win: 27, color: "#475569" },
+  { n: 14, name: "Gayeb Queen", diff: "Mixed · 👻 Queen gaps · 100 rounds", rtp: 82, win: 27, color: "#64748B" },
+  { n: 15, name: "Gayeb Prince", diff: "Mixed · 👻 Prince gaps · 100 rounds", rtp: 82, win: 27, color: "#57534E" },
+  { n: 16, name: "Gayeb Fairy", diff: "Mixed · 👻 Fairy gaps · 100 rounds", rtp: 82, win: 27, color: "#6B7280" },
+  { n: 17, name: "Gayeb Wizard", diff: "Mixed · 👻 Wizard gaps · 100 rounds", rtp: 82, win: 27, color: "#52525B" },
+  { n: 18, name: "Gayeb Angel", diff: "Mixed · 👻 Angel gaps · 100 rounds", rtp: 82, win: 27, color: "#78716C" },
+  { n: 19, name: "Unpredictable", diff: "Mixed · 🎲 new mix every turn · 100 rounds", rtp: 85, win: 27, color: "#0E7490" },
+  { n: 20, name: "Aula Jhaula 40", diff: "Custom · ✏️ edit every round · 40 rounds", rtp: 85, win: 27, color: "#BE185D" },
+  { n: 21, name: "Wave", diff: "Hard · single & double mixed · 100 rounds", rtp: 75, win: 25, color: "#0369A1" },
+  { n: 22, name: "Wave B", diff: "Hard · Wave with its own secret key · 100 rounds", rtp: 75, win: 25, color: "#0E7490" },
+  { n: 23, name: "Fair Random", diff: "Fair · 🎲 every round drawn on its own", rtp: 83, win: 28, color: "#047857" },
 ];
 type SeqLive = { level: number; s: number; d: number; t: number; len: number; rtp: number; win: number; can: Record<string, boolean> };
 type ChainStep = { level: number; rounds: number };
@@ -1491,7 +1508,7 @@ export function LuxuryBetSequenceCard() {
                   <Stepper label="2️⃣ Double" value={lv.d} down={!busy && lv.can.dDown} up={!busy && lv.can.dUp} onChange={(v) => mix("d", v)} />
                   <Stepper label="3️⃣ Triple" value={lv.t} down={!busy && lv.can.tDown} up={!busy && lv.can.tUp} onChange={(v) => mix("t", v)} />
                 </div>
-                <p className="text-right text-[10.5px] text-[#A8896A]">{lv.len} rounds per turn</p>
+                <p className="text-right text-[10.5px] text-[#A8896A]">{d.n === 23 ? "every round is drawn on its own" : `${lv.len} rounds per turn`}</p>
               </>
             )}
           </div>
