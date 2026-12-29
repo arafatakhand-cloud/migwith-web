@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { POPUP_ORDER, usePopupTurn } from "../../lib/popupTurn";
 import { httpsCallable } from "../../lib/functions";
 import { functions } from "../../lib/firebase";
 
@@ -135,6 +136,8 @@ export function DailySpinPopup({ uid, auto = true, listen = false }: { uid: stri
   // already spun today (opened from the menu): when the next free spin opens
   const [nextAt, setNextAt] = useState(0);
   const [off, setOff] = useState(false);
+  // the one that pops up by itself waits its turn; opened from the menu it does not
+  const myTurn = usePopupTurn(open && auto, POPUP_ORDER.dailySpin);
 
   // 🎲 opened from the side menu
   useEffect(() => {
@@ -212,7 +215,7 @@ export function DailySpinPopup({ uid, auto = true, listen = false }: { uid: stri
     }
   };
 
-  if (!open || typeof document === "undefined") return null;
+  if (!open || (auto && !myTurn) || typeof document === "undefined") return null;
   return createPortal(
     <div className="fixed inset-0 z-[93] flex items-center justify-center bg-[#0B1F3A]/30 p-4">
       <div
