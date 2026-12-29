@@ -60,6 +60,9 @@ export const functions = getFunctions(app, "asia-south1");
 // Firebase copies stay as the backup (the server turns useVps off if the VPS stops).
 // The Firebase SDK reads `customDomain` on every call, so switching needs no reload.
 export const API_VPS_URL = "https://api.miglife.app";
+// Until app_settings/api has answered, calls already go to miGlife's server: Firebase's own
+// copies of the functions stop on the free (Spark) plan.
+(functions as unknown as { customDomain: string | null }).customDomain = API_VPS_URL;
 /** Live switches from app_settings/api (read once for the whole site). */
 export const apiFlags = { useVps: false, livePresence: false, liveChat: false, liveOnline: false, lbOnVps: false };
 // 🗄️ 2026-12-17: pages that must react when a flag changes (Luxury Bet on the VPS database)
