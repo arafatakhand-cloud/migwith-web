@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "../../lib/cloud";
 import { httpsCallable } from "../../lib/functions";
 import { db, functions } from "../../lib/firebase";
+import { readRainbowForm, type RainbowForm } from "../../lib/festivalRainbow";
+import { RainbowBox } from "./_RainbowBox";
 
 // 💎🏆 miglife only (Luxury Festival page): the festival's payouts, all paid
 // from miglife's balance by the functions (luxuryFestivalPayouts /
@@ -55,6 +57,8 @@ export function FestivalControls({
 }) {
   const [tab, setTab] = useState<Tab>("prizes");
   const [on, setOn] = useState(false);
+  // 🌈 the top winners' rainbow ID colour (_RainbowBox.tsx)
+  const [rainbow, setRainbow] = useState<RainbowForm>(() => readRainbowForm(null));
   const [rows, setRows] = useState<Row[]>(() =>
     Array.from({ length: PLACES }, () => ({ ...EMPTY })),
   );
@@ -108,6 +112,7 @@ export function FestivalControls({
           setDailyFrom(String(s.get("dailyFrom") || ""));
           setDailyTo(String(s.get("dailyTo") || ""));
           setOn(s.get("payoutsOn") === true);
+          setRainbow(readRainbowForm(s.get("rainbow")));
         },
         () => {},
       ),
@@ -115,7 +120,7 @@ export function FestivalControls({
   );
 
   const pct = (v: string) => Math.min(100, Math.max(0, Number(v) || 0));
-  const save = async (nextOn = on) => {
+  const save = async (nextOn = on, nextRainbow = rainbow) => {
     setMsg("");
     if (dailyFrom && dailyTo && dailyTo < dailyFrom)
       return setMsg("The daily commission's To date must be after From.");
@@ -132,6 +137,7 @@ export function FestivalControls({
           dailyPcts: rows.map((r) => pct(r.dailyPct)),
           dailyFrom,
           dailyTo,
+          rainbow: nextRainbow,
           payoutsUpdatedAt: serverTimestamp(),
         },
         { merge: true },
@@ -306,6 +312,20 @@ export function FestivalControls({
               <p className="text-[11px] text-[#6B7A99]">
                 {on ? "ON — paid automatically from your balance" : "OFF — nothing is paid"} · 🪙 {coins(prizeTotal)} · {used} / {PLACES} places
               </p>
+              <RainbowBox
+                form={rainbow}
+                busy={saving}
+                onSwitch={() => {
+                  const next = { ...rainbow, on: !rainbow.on };
+                  setRainbow(next);
+                  setDirty(true);
+                  void save(on, next);
+                }}
+                onChange={(next) => {
+                  setRainbow(next);
+                  setDirty(true);
+                }}
+              />
               <div className="grid grid-cols-[30px_1.5fr_1fr_24px] gap-1.5 px-0.5 text-[10.5px] font-black text-[#8A97B0]">
                 <span className="text-center">#</span>
                 <span className="text-center">🎁 Prize</span>
@@ -315,7 +335,10 @@ export function FestivalControls({
               <div className="space-y-1">
                 {rows.slice(0, shown).map((r, i) => (
                   <div key={i} className="grid grid-cols-[30px_1.5fr_1fr_24px] items-center gap-1.5">
-                    <span className="text-center text-[12.5px] font-black text-[#6B7A99]">{MEDAL[i] || i + 1}</span>
+                    <span className={`text-center font-black text-[#6B7A99] ${rainbow.on && i < rainbow.top ? "whitespace-nowrap text-[10px]" : "text-[12.5px]"}`}>
+                      {MEDAL[i] || i + 1}
+                      {rainbow.on && i < rainbow.top ? "🌈" : ""}
+                    </span>
                     <input inputMode="numeric" value={r.prize} placeholder="—" onChange={(e) => edit(i, "prize", e.target.value)} className={cell} />
                     <input inputMode="decimal" value={r.endPct} placeholder="—" onChange={(e) => edit(i, "endPct", e.target.value)} className={cell} />
                     <button

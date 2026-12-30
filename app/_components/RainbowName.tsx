@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import { FESTIVAL_STYLE, lookColors } from "../../lib/festivalRainbow";
 import { useSpecialColors } from "../../lib/specialColor";
 
 // 🌈 Rainbow names, like the app's appendMiglifeRainbow:
@@ -84,8 +85,15 @@ export function WinnerNamePreview({ name, className = "", own, still: wantStill 
   );
 }
 
+// 💎 style 100+, a Luxury Festival winner's own colours
+function FestivalName({ name, style, className }: { name: string; style: number; className: string }) {
+  const look = useSpecialColors().festivalLooks()[style - FESTIVAL_STYLE] || "";
+  return <WinnerNamePreview name={name} className={className} own={lookColors(look)} still={look.endsWith("~")} />;
+}
+
 export function RainbowName({ name, style = 0, className = "" }: { name: string; style?: number; className?: string }) {
   if (style === 8) return <WinnerName name={name} className={className} />;
+  if (style >= FESTIVAL_STYLE) return <FestivalName name={name} style={style} className={className} />;
   const chars = Array.from(name);
   return (
     <span className={`font-bold ${className}`} data-notranslate>

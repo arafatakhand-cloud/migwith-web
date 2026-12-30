@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot, type DocumentData } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
+import { FEST_ALWAYS } from "../../lib/festivalRainbow";
 import { isMainFounderName } from "../../lib/founder";
 import { useSpecialColors } from "../../lib/specialColor";
 import { builtInRoleColor, colorOverrides, shopHex, useColorOverrides } from "../../lib/senderColors";
@@ -47,6 +48,8 @@ export function MyNameColours({ uid, username }: { uid: string; username: string
   const winner = special.winners().get(key) || 0;
   const picked = special.winnerColors();
   if (winner > now && !founder) rows.push({ icon: "🎄", title: "Contest Winner", colors: picked.length ? picked : ["#E22636", "#E09608", "#129E52"], until: winner, rank: 1 });
+  const festival = special.festivalUntil(key);
+  if (festival > now && !founder) rows.push({ icon: "💎", title: "Luxury Festival rainbow", colors: RAINBOW, until: festival >= FEST_ALWAYS ? 0 : festival, rank: 0 });
   if (special.inRainbowList(key)) rows.push({ icon: "✨", title: "miGlife rainbow", colors: RAINBOW, until: 0, rank: 2 });
   const vip = special.vipUntil(key);
   if (vip > now && !founder) rows.push({ icon: "🌈", title: "VIP rainbow name", colors: RAINBOW, until: vip, rank: 3 });

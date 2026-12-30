@@ -138,14 +138,14 @@ export default function SpecialColourPage() {
   const step = active && !isMiglife && !pending ? 4 : pending ? 3 : chosen > 0 || iAmActive ? 2 : 1;
   const placesLeft = Math.max(0, SPECIAL_COLOR_SLOTS - special.activeCount());
   const taken = special.takenStyles(username);
-  const previewStyle = isMiglife ? 0 : iAmActive ? special.styleOf(username) : chosen > 0 ? chosen : 1;
+  const previewStyle = isMiglife ? 0 : iAmActive ? special.ownStyleOf(username) : chosen > 0 ? chosen : 1;
   const canSend = !busy && !!uid && enough && (iAmActive || (chosen > 0 && placesLeft > 0));
 
   const send = async () => {
     setBusy(true);
     setMsg("");
     try {
-      await applyCall({ months, style: iAmActive ? special.styleOf(username) : chosen });
+      await applyCall({ months, style: iAmActive ? special.ownStyleOf(username) : chosen });
       setMsg(`✅ Sent! When miGlife approves, ${coins(price)} coins are cut and your rainbow name turns on.`);
     } catch (e: any) {
       setMsg(`❌ ${e?.message || "Could not send. Try again."}`);
@@ -247,7 +247,7 @@ export default function SpecialColourPage() {
                   <p className="text-[15px] font-bold">① Choose your animation</p>
                   {iAmActive ? (
                     <p className="mt-1 text-xs text-[#5B6B86]">
-                      Yours: {SPECIAL_COLOR_STYLE_NAMES[special.styleOf(username)] || ""} (stays the same when you renew)
+                      Yours: {SPECIAL_COLOR_STYLE_NAMES[special.ownStyleOf(username)] || ""} (stays the same when you renew)
                     </p>
                   ) : (
                     <div className="mt-1 space-y-1.5">

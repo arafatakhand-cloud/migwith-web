@@ -5,6 +5,7 @@ import { collection, doc, getDocs, limit, onSnapshot, query, where } from "../..
 import { db } from "../../../lib/firebase";
 import { editNameList, MIGLIFE_RAINBOW_OFF, readMarks } from "../../../lib/winnerMarks";
 import { isMainFounderName, useFounderPerms } from "../../../lib/founder";
+import { useSpecialColors } from "../../../lib/specialColor";
 import { RainbowName } from "../../_components/RainbowName";
 import { FounderShell, card, input } from "../_Shell";
 
@@ -15,6 +16,7 @@ const REF = doc(db, "app_settings", "rainbow_names");
 
 export default function RainbowNamesPage() {
   const f = useFounderPerms();
+  const special = useSpecialColors();
   const allowed = f.can("vip");
   const [names, setNames] = useState<string[]>([]);
   const [name, setName] = useState("");
@@ -38,9 +40,10 @@ export default function RainbowNamesPage() {
     }
   };
 
-  // "!…" entries are marks (winners, colours), not IDs; winners the server added are not shown
+  // "!…" entries are marks (winners, colours), not IDs; contest winners the server added are not
+  // shown. Luxury Festival winners are listed, so their colour can be removed.
   const marks = readMarks(names);
-  const ids = names.filter((n) => !n.startsWith("!") && !marks.auto.has(n));
+  const ids = names.filter((n) => !n.startsWith("!") && (!marks.auto.has(n) || marks.festival.has(n)));
 
   const submit = async () => {
     const raw = name.trim();
@@ -93,8 +96,9 @@ export default function RainbowNamesPage() {
         )}
         {ids.map((n) => (
           <div key={n} className="flex items-center border-t border-[#F6E3D3] py-2.5 first:border-0">
-            <span className="flex-1 text-[16px]"><RainbowName name={n} style={0} /></span>
-            <button type="button" disabled={busy} onClick={() => save((all) => all.filter((x) => x.toLowerCase() !== n), `${n}'s rainbow was removed`)} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
+            <span className="flex-1 text-[16px]"><RainbowName name={n} style={marks.festival.has(n) ? special.styleOf(n) : 0} /></span>
+            {marks.festival.has(n) && <span className="mr-2 text-xs text-[#8A5A38]">festival</span>}
+            <button type="button" disabled={busy} onClick={() => save((all) => all.filter((x) => x.toLowerCase() !== n && !(x.startsWith("!fest|") && x.toLowerCase().endsWith(`|${n}`))), `${n}'s rainbow was removed`)} className="rounded-full bg-[#FDECEC] px-3 py-1 text-xs font-extrabold text-[#D32F2F]">
               Remove
             </button>
           </div>

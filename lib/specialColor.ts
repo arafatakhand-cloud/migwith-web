@@ -1,6 +1,7 @@
 "use client";
 
 import { NO_MARKS, WINNER_STYLE, readMarks, type NameMarks } from "./winnerMarks";
+import { FESTIVAL_STYLE, ownLooks, presetOf, type FestWin } from "./festivalRainbow";
 import { useEffect, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from "./cloud";
 import { db } from "./firebase";
@@ -136,10 +137,22 @@ export function winnerNow(h: Holders, name?: string | null): boolean {
   return (h.marks.winners.get(key(name).replace(/:$/, "")) || 0) > Date.now();
 }
 
+/** 💎 a Luxury Festival winner's colour right now (lib/festivalRainbow.ts) */
+export function festivalNow(h: Holders, name?: string | null): FestWin | null {
+  const w = h.marks.festival.get(key(name).replace(/:$/, ""));
+  return w && w.until > Date.now() ? w : null;
+}
+
+/** The VIP animation this ID has bought (what a renewal keeps) — not a winner's colour. */
+export function specialColorOwnStyle(h: Holders, name?: string | null): number {
+  const n = key(name);
+  return isMainFounderName(n) ? 0 : (h.style.get(n) ?? 1);
+}
+
 export function specialColorHas(h: Holders, name?: string | null): boolean {
   // miglife's own rainbow can be turned off (Secret → Rainbow names); 🎂 still shows
   if (h.marks.miglifeOff && isMainFounderName(key(name))) return birthdayToday(h, name);
-  if (winnerNow(h, name)) return true;
+  if (winnerNow(h, name) || festivalNow(h, name)) return true;
   return specialColorPaid(h, name) || birthdayToday(h, name) || BANGLADESH_NAMES.has(key(name)) || h.rainbow.has(key(name));
 }
 
@@ -147,6 +160,8 @@ export function specialColorHas(h: Holders, name?: string | null): boolean {
 export function specialColorStyle(h: Holders, name?: string | null): number {
   const n = key(name);
   if (isMainFounderName(n)) return h.marks.miglifeOff && birthdayToday(h, n) ? BIRTHDAY_STYLE : 0;
+  const fest = festivalNow(h, n); // 💎 Luxury Festival winners: above every other name colour
+  if (fest) return presetOf(fest.look) ?? FESTIVAL_STYLE + Math.max(0, ownLooks(h.marks.festival).indexOf(fest.look));
   if (winnerNow(h, n)) return WINNER_STYLE; // 🎄 contest winners, 30 days
   if (h.rainbow.has(n)) return 0;
   if (BANGLADESH_NAMES.has(n)) return BANGLADESH_STYLE;
@@ -160,8 +175,13 @@ export function useSpecialColors() {
     has: (name?: string | null) => specialColorHas(h, name),
     paid: (name?: string | null) => specialColorPaid(h, name),
     birthday: (name?: string | null) => birthdayToday(h, name),
-    /** 🌈 in miglife's Rainbow names list (its own Share Permissions row) */
-    inRainbowList: (name?: string | null) => h.rainbow.has(key(name)),
+    /** 🌈 in miglife's Rainbow names list (its own Share Permissions row) — not the winners the server added */
+    inRainbowList: (name?: string | null) => h.rainbow.has(key(name)) && !h.marks.auto.has(key(name)),
+    /** 💎 when a name's Luxury Festival colour ends (0 = none) */
+    festivalUntil: (name?: string | null) => festivalNow(h, name)?.until || 0,
+    /** the own-colour sets of the festival winners (style 100+) */
+    festivalLooks: () => ownLooks(h.marks.festival),
+    ownStyleOf: (name?: string | null) => specialColorOwnStyle(h, name),
     /** 🎄 contest winners (lib/winnerMarks.ts) */
     winner: (name?: string | null) => winnerNow(h, name),
     winners: () => h.marks.winners,

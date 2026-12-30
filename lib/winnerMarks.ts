@@ -8,6 +8,7 @@
 //   "!miglife-off"                 miglife's own rainbow is off
 import { doc, runTransaction, serverTimestamp } from "./cloud";
 import { db } from "./firebase";
+import { parseFestival, type FestWin } from "./festivalRainbow";
 
 export const WIN_DAYS = 15;
 export const DAY_MS = 86_400_000;
@@ -16,8 +17,8 @@ export const MIGLIFE_RAINBOW_OFF = "!miglife-off";
 const WIN_MARK = "!xmas|";
 const NAMES_LIMIT = 200; // firestore.rules
 
-export type NameMarks = { winners: Map<string, number>; colors: string[]; still: boolean; auto: Set<string>; miglifeOff: boolean };
-export const NO_MARKS: NameMarks = { winners: new Map(), colors: [], still: false, auto: new Set(), miglifeOff: false };
+export type NameMarks = { winners: Map<string, number>; colors: string[]; still: boolean; auto: Set<string>; miglifeOff: boolean; festival: Map<string, FestWin> };
+export const NO_MARKS: NameMarks = { winners: new Map(), colors: [], still: false, auto: new Set(), miglifeOff: false, festival: new Map() };
 
 export function parseWinners(names: Iterable<string>): Map<string, number> {
   const out = new Map<string, number>();
@@ -44,6 +45,7 @@ export function readMarks(names: string[]): NameMarks {
     still: names.includes("!still|contest_winner"),
     auto: new Set((names.find((n) => n.startsWith("!auto|")) || "").slice(6).split("|").filter(Boolean)),
     miglifeOff: names.includes(MIGLIFE_RAINBOW_OFF),
+    festival: parseFestival(names), // 💎 Luxury Festival winners
   };
 }
 
