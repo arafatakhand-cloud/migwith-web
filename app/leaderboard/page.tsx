@@ -218,13 +218,15 @@ export default function LeaderboardPage() {
   // every board that was opened stays here, so going back to it shows it at once while it is read again
   const [boards, setBoards] = useState<Record<string, Board>>({});
   const [refresh, setRefresh] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
+  // 0 until the page runs on the phone: the page is made ahead of time on the server, with another clock
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
 
   useEffect(() => {
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(t);
   }, []);
@@ -272,7 +274,7 @@ export default function LeaderboardPage() {
 
   const photo = (r?: Row) => (r ? photos[r.name] || r.photoUrl : "");
   const clock =
-    kind === "level" ? "All time" : period === "Today" ? endsIn(kind === "games", now) : period === "Yesterday" ? "Ended" : period === "This Week" ? "Last 7 days" : "Last 30 days";
+    kind === "level" ? "All time" : period === "Today" ? (now ? endsIn(kind === "games", now) : "Today") : period === "Yesterday" ? "Ended" : period === "This Week" ? "Last 7 days" : "Last 30 days";
   const again = () => {
     if (boards[key]?.failed) setBoards(({ [key]: _gone, ...rest }) => rest);
     setRefresh((n) => n + 1);
