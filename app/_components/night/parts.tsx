@@ -93,7 +93,8 @@ export function NightAvatar({ name, size, photo, className = "" }: { name: strin
       {name.trim().slice(0, 1).toUpperCase() || "?"}
       {url && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        // a photo that does not load any more leaves the coloured letter, not a broken-picture mark
+        <img key={url} src={url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} className="absolute inset-0 h-full w-full object-cover" />
       )}
     </span>
   );
