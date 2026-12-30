@@ -69,6 +69,7 @@ const startCall = httpsCallable(functions, "startLuxuryBet");
 const betCall = httpsCallable<unknown, { bets?: Record<string, number>; placed?: number }>(functions, "placeLuxuryBet");
 // The most taps one request may carry (the server's LB_MAX_TAPS).
 const LB_MAX_TAPS = 40;
+const BID_EVERY_MS = 800; // tapped bids: one per 0.8 s at most (×2 is not counted here)
 type Tap = [string, number]; // character, amount
 // the request for some taps: an older server reads only character and amount (the first tap)
 function betRequest(taps: Tap[], roundNumber: number) {
@@ -630,6 +631,7 @@ export function LuxuryBetTable({
   const inv = useInventory("lb_inventory", uid, LB_KINDS);
   const [showStyles, setShowStyles] = useState(false);
   const skin = lbSkinNow(inv.active.box);
+  const nextBidAt = useRef(0);
   const lastTap = useRef<{ character: string; at: number }>({ character: "", at: 0 });
   // ✨ smooth feel: the first tap lights the tile up, a placed bet makes it bounce
   const [armed, setArmed] = useState("");
@@ -649,13 +651,16 @@ export function LuxuryBetTable({
   }
 
   const open = state.secondsLeft > 0;
-  // one tap only lights it up: the second tap (within 0.6 s) does it
+  // one tap only lights it up: the second tap (within 0.6 s) does it, and at most one
+  // bid per 0.8 s (50 in a 40 s round) — a faster tap stays ready, nothing is queued
   const twice = (key: string, act: () => void) => {
     const t = Date.now();
     const prev = lastTap.current;
     if (armTimer.current) clearTimeout(armTimer.current);
     // (under 60 ms is one touch reported twice, not a second tap)
-    if (prev.character === key && t - prev.at >= 60 && t - prev.at <= 600) {
+    // (half a step early is fine, so uneven tapping still averages one per step)
+    if (prev.character === key && t - prev.at >= 60 && t - prev.at <= 600 && t >= nextBidAt.current - BID_EVERY_MS / 2) {
+      nextBidAt.current = Math.max(nextBidAt.current, t) + BID_EVERY_MS;
       lastTap.current = { character: "", at: 0 };
       setArmed("");
       act();
