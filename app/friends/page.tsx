@@ -1,7 +1,7 @@
 "use client";
 
 // 🌙 Add friends (the app's NightAddFriends): search a miG ID and add it; while
-// nothing is typed, the waiting requests are here.
+// nothing is typed, the unread messages and the waiting requests are here.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,17 +9,19 @@ import { collection, getDocs, limit, query, where } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { useFriendRequests } from "../../lib/friends";
-import { chatHref } from "../../lib/privateChat";
+import { chatHref, useUnreadChats } from "../../lib/privateChat";
 import { useSenderColors } from "../../lib/senderColors";
 import { PageShell } from "../_components/PageShell";
-import { AskNote, AskRows, useAskActions } from "../_components/night/AskRows";
-import { NIGHT_PRIMARY, NIGHT_SECONDARY, NightEmpty, NightIcon, NightPersonRow, NightRound } from "../_components/night/parts";
+import { AskNote, AskRows, nightAgo, useAskActions } from "../_components/night/AskRows";
+import { NIGHT_PRIMARY, NIGHT_SECONDARY, NightCount, NightEmpty, NightIcon, NightPersonRow, NightRound } from "../_components/night/parts";
 
 export default function FriendsPage() {
   const router = useRouter();
   const { user, username, loading } = useCurrentUser();
   const fr = useFriendRequests(username);
   const act = useAskActions();
+  // the red number on "Friends" counts these, so they are listed here too (newest first)
+  const unread = useUnreadChats(username);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<{ username: string; level: number }[]>([]);
   const [searching, setSearching] = useState(false);
@@ -59,7 +61,7 @@ export default function FriendsPage() {
     };
   }, [search, user, username]);
 
-  useSenderColors([...results.map((r) => r.username), ...fr.incoming.map((r) => r.from), ...fr.sent.map((r) => r.to)]);
+  useSenderColors([...results.map((r) => r.username), ...unread.map((u) => u.from), ...fr.incoming.map((r) => r.from), ...fr.sent.map((r) => r.to)]);
 
   const q = search.trim();
   const action = (name: string) => {
@@ -112,6 +114,29 @@ export default function FriendsPage() {
 
         {!q ? (
           <>
+            {unread.length > 0 && (
+              <>
+                <p className="px-5 pb-1 pt-4 text-[14px] font-semibold text-[#E0660A]">New messages</p>
+                {unread.map((u) => (
+                  <NightPersonRow
+                    key={u.from}
+                    name={u.from}
+                    strong
+                    line={u.last || "New message"}
+                    href={chatHref(u.from)}
+                    end={
+                      <span className="flex shrink-0 flex-col items-end">
+                        <span className="text-[12px] font-medium text-[#FF7A1A]">{nightAgo(u.lastMs)}</span>
+                        <span className="mt-1 flex h-[19px]">
+                          <NightCount n={u.count} />
+                        </span>
+                      </span>
+                    }
+                  />
+                ))}
+                <div className="mx-[18px] my-1.5 h-px bg-[var(--nt-line)]" />
+              </>
+            )}
             <AskRows fr={fr} act={act} />
             {fr.incoming.length === 0 && fr.sent.length === 0 && <NightEmpty title="Find your people" text="Type a miG ID above to find someone and add them." />}
           </>
