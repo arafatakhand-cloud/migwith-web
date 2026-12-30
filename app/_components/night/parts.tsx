@@ -121,8 +121,8 @@ const AWAY = "#FFC83D", BUSY = "#FF5470", HIDDEN = "#8A84AE", ONLINE = "#22C98A"
 export const presenceColor = (online: boolean, presence: string) => (!online ? HIDDEN : presence === "AWAY" ? AWAY : presence === "BUSY" ? BUSY : ONLINE);
 
 /** A person: photo with a dot, name, one line under it, and something on the right. */
-export function NightPersonRow({ name, photo, dot, line, strong = false, level = 0, href, onClick, onPhoto, end, plain = false }: {
-  name: string; photo?: string; dot?: string; line?: string; strong?: boolean; level?: number;
+export function NightPersonRow({ name, photo, dot, line, below, strong = false, level = 0, href, onClick, onPhoto, end, plain = false }: {
+  name: string; photo?: string; dot?: string; line?: string; below?: React.ReactNode; strong?: boolean; level?: number;
   href?: string; onClick?: () => void; onPhoto?: () => void; end?: React.ReactNode;
   /** true = never miGlife's look (the app's chats list has none) */
   plain?: boolean;
@@ -141,6 +141,7 @@ export function NightPersonRow({ name, photo, dot, line, strong = false, level =
         {level > 0 && <span className="shrink-0 rounded-full bg-[#3D7BFF]/15 px-2 text-[11px] font-bold leading-[18px] text-[var(--nt-link)]">Lv {level}</span>}
       </span>
       {line && <span data-notranslate className={`block truncate text-[14px] ${strong ? "font-semibold text-[var(--nt-ink)]" : "text-[var(--nt-muted)]"}`}>{line}</span>}
+      {below}
     </span>
   );
   const face = (
