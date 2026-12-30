@@ -117,6 +117,8 @@ export type LuxuryBetState = {
   round: number;
   secondsLeft: number;
   myBets: Record<string, number>;
+  /** what the tiles show: my bets plus the tapped ones still on their way */
+  tileBets: Record<string, number>;
   starting: boolean;
   inFlight: number;
   lastBet: { character: string; amount: number } | null;
@@ -141,6 +143,8 @@ export function useLuxuryBet(
   const [phaseEndsAt, setPhaseEndsAt] = useState(0);
   const [round, setRound] = useState(0);
   const [myBets, setMyBets] = useState<Record<string, number>>({});
+  // up by one bid at every double tap (12k → 24k → 36k), empty once the server has answered
+  const [tapTotals, setTapTotals] = useState<Record<string, number>>({});
   // ⏱ server time, not the phone's clock: phaseEndsAt is the server's time, so a
   // phone whose clock is off showed the wrong countdown and closed betting early / late
   // (the room's own presence heartbeat teaches the offset, as for the other games)
@@ -240,6 +244,7 @@ export function useLuxuryBet(
   // My own bets this round (lb_bets/{round}_{uid}); a new round starts clean.
   useEffect(() => {
     setMyBets({});
+    setTapTotals({});
     setLastBet(null);
     if (!enabled || !uid || round <= 0) return;
     if (onVps) {
@@ -334,6 +339,8 @@ export function useLuxuryBet(
           await sleep(250);
           result = await sendBets(batch);
         }
+        // not everything was taken: the tiles go back to what the server says
+        if (result.code !== 1 || (result.placed < batch.length && serverTakesBids.current)) setTapTotals({});
         // a real error (no coins, closed …) was said once: the taps still waiting are dropped
         if (result.code === -1) break;
         if (result.code === 1 && result.placed < batch.length) {
@@ -348,6 +355,7 @@ export function useLuxuryBet(
     } finally {
       queue.length = 0;
       tapPumping.current = false;
+      setTapTotals({}); // everything was answered: show the server's numbers
     }
   };
 
@@ -394,6 +402,7 @@ export function useLuxuryBet(
     // a TAP: every one is kept and goes with the next request
     if (doublingRef.current || tapQueue.current.length >= LB_MAX_TAPS) return;
     tapQueue.current.push([character, amount]);
+    setTapTotals((t) => ({ ...t, [character]: Math.max(Number(myBets[character]) || 0, t[character] || 0) + amount }));
     void pumpTaps();
   };
 
@@ -494,6 +503,9 @@ export function useLuxuryBet(
     round,
     secondsLeft,
     myBets,
+    tileBets: Object.fromEntries(
+      LUXURY_BET_CHARACTERS.map((c) => [c, Math.max(Number(myBets[c]) || 0, tapTotals[c] || 0)])
+    ),
     starting,
     inFlight,
     lastBet,
@@ -738,7 +750,7 @@ export function LuxuryBetTable({
         <LbMiniRow
           items={LUXURY_BET_CHARACTERS.map((c) => {
             const [emoji, ...rest] = c.split(" ");
-            const total = Number(state.myBets[c] || 0);
+            const total = Number(state.tileBets[c] || 0);
             return { key: c, emoji, name: rest.join(" "), art: ART[rest.join(" ")], total, label: totalLabel(total) };
           })}
           open={open}
@@ -755,7 +767,7 @@ export function LuxuryBetTable({
           />
           <div className="mt-1.5 grid grid-cols-6 gap-1.5">
             {LUXURY_BET_CHARACTERS.map((c) => {
-              const total = Number(state.myBets[c] || 0);
+              const total = Number(state.tileBets[c] || 0);
               const mine = total > 0;
               const [emoji, ...rest] = c.split(" ");
               return (
