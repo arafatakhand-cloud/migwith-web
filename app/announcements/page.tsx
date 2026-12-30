@@ -285,7 +285,7 @@ export default function AnnouncementsPage() {
             </div>
             <textarea
               value={editor.text}
-              onChange={(e) => setEditor({ ...editor, text: e.target.value.slice(0, 1500) })}
+              onChange={(e) => setEditor({ ...editor, text: e.target.value.slice(0, 5000) })}
               placeholder={"The first line is the title…\nThen the details. A line that starts with an emoji (📌 👀) stands out."}
               className="mt-3 h-40 w-full rounded-xl border border-[#CFE3F5] p-3 text-base outline-none focus:border-[#2F80ED]"
             />
