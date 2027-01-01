@@ -24,16 +24,21 @@ type Points = {
   topPoints?: Top[]; topCoins?: Top[];
 };
 type Top = { rank: number; username: string; value: number; unit: string };
-type Req = { id: string; username: string; type: string; status: string; reason: string; createdAtMs: number };
+type Req = { id: string; username: string; type: string; status: string; reason: string; createdAtMs: number; claimMonth: string };
+// 🏆 last month's winners; in the first 7 days they may still ask
+type Last = { month: string; topPoints?: Top[]; topCoins?: Top[]; claimDays: number; claimOpen: boolean; canVerified: boolean; canVip: boolean };
 const call = httpsCallable<Record<string, unknown>, Record<string, unknown>>(functions, "verifyVipRequest");
 const rows = (raw: unknown): Req[] =>
   (Array.isArray(raw) ? raw : []).map((m: Record<string, unknown>) => ({
     id: String(m.id || ""), username: String(m.username || ""), type: String(m.type || ""),
     status: String(m.status || ""), reason: String(m.reason || ""), createdAtMs: Number(m.createdAtMs || 0),
+    claimMonth: String(m.claimMonth || ""),
   }));
 const when = (ms: number) =>
   ms > 0 ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).replace(",", " ·") : "";
 const typeLabel = (t: string) => (t === "vip" ? "VIP" : "Verification");
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthName = (m: string) => MONTHS[Number(m.slice(-2)) - 1] || "Last month";
 const errText = (e: unknown) => (e as { message?: string })?.message || "Something went wrong. Try again.";
 
 const BLUE = "#1D9BF0", ORANGE = "#F2711C", GREEN = "#0F8A55", GREEN_BG = "#E7F8EF", RED = "#D32F2F", RED_BG = "#FDECEC", PENDING_BG = "#FFF1E4", LABEL = "#8A5A38";
@@ -52,6 +57,7 @@ export default function VerifyVipPage() {
   // 🏅 2026-12-09: this month's points (server) and what each request still needs
   const [points, setPoints] = useState<Points | null>(null);
   const [showRules, setShowRules] = useState(false);
+  const [last, setLast] = useState<Last | null>(null);
 
   const reload = useCallback(async () => {
     let review = false;
@@ -62,6 +68,7 @@ export default function VerifyVipPage() {
       setMine(rows(r.requests));
       review = r.canReview === true;
       setPoints((r.points as Points) || null);
+      setLast((r.last as Last) || null);
       setCanReview(review);
     } catch (e) {
       setMsg({ text: errText(e), error: true });
@@ -123,6 +130,8 @@ export default function VerifyVipPage() {
       ? { kind: "done", text: "✔ You are verified" }
       : pendingVerified
         ? { kind: "plain", text: "⏳ Request pending review" }
+        : last?.canVerified
+          ? { kind: "main", text: `✔ Apply as ${monthName(last.month)} winner`, color: BLUE, working: busy === "verified", onClick: () => apply("verified") }
         : points && !points.verified.ok
           ? { kind: "plain", text: gateLeft(points.verified) }
           : { kind: "main", text: "✔ Apply for verification", color: BLUE, working: busy === "verified", onClick: () => apply("verified") };
@@ -130,6 +139,8 @@ export default function VerifyVipPage() {
     ? { kind: "plain", text: "Loading…" }
     : pendingVip
       ? { kind: "plain", text: "⏳ Request pending review" }
+      : last?.canVip
+        ? { kind: "main", text: `👑 Request VIP · ${monthName(last.month)} winner`, color: ORANGE, working: busy === "vip", onClick: () => apply("vip") }
       : points && !points.vip.ok
         ? { kind: "plain", text: gateLeft(points.vip) }
         : vipOn
@@ -171,7 +182,7 @@ export default function VerifyVipPage() {
       <div className="min-h-dvh pb-6" style={{ background: c.bg }}>
         <PeachHeader title="Verification & VIP" subtitle="miGlife reviews every request" />
         <div className="mx-auto max-w-2xl">
-          {points && <PointsCard p={points} showRules={showRules} onToggle={() => setShowRules((v) => !v)} card={c.card} shadow={c.shadow} ink={c.ink} />}
+          {points && <PointsCard p={points} last={last} showRules={showRules} onToggle={() => setShowRules((v) => !v)} card={c.card} shadow={c.shadow} ink={c.ink} />}
           <Card seal={<Seal color={BLUE} check />} title="Profile verification" text="Get the blue tick next to your name across the app." btn={vBtn} />
           <Card seal={<Seal color={ORANGE} />} title="VIP membership" text="For this month's Top 3 in coins spent. On approval the purple 👑 VIP badge shows next to your name for 30 days." btn={pBtn} />
           {msg && <p className="px-5 pt-3 text-[13px] font-semibold" style={{ color: msg.error ? RED : GREEN }}>{msg.text}</p>}
@@ -202,7 +213,10 @@ export default function VerifyVipPage() {
                   <div key={r.id} className="flex items-center gap-1.5 px-3 py-2.5" style={i > 0 ? { borderTop: "1px solid #FBEADC" } : undefined}>
                     <div className="min-w-0 flex-1">
                       <p data-notranslate className="truncate text-[14.5px] font-bold" style={{ color: "#2B1406" }}>{r.username}</p>
-                      <p className="truncate text-[11.5px]" style={{ color: LABEL }}>{typeLabel(r.type)} · {when(r.createdAtMs)}</p>
+                      <p className="line-clamp-2 text-[11.5px]" style={{ color: LABEL }}>
+                        {typeLabel(r.type)} · {when(r.createdAtMs)}
+                        {r.claimMonth ? ` · ${monthName(r.claimMonth)} winner` : ""}
+                      </p>
                     </div>
                     <button type="button" disabled={!!busy} onClick={() => review(r, true)} className="rounded-[14px] px-[11px] py-[7px] text-[12.5px] font-bold text-white disabled:opacity-50" style={{ background: "#10B981" }}>
                       Approve
@@ -241,18 +255,19 @@ function Seal({ color, check }: { color: string; check?: boolean }) {
 }
 
 /** 🏅 A: a ring to the blue tick and every condition ✓ / ✗ · B: "How do I earn points?" */
-function PointsCard({ p, showRules, onToggle, card, shadow, ink }: { p: Points; showRules: boolean; onToggle: () => void; card: string; shadow: string; ink: string }) {
+function PointsCard({ p, last, showRules, onToggle, card, shadow, ink }: { p: Points; last: Last | null; showRules: boolean; onToggle: () => void; card: string; shadow: string; ink: string }) {
+  const [showLast, setShowLast] = useState(false);
   // 🏆 the ring and the bar run to the 3rd place (full once you are in the Top 3)
   const ptsRank = p.ptsRank || 0, coinRank = p.coinRank || 0;
   const vNeed = Math.max(1, p.ptsThird || 0);
   const pNeed = Math.max(1, p.coinsThird || 0);
   const inTop = (r: number) => r >= 1 && r <= 3;
   const frac = inTop(ptsRank) ? 1 : Math.min(1, p.points / vNeed);
-  const Top3 = ({ title, list }: { title: string; list?: Top[] }) => (
+  const Top3 = ({ title, list, empty = "Nobody yet this month" }: { title: string; list?: Top[]; empty?: string }) => (
     <div className="mt-2">
       <p className="text-[12.5px] font-bold" style={{ color: LABEL }}>{title}</p>
       {!list || list.length === 0 ? (
-        <p className="py-1 text-[12px]" style={{ color: "#6E4122" }}>Nobody yet this month</p>
+        <p className="py-1 text-[12px]" style={{ color: "#6E4122" }}>{empty}</p>
       ) : (
         list.map((t) => (
           <div key={t.rank} className="flex items-center gap-2 py-[3px] text-[13px]">
@@ -284,8 +299,30 @@ function PointsCard({ p, showRules, onToggle, card, shadow, ink }: { p: Points; 
   );
   const now = new Date(Date.now() + 6 * 3600_000);
   const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  const tabs = last && (
+    <div className="mb-2.5 grid grid-cols-2 rounded-xl p-1" style={{ background: PENDING_BG }}>
+      {["This month", "🏆 Last month"].map((label, i) => (
+        <button key={label} type="button" onClick={() => setShowLast(i === 1)} className="rounded-[9px] py-2 text-[12.5px] font-bold" style={(i === 1) === showLast ? { background: "#2B1406", color: "#fff" } : { color: LABEL }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  if (showLast && last)
+    return (
+      <div className="mx-4 mt-3.5 rounded-[20px] p-4" style={{ background: card, boxShadow: shadow }}>
+        {tabs}
+        <p className="text-center text-[11.5px]" style={{ color: LABEL }}>Winners of {last.month}</p>
+        <Top3 title="🏆 Top 3 · points (✔ blue tick)" list={last.topPoints} empty="Nobody" />
+        <Top3 title="👑 Top 3 · coins spent (VIP)" list={last.topCoins} empty="Nobody" />
+        {last.claimOpen && (
+          <p className="mt-2.5 text-[11.5px]" style={{ color: "#6E4122" }}>Winners can still apply until the {last.claimDays}th, with the buttons below.</p>
+        )}
+      </div>
+    );
   return (
     <div className="mx-4 mt-3.5 rounded-[20px] p-4" style={{ background: card, boxShadow: shadow }}>
+      {tabs}
       <div className="relative mx-auto h-[120px] w-[120px]">
         <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" aria-hidden>
           <circle cx="60" cy="60" r={R} fill="none" stroke="#F6E3D3" strokeWidth="14" />
