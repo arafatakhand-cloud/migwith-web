@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { collection, getDocs, limit, orderBy, query, Timestamp, where } from "../../lib/cloud";
 import { httpsCallable } from "../../lib/functions";
+import { levelFromXp } from "../../lib/level";
 import { apiFlags, apiReady, db, functions } from "../../lib/firebase";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { PageShell } from "../_components/PageShell";
@@ -151,14 +152,16 @@ async function load(r: Ranking, period: string, me: string): Promise<Board> {
     };
   }
 
-  // Top Level: not time based.
-  const snap = await getDocs(query(collection(db, "profiles"), orderBy("level", "desc"), limit(20)));
-  const rows = snap.docs.map((d, i) => ({
-    name: String(d.get("username") || "Player"),
-    position: i + 1,
-    photoUrl: i === 0 ? photoOf(d) : "",
-    value: Number(d.get("level") || 1),
-  }));
+  // Top Level: not time based. Sorted by XP, the same 15 as the app.
+  const snap = await getDocs(query(collection(db, "profiles"), orderBy("xp", "desc"), limit(15)));
+  const rows = snap.docs
+    .filter((d) => String(d.get("username") || "").trim())
+    .map((d, i) => ({
+      name: String(d.get("username")).trim(),
+      position: i + 1,
+      photoUrl: i === 0 ? photoOf(d) : "",
+      value: levelFromXp(Number(d.get("xp") || 0)),
+    }));
   const mine = rows.find((x) => !!me && x.name.toLowerCase() === me.toLowerCase());
   return { rows, myPlace: mine?.position || 0, myValue: mine?.value || 0, mySpend: null };
 }

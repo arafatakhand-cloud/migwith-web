@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { colorOverrides, useColorOverrides } from "../../lib/senderColors";
 import Link from "next/link";
-import { collection, doc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, where, type DocumentData } from "../../lib/cloud";
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, type DocumentData } from "../../lib/cloud";
 import { httpsCallable } from "../../lib/functions";
+import { levelFromXp } from "../../lib/level";
 import { db, functions } from "../../lib/firebase";
 import { useSession } from "../_components/AppSession";
 import { useRequireLogin } from "../../lib/useRequireLogin";
@@ -215,6 +216,21 @@ export default function MembersPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
+  // 🏆 Top Level Users: the highest XP of EVERY ID (the same 15 as the Leaderboard), not
+  // the top of the first 500 profiles
+  const [topMembers, setTopMembers] = useState<Member[] | null>(null);
+  useEffect(() => {
+    if (!ready || selected?.id !== "top") return;
+    getDocs(query(collection(db, "profiles"), orderBy("xp", "desc"), limit(15)))
+      .then((s) =>
+        setTopMembers(
+          s.docs
+            .map((d) => ({ ...toMember(d.id, d.data()), level: levelFromXp(Number(d.get("xp") || 0)) }))
+            .filter((m) => m.name)
+        )
+      )
+      .catch(() => setTopMembers([]));
+  }, [ready, selected?.id]);
   // 🌍 miGlife picks which country a Country Representative represents
   const [countryPickFor, setCountryPickFor] = useState<Member | null>(null);
 
@@ -304,13 +320,14 @@ export default function MembersPage() {
   const canManage = isFounder && !!selected && MANAGED.has(selected.id);
 
   const list = useMemo(() => {
-    if (!selected || !members) return [];
-    // 🏆 only the top 15
-    if (selected.id === "top") return [...members].sort((a, b) => b.level - a.level).slice(0, 15);
+    if (!selected) return [];
+    // 🏆 only the top 15, already sorted by XP
+    if (selected.id === "top") return topMembers || [];
+    if (!members) return [];
     return members
       .filter((m) => m.roles.some((r) => selected.roles.includes(r)))
       .sort((a, b) => b.level - a.level);
-  }, [selected, members]);
+  }, [selected, members, topMembers]);
   // 🏆 Top Level Users always in the light Community look
   const lightCard = !!selected && (selected.id === "top" || isDarkAccent(selected.color));
   const isTop = selected?.id === "top";
@@ -362,7 +379,7 @@ export default function MembersPage() {
                 {selected.id === "mentor" && <MentorCoinsSetting />}
               </div>
             )}
-            {members === null ? (
+            {members === null || (selected.id === "top" && topMembers === null) ? (
               <p className="py-10 text-center text-sm text-[#5B6B8C]">Loading…</p>
             ) : list.length === 0 ? (
               <p className="py-10 text-center text-sm text-[#5B6B8C]">No members yet.</p>
