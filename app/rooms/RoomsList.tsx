@@ -188,7 +188,7 @@ export function RoomsList() {
         roomsMemory.counts = { ...roomsMemory.counts, [name]: c.data().count + extra };
         setCounts((prev) => ({ ...prev, [name]: c.data().count + extra }));
       })
-      .catch(() => {});
+      .catch(() => setCounts((prev) => ({ ...prev, [name]: prev[name] ?? 0 })));
   };
   // Leave Room opens this page a moment before I am really out: that room was
   // counted with me still in it, so it is counted once more.
@@ -301,6 +301,8 @@ export function RoomsList() {
   const byName = new Map<string, UserRoom>(userRooms.map((r) => [r.name, r]));
   const matches = (n: string) => !q || n.toLowerCase().includes(q);
   const live = (n: string) => counts[n] || 0;
+  // the first count is still on its way: nothing is called quiet yet
+  const counting = [...OFFICIAL_COUNTRY_ROOMS, ...OFFICIAL_GAME_ROOMS].some((n) => counts[n] === undefined);
   const byLive = (a: string, b: string) => live(b) - live(a);
   const gameSet = new Set([...OFFICIAL_GAME_ROOMS, LUXURY_BET_ROOM]);
   const nonGame = userRooms.filter((r) => !gameSet.has(r.name));
@@ -541,7 +543,7 @@ export function RoomsList() {
               </span>
             )}
             <span className={`mt-[3px] text-[12.5px] font-medium ${count > 0 ? "text-[var(--nt-soft)]" : "text-[var(--nt-muted)]"}`}>
-              {max > 0 && count >= max ? `Full · ${count}` : count > 0 ? `${count} in room` : "Quiet"}
+              {max > 0 && count >= max ? `Full · ${count}` : count > 0 ? `${count} in room` : counts[name] === undefined ? "…" : "Quiet"}
             </span>
           </span>
         </Link>
@@ -617,7 +619,7 @@ export function RoomsList() {
                     </>
                   )}
                 </div>
-                {b.all.length === 0 && <p className="px-5 py-4 text-[14.5px] text-[var(--nt-muted)]">All rooms are quiet right now.</p>}
+                {b.all.length === 0 && <p className="px-5 py-4 text-[14.5px] text-[var(--nt-muted)]">{counting ? "Counting who is in the rooms…" : "All rooms are quiet right now."}</p>}
                 {b.shown.map(line)}
               </div>
             )

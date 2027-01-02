@@ -825,7 +825,8 @@ export function LuxuryBetTable({
               );
             })}
           </div>
-          <p className="py-0.5 text-center text-[9px]" style={{ color: skin.accentText, opacity: 0.75 }}>
+          {/* room above for the tiles' 3D edge, which is drawn below them */}
+          <p className="pb-0.5 pt-2 text-center text-[9px]" style={{ color: skin.accentText, opacity: 0.75 }}>
             👆 Tap twice on a character to bid instantly
           </p>
           <div className="grid grid-cols-6 gap-1.5 pb-1">
