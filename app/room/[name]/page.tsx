@@ -185,6 +185,7 @@ import { GiftImg } from "../../_components/GiftImg";
 import { useBlockSets } from "../../../lib/blocks";
 import { flashToast } from "../../../lib/flashToast";
 import { onRoomSoundLine, previewSound, soundsMuted } from "../../../lib/soundMig";
+import { canBeInvisibleByRole } from "../../../lib/invisible";
 import { ComboCard, ComboShow, LegendComboBanner } from "../../_components/SuperCombo";
 import { ComboThanksPill, comboThanksOf } from "../../_components/ComboThanks";
 import { GiftCardVoucher } from "../../_components/GiftCardVoucher";
@@ -1051,11 +1052,11 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     // Presence Status "INVISIBLE" only work for the Founder, official Admins
     // and Staff — in every room (a private room's owner / Super Mods can no
     // longer hide). Everybody else enters normally, with "has entered" / "has left".
-    // 🚫 Nobody enters invisibly any more (miglife asked) — everyone gets the
-    // presence doc and the "has entered" / "has left" lines.
-    const invisibleAllowed = false;
-    const hideMe = profile.invisible && invisibleAllowed; // no presence doc at all
-    const quietMe = profile.quiet && invisibleAllowed; // no entered / left lines
+    // 🚫 Nobody enters invisibly (miglife asked) except the "miglife" ID itself:
+    // everyone else gets the presence doc and the "has entered" / "has left" lines.
+    const invisibleAllowed = canBeInvisibleByRole(profile.username, profile.role);
+    const hideMe = profile.quiet && invisibleAllowed; // no presence doc at all
+    const quietMe = hideMe; // no entered / left lines
     const presenceRef = doc(db, "room_presence", roomName, "users", uid);
     const leaveKey = `${uid}|${roomName}`;
     const deviceId = roomDeviceId();
@@ -1101,6 +1102,7 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
     (async () => {
       // Invisible: read the room without showing up in it (same as the app).
       if (hideMe) {
+        deleteDoc(presenceRef).catch(() => {}); // a spot left from before I went invisible
         // No presence doc to stamp, so the browser clock marks the visit.
         const saved = savedEntry(uid, roomName);
         // ✨ a real entry while invisible: nobody else sees it, but my own entry
@@ -2341,8 +2343,10 @@ function RoomView({ roomName, user, loading }: { roomName: string; user: User | 
       await restorePresenceRef.current?.();
       // 🚪 Not in the room (my spot is gone and I could not come back in): nothing is
       // sent — the same "You are not in this room" as the app. Checked on the server.
-      const mySpot = await getDocFromServer(doc(db, "room_presence", roomName, "users", user.uid)).catch(() => null);
-      if (!mySpot || !mySpot.exists() || !String(mySpot.get("username") || "").trim()) {
+      // (miglife, invisible, has no spot by design)
+      const hiddenHere = profile.quiet && canBeInvisibleByRole(profile.username, profile.role);
+      const mySpot = hiddenHere ? null : await getDocFromServer(doc(db, "room_presence", roomName, "users", user.uid)).catch(() => null);
+      if (!hiddenHere && (!mySpot || !mySpot.exists() || !String(mySpot.get("username") || "").trim())) {
         note(`${roomName} : You are not in ${roomName} chat room`);
         setNotInRoomOpen(true);
         return;
