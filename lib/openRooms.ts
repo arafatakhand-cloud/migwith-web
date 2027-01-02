@@ -202,6 +202,9 @@ export async function deletePresenceUnlessParked(ref: DocumentReference): Promis
   }
 }
 
+/** Sent when my spot in a room is really gone (detail = the room's id). */
+export const ROOM_LEFT_EVENT = "migwith:room-left";
+
 // 🚪 Leave beats a park: leaving ends my /park first (the hours left come back as
 // coins, like /unpark), then my spot goes. Used by every leave: the Leave button,
 // leaving in the background, and logging out.
@@ -210,7 +213,10 @@ export async function leaveRoomNow(ref: DocumentReference): Promise<boolean> {
   if (roomId) {
     await httpsCallable<{ roomId: string }, unknown>(functions, "unparkRoomPresence")({ roomId }).catch(() => {});
   }
-  return deletePresenceUnlessParked(ref);
+  const gone = await deletePresenceUnlessParked(ref);
+  // the Rooms page is often open before this is done: it counts this room again
+  if (gone && roomId) window.dispatchEvent(new CustomEvent<string>(ROOM_LEFT_EVENT, { detail: roomId }));
+  return gone;
 }
 
 // Leave a room you are not currently looking at: remove the presence doc and

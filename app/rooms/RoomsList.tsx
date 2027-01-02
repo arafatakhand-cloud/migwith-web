@@ -19,7 +19,7 @@ import {
   writeBatch,
 } from "../../lib/cloud";
 import { db } from "../../lib/firebase";
-import { useComeBackInFromLists } from "../../lib/openRooms";
+import { ROOM_LEFT_EVENT, useComeBackInFromLists } from "../../lib/openRooms";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import {
   OFFICIAL_COUNTRY_ROOMS,
@@ -89,6 +89,9 @@ const roomsMemory: {
   people: Record<string, { at: number; names: string[] }>;
   locked: string[];
 } = { uid: "", userRooms: [], listAt: 0, level: 0, counts: {}, maxes: {}, countKey: "", countAt: 0, people: {}, locked: [] };
+
+// The latest count asked for, per room: an older answer that comes late is dropped.
+const countTurn: Record<string, number> = {};
 
 export function RoomsList() {
   const router = useRouter();
@@ -168,6 +171,33 @@ export function RoomsList() {
       .catch(() => {});
   }, [user]);
 
+  // How many are in one room now.
+  const countRoom = (name: string) => {
+    const turn = (countTurn[name] = (countTurn[name] || 0) + 1);
+    const cutoff = Timestamp.fromMillis(Date.now() - ROOM_PRESENCE_STALE_MS);
+    const users = collection(db, "room_presence", name, "users");
+    // Like the app's list: fresh heartbeats PLUS /parked spots (paid — they
+    // stay listed until parkedUntil passes, however old lastSeen is).
+    Promise.all([
+      getCountFromServer(query(users, where("lastSeen", ">=", cutoff))),
+      getDocs(query(users, where("parkedUntil", ">", Date.now()))).catch(() => null),
+    ])
+      .then(([c, parked]) => {
+        if (countTurn[name] !== turn) return; // a newer count is on its way
+        const extra = parked ? parked.docs.filter((d) => toMillisSafe(d.get("lastSeen", { serverTimestamps: "estimate" })) < cutoff.toMillis()).length : 0;
+        roomsMemory.counts = { ...roomsMemory.counts, [name]: c.data().count + extra };
+        setCounts((prev) => ({ ...prev, [name]: c.data().count + extra }));
+      })
+      .catch(() => {});
+  };
+  // Leave Room opens this page a moment before I am really out: that room was
+  // counted with me still in it, so it is counted once more.
+  useEffect(() => {
+    const again = (e: Event) => countRoom((e as CustomEvent<string>).detail);
+    window.addEventListener(ROOM_LEFT_EVENT, again);
+    return () => window.removeEventListener(ROOM_LEFT_EVENT, again);
+  }, []);
+
   // How many are in each room now (fresh presence, like the app's list) and each room's capacity.
   const userRoomNames = userRooms.map((r) => r.name).join("|");
   useEffect(() => {
@@ -178,22 +208,7 @@ export function RoomsList() {
     roomsMemory.countKey = countKey;
     roomsMemory.countAt = Date.now();
     const names = Array.from(new Set([...OFFICIAL_COUNTRY_ROOMS, ...OFFICIAL_GAME_ROOMS, LUXURY_BET_ROOM, ...userRooms.map((r) => r.name)]));
-    const cutoff = Timestamp.fromMillis(Date.now() - ROOM_PRESENCE_STALE_MS);
-    names.forEach((name) => {
-      const users = collection(db, "room_presence", name, "users");
-      // Like the app's list: fresh heartbeats PLUS /parked spots (paid — they
-      // stay listed until parkedUntil passes, however old lastSeen is).
-      Promise.all([
-        getCountFromServer(query(users, where("lastSeen", ">=", cutoff))),
-        getDocs(query(users, where("parkedUntil", ">", Date.now()))).catch(() => null),
-      ])
-        .then(([c, parked]) => {
-          const extra = parked ? parked.docs.filter((d) => toMillisSafe(d.get("lastSeen", { serverTimestamps: "estimate" })) < cutoff.toMillis()).length : 0;
-          roomsMemory.counts = { ...roomsMemory.counts, [name]: c.data().count + extra };
-          setCounts((prev) => ({ ...prev, [name]: c.data().count + extra }));
-        })
-        .catch(() => {});
-    });
+    names.forEach(countRoom);
     // 🔒 the locked ones show a small lock
     getDocs(query(collection(db, "room_moderation"), where("locked", "==", true)))
       .then((snap) => {
